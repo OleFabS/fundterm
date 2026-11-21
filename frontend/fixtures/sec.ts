@@ -69,13 +69,61 @@ function fixtures(company: Company): Financials {
 export function fixtureApi(startConfigured: boolean) {
   let settings = { configured: startConfigured, name: "Fixture" };
   const watched = new Set<string>();
-  return (url: URL, method: string, body?: { name?: string; ticker?: string }): [number, unknown] => {
+  let llm: unknown = { provider: null, base_url: null, model: null, has_api_key: false,
+    choices: [{ key: "openai", label: "OpenAI-kompatibler Endpunkt" }] };
+  const kpiValues = [
+    {
+      name: "Gross Bookings", period: "2026-Q3", value: 59_819_000_000, unit: "USD",
+      status: "bestaetigt", document: "0001543151-26-000039",
+      quote: "Gross Bookings | $ | 49,740 | $ | 59,819",
+      start_offset: 10, end_offset: 47, model: "Fixture", prompt_version: "kpi-extract-1",
+    },
+    {
+      name: "Gross Bookings", period: "2026-Q2", value: 52_000_000_000, unit: "USD",
+      status: "bestaetigt", document: "0001543151-26-000039",
+      quote: "Gross Bookings | $ | 52,000", start_offset: 0, end_offset: 30,
+      model: "Fixture", prompt_version: "kpi-extract-1",
+    },
+    {
+      name: "Trips", period: "2026-Q3", value: 4_061_000_000, unit: "Anzahl",
+      status: "unbestaetigt", document: "0001543151-26-000039",
+      quote: "Trips | 3,512 | 4,061", start_offset: 0, end_offset: 22,
+      model: "Fixture", prompt_version: "kpi-extract-1",
+    },
+  ];
+  return (url: URL, method: string, body?: { name?: string; ticker?: string; entries?: { name: string; unit: string }[] }): [number, unknown] => {
     const path = url.pathname;
     if (path === "/api/settings") {
       if (method === "POST") settings = { configured: true, name: body?.name ?? "" };
       return [200, settings];
     }
     if (!settings.configured) return [428, { detail: "Einrichtung nötig." }];
+    if (path === "/api/llm") {
+      if (method === "POST") llm = { provider: "openai", base_url: "http://127.0.0.1:11434/v1",
+        model: "qwen", has_api_key: false, choices: (llm as { choices: unknown }).choices };
+      return [200, llm];
+    }
+    if (/^\/api\/company\/[^/]+\/kpis(?:\.*)?$/.test(path) || path.includes("/kpis")) {
+      const ticker = path.split("/")[3];
+      if (path.endsWith("/propose")) {
+        return [200, { entries: [{ name: "Gross Bookings", unit: "USD" }, { name: "Trips", unit: "Anzahl" }] }];
+      }
+      if (path.endsWith("/list")) return [200, { entries: body?.entries ?? [] }];
+      if (path.endsWith("/extract")) {
+        return [200, { ticker, state: "laeuft", done: 0, total: 4, errors: [] }];
+      }
+      if (path.endsWith("/document")) {
+        const text = "Uber Technologies, Inc. Third Quarter 2026 Results. Gross Bookings | $ | 49,740 | $ | 59,819. Trips | 3,512 | 4,061.";
+        return [200, { text }];
+      }
+      return [200, {
+        ticker, cik: "0001543151",
+        entries: [{ name: "Gross Bookings", unit: "USD" }, { name: "Trips", unit: "Anzahl" }],
+        values: ticker === "UBER" ? kpiValues : [],
+        job: null,
+        llm_configured: ticker === "NVDA" ? false : true,
+      }];
+    }
     if (path === "/api/search") {
       const term = url.searchParams.get("q")?.toLowerCase() ?? "";
       return [200, issuers.filter(row => row.ticker.toLowerCase().includes(term) || row.name.toLowerCase().includes(term))

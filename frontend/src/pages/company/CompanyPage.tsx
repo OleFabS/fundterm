@@ -4,14 +4,15 @@ import { api, ApiError } from "../../api/client";
 import { WatchButton } from "../../components/watchlist/Watchlist";
 import { AnalystsTab } from "./AnalystsTab";
 import { FilingsTab } from "./FilingsTab";
+import { KpiTab } from "./KpiTab";
 import { NewsTab } from "./NewsTab";
 import { PricePanel } from "./PricePanel";
 import { FinancialsTab } from "./FinancialsTab";
 import { OverviewTab } from "./OverviewTab";
 
 const tabs = [
-  ["overview", "Übersicht"], ["financials", "Financials"], ["analysts", "Analysten"],
-  ["news", "News"], ["filings", "Filings"],
+  ["overview", "Übersicht"], ["financials", "Financials"], ["kpis", "KPIs"],
+  ["analysts", "Analysten"], ["news", "News"], ["filings", "Filings"],
 ] as const;
 
 export function CompanyPage() {
@@ -51,6 +52,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
     {tab === "overview" && <PricePanel ticker={ticker} />}
     {(tab === "overview" || tab === "financials") && <CompanyFinancials ticker={ticker} overview={tab === "overview"} />}
     {tab === "overview" && <NewsTab ticker={ticker} preview />}
+    {tab === "kpis" && <KpiTab ticker={ticker} />}
     {tab === "analysts" && <AnalystsTab ticker={ticker} />}
     {tab === "news" && <NewsTab ticker={ticker} />}
     {tab === "filings" && <FilingsTab ticker={ticker} />}

@@ -3,6 +3,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, field_validator
 
@@ -31,25 +32,84 @@ class Identity(BaseModel):
         return f"fundterm {self.name} {self.email}"
 
 
+class LlmSettings(BaseModel):
+    provider: str | None = None
+    base_url: str | None = None
+    model: str | None = None
+    api_key: str | None = None
+
+    @field_validator("provider")
+    @classmethod
+    def known_provider(cls, value: str | None) -> str | None:
+        if value not in {None, "openai", "claude"}:
+            raise ValueError("Unbekannter LLM-Anbieter")
+        return value
+
+    @field_validator("base_url")
+    @classmethod
+    def local_or_https(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parsed = urlsplit(value.strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Ungültige Basis-URL")
+        return value.strip()
+
+    def public(self) -> dict:
+        """Everything except the key, which never leaves the process."""
+        return {
+            "provider": self.provider,
+            "base_url": self.base_url,
+            "model": self.model,
+            "has_api_key": bool(self.api_key),
+        }
+
+
+class StoredConfig(BaseModel):
+    identity: Identity | None = None
+    llm: LlmSettings = LlmSettings()
+
+
 class Config:
     def __init__(self, directory: Path) -> None:
         self.path = directory / "config.json"
 
-    def read(self) -> Identity | None:
+    def _read_file(self) -> str | None:
         try:
-            text = self.path.read_text()
+            return self.path.read_text()
         except FileNotFoundError:
             return None
-        return Identity.model_validate_json(text)
+
+    def _load(self) -> StoredConfig:
+        text = self._read_file()
+        if text is None:
+            return StoredConfig()
+        data = json.loads(text)
+        # Older versions wrote the identity at the top level; keep reading them.
+        if "identity" not in data and "llm" not in data:
+            return StoredConfig(identity=Identity.model_validate(data))
+        return StoredConfig.model_validate(data)
+
+    def read(self) -> Identity | None:
+        return self._load().identity
+
+    def read_llm(self) -> LlmSettings:
+        return self._load().llm
 
     def save(self, identity: Identity) -> None:
+        self._write(StoredConfig(identity=identity, llm=self.read_llm()))
+
+    def save_llm(self, settings: LlmSettings) -> None:
+        self._write(StoredConfig(identity=self.read(), llm=settings))
+
+    def _write(self, config: StoredConfig) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(dir=self.path.parent, prefix=".config-")
         try:
             with os.fdopen(fd, "w") as stream:
                 if hasattr(os, "fchmod"):
                     os.fchmod(stream.fileno(), 0o600)
-                json.dump(identity.model_dump(), stream)
+                json.dump(config.model_dump(), stream)
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(name, self.path)

@@ -1,0 +1,20 @@
+company: Nebius Group
+ticker: NBIS
+cik: "0001513845"
+status: ungeprueft
+document: nbis-ex99d1.htm
+accession: 0001104659-26-126238
+source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926126238/nbis-ex99d1.htm
+period: "2026-Q3"
+targets:
+  - name: Revenues
+    period: "2026-Q3"
+    value: 980800000
+    unit: USD
+must_not_confirm:
+  - name: Revenues
+    value: 146100000
+    why: prior-year quarter column of the same row
+  - name: Revenues
+    value: 1962100000
+    why: nine-month column of the same row

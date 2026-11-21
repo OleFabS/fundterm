@@ -29,6 +29,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     app.state.directory = directory
     app.state.config = Config(directory)
     app.state.company_service = None
+    app.state.kpi_service = None
     app.add_middleware(LocalSecurity)
     app.include_router(settings_router)
 
@@ -42,9 +43,13 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
         return {"version": __version__, "status": "ok"}
 
     from fundterm.api.company import router as company_router
+    from fundterm.api.kpi import router as kpi_router
+    from fundterm.api.llm import router as llm_router
     from fundterm.api.watchlist import router as watchlist_router
 
     app.include_router(company_router)
+    app.include_router(kpi_router)
+    app.include_router(llm_router)
     app.include_router(watchlist_router)
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

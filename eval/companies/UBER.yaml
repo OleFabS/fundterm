@@ -1,0 +1,35 @@
+company: Uber Technologies
+ticker: UBER
+cik: "0001543151"
+status: ungeprueft
+document: uberq326earningspressrelea.htm
+accession: 0001543151-26-000039
+source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000039/uberq326earningspressrelea.htm
+period: "2026-Q3"
+targets:
+  - name: Gross Bookings
+    period: "2026-Q3"
+    value: 59819000000
+    unit: USD
+  - name: Trips
+    period: "2026-Q3"
+    value: 4061000000
+    unit: Anzahl
+  - name: MAPCs
+    period: "2026-Q3"
+    value: 215000000
+    unit: Anzahl
+  - name: Revenue
+    period: "2026-Q3"
+    value: 14766000000
+    unit: USD
+must_not_confirm:
+  - name: Gross Bookings
+    value: 49740000000
+    why: prior-year column of the same row
+  - name: Trips
+    value: 3512000000
+    why: prior-year column of the same row
+  - name: Revenue
+    value: 13467000000
+    why: prior-year column of the same row

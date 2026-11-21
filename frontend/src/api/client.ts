@@ -62,6 +62,49 @@ export type Filings = Freshness & {
   filings: { accessionNumber: string; form: string; filingDate: string; url: string | null }[];
 };
 
+export type KpiEntry = { name: string; unit: string };
+export type KpiStatus = "bestaetigt" | "unbestaetigt" | "nicht_berichtet" | "fehlgeschlagen";
+export type KpiValue = {
+  name: string;
+  period: string;
+  value: number | null;
+  unit: string;
+  status: KpiStatus;
+  document: string | null;
+  quote: string | null;
+  start_offset: number | null;
+  end_offset: number | null;
+  model: string | null;
+  prompt_version: string | null;
+};
+export type KpiJob = {
+  ticker: string; state: string; done: number; total: number; errors: string[];
+};
+export type KpiView = {
+  ticker: string;
+  cik: string;
+  entries: KpiEntry[];
+  values: KpiValue[];
+  job: KpiJob | null;
+  llm_configured: boolean;
+};
+export type KpiSource = { text: string };
+
+export type LlmChoice = { key: "openai" | "claude"; label: string };
+export type LlmSettings = {
+  provider: "openai" | "claude" | null;
+  base_url: string | null;
+  model: string | null;
+  has_api_key: boolean;
+  choices: LlmChoice[];
+};
+export type LlmUpdate = {
+  provider: "openai" | "claude" | null;
+  base_url: string | null;
+  model: string | null;
+  api_key: string | null;
+};
+
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -102,4 +145,19 @@ export const api = {
   watchlist: (signal?: AbortSignal) => request<string[]>("/watchlist", signal),
   setWatched: (ticker: string, watched: boolean) =>
     request<string[]>("/watchlist", undefined, watched ? "POST" : "DELETE", { ticker }),
+  kpis: (ticker: string, signal?: AbortSignal) =>
+    request<KpiView>(`/company/${encodeURIComponent(ticker)}/kpis`, signal),
+  proposeKpis: (ticker: string) =>
+    request<{ entries: KpiEntry[] }>(`/company/${encodeURIComponent(ticker)}/kpis/propose`, undefined, "POST", {}),
+  saveKpiList: (ticker: string, entries: KpiEntry[]) =>
+    request<{ entries: KpiEntry[] }>(`/company/${encodeURIComponent(ticker)}/kpis/list`, undefined, "POST", { entries }),
+  extractKpis: (ticker: string, body: { entries?: KpiEntry[]; quarters?: number; only?: string[] }) =>
+    request<KpiJob>(`/company/${encodeURIComponent(ticker)}/kpis/extract`, undefined, "POST", body),
+  kpiSource: (ticker: string, accession: string, signal?: AbortSignal) =>
+    request<KpiSource>(
+      `/company/${encodeURIComponent(ticker)}/kpis/document?accession=${encodeURIComponent(accession)}`,
+      signal,
+    ),
+  llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
+  saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
 };

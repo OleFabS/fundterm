@@ -1,0 +1,152 @@
+"""Asking the model for one value plus where it found it, per KPI.
+
+The contract with the model is narrow on purpose: for each KPI it returns either
+a figure with the row label and column that hold it, or "not reported". It never
+gets to compute, convert or reconcile, and it never supplies the quote text:
+small models reflow table cells and produce quotes that do not occur in the
+document. The evidence check (verify.py) locates the row itself and decides
+whether the answer stands.
+"""
+
+from pydantic import BaseModel
+
+from fundterm.kpi.text import Document
+from fundterm.llm.base import LlmProvider
+
+PROMPT_VERSION = "kpi-extract-1"
+# Each request stays small: local models degrade on long documents, and a
+# failed request must not lose the whole quarter.
+CHUNK_CHARACTERS = 12_000
+
+
+class KpiValue(BaseModel):
+    """One KPI as the model reports it."""
+
+    name: str
+    found: bool
+    value: float | None = None
+    unit: str = ""
+    period: str = ""
+    column: str = ""
+    row: str = ""
+
+
+class Extraction(BaseModel):
+    """The answer for one chunk.
+
+    The request carries one KPI at a time, so a small model cannot confuse two
+    rows of the same table; the response shape therefore stays flat, which is
+    what local servers handle reliably.
+    """
+
+    found: bool
+    # A string, not a number: a nullable numeric field is collapsed into the
+    # neighbouring field by small models, which then lose the value entirely.
+    # Models emit either form, so a number is accepted and read as text.
+    value: str | int | float = ""
+    unit: str = ""
+    column: str = ""
+    row: str = ""
+
+
+INSTRUCTIONS = """\
+Du liest einen Quartalsbericht eines börsennotierten Unternehmens und trägst für \
+jede angefragte Kennzahl eine Zahl ein.
+
+Regeln:
+- Nenne nur Zahlen, die wörtlich im Text stehen. Rechne nicht und schätze nicht.
+- Trage in `value` die Zahl als einzelne Zahl ohne Einheit und ohne Komma ein, \
+zum Beispiel 12874000000.
+- Trage in `row` die Zeilenbezeichnung ein, exakt wie sie im Text steht, zum \
+Beispiel "Revenue".
+- Gib die Zahl so an, wie sie in voller Höhe lautet: "12,874" unter der \
+Überschrift "in millions" wird zu 12874000000.
+- Stehen in der Zeile mehrere Jahre, nenne in `column` den Spaltenkopf der \
+verwendeten Spalte, exakt wie er in der Kopfzeile steht (z. B. "Q3'26").
+- Steht die Kennzahl nicht im Text, setze `found` auf false und lass die übrigen \
+Felder leer. Erfinde nichts.
+
+Antworte nur mit einem JSON-Objekt mit den Feldern found, value, unit, row, column.
+"""
+
+
+def chunk(document: Document, limit: int = CHUNK_CHARACTERS) -> list[tuple[int, int]]:
+    """Split the document text into spans on paragraph boundaries.
+
+    Segments are offsets into `document.text`, so a quote found in a chunk can
+    still be located in the whole document.
+    """
+    spans = []
+    start = 0
+    while start < len(document.text):
+        end = min(len(document.text), start + limit)
+        if end < len(document.text):
+            boundary = document.text.rfind("\n", start, end)
+            if boundary == -1 or boundary <= start:
+                boundary = document.text.rfind(" ", start, end)
+            if boundary > start:
+                end = boundary
+        spans.append((start, end))
+        start = end
+    return spans
+
+
+def parse_value(raw: str) -> float | None:
+    """Read a number from the model's string, accepting "12,874,000,000" too."""
+    text = (raw or "").strip().replace(" ", "").replace("\u00a0", "")
+    text = text.replace("$", "").replace("\u20ac", "").replace("\u00a3", "")
+    if text.startswith("(") and text.endswith(")"):
+        text = "-" + text[1:-1]
+    text = text.replace(",", "")
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def instructions_for(kpis: list[str], period: str) -> str:
+    names = "\n".join(f"- {name}" for name in kpis)
+    return (
+        f"{INSTRUCTIONS}\nDie angefragte Periode ist {period}.\n\nAngefragte Kennzahlen:\n{names}"
+    )
+
+
+async def extract(
+    provider: LlmProvider, document: Document, kpis: list[str], period: str
+) -> list[KpiValue]:
+    """Ask for every KPI separately and merge the answers.
+
+    One request per KPI keeps each answer small and lets a failure on one KPI
+    leave the others intact.
+    """
+    answers: list[KpiValue] = []
+    for name in kpis:
+        answers.append(await _one(provider, document, name, period))
+    return answers
+
+
+async def _one(provider: LlmProvider, document: Document, name: str, period: str) -> KpiValue:
+    instructions = instructions_for([name], period)
+    for start, end in chunk(document):
+        text = document.text[start:end]
+        if not text.strip():
+            continue
+        try:
+            result = await provider.complete(
+                instructions=instructions, text=text, schema=Extraction
+            )
+        except Exception:
+            # A provider failure on one chunk must not discard the KPIs that
+            # already have answers; the next chunk may still find this one.
+            continue
+        if result.found:
+            return KpiValue(
+                name=name,
+                found=True,
+                value=parse_value(str(result.value)),
+                unit=result.unit,
+                period=period,
+                column=result.column,
+                row=result.row,
+            )
+    return KpiValue(name=name, found=False, period=period)
