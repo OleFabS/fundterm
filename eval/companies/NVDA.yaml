@@ -1,0 +1,31 @@
+company: NVIDIA
+ticker: NVDA
+cik: "0001045810"
+status: ungeprueft
+document: q3fy27pr.htm
+accession: 0001045810-26-000088
+source: https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm
+period: "Q3 FY27"
+targets:
+  - name: Revenue
+    period: "Q3 FY27"
+    value: 115800000000
+    unit: USD
+  - name: Net Income
+    period: "Q3 FY27"
+    value: 65300000000
+    unit: USD
+  - name: Diluted Earnings Per Share
+    period: "Q3 FY27"
+    value: 2.7
+    unit: USD
+must_not_confirm:
+  - name: Revenue
+    value: 96200000000
+    why: prior quarter column of the same row
+  - name: Revenue
+    value: 57000000000
+    why: prior-year quarter column of the same row
+  - name: Net Income
+    value: 59700000000
+    why: prior quarter column of the same row

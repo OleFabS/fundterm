@@ -1,0 +1,32 @@
+company: ASML Holding
+ticker: ASML
+cik: "0000937966"
+status: ungeprueft
+document: pressreleasefinancialresul.htm
+accession: 0001628280-26-065813
+source: https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm
+period: "Q3 2026"
+targets:
+  - name: Total net sales
+    period: "Q3 2026"
+    value: 11662000000
+    unit: EUR
+  - name: Gross profit
+    period: "Q3 2026"
+    value: 6700000000
+    unit: EUR
+  - name: Net income
+    period: "Q3 2026"
+    value: 4960000000
+    unit: EUR
+  - name: Gross margin
+    period: "Q3 2026"
+    value: 0.575
+    unit: "%"
+must_not_confirm:
+  - name: Total net sales
+    value: 9326000000
+    why: prior quarter column of the same row
+  - name: Net income
+    value: 2918000000
+    why: prior quarter column of the same row

@@ -11,3 +11,5 @@ node_modules/
 src/fundterm/web/dist/
 *.duckdb*
 .env
+.claude/
+.serena/

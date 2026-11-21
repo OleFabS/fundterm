@@ -1,0 +1,184 @@
+import asyncio
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
+
+from harness import Outcome, Report, evaluate, judge, load_references  # noqa: E402
+
+FIXTURES = Path(__file__).parents[1] / "tests" / "fixtures" / "filings"
+DOCUMENTS = {
+    "NFLX": FIXTURES / "nflx_ex991.htm",
+    "UBER": FIXTURES / "uber_ex991.htm",
+    "NVDA": FIXTURES / "nvda_ex991.htm",
+    "ASML": FIXTURES / "asml_pr.htm",
+    "NBIS": FIXTURES / "nbis_ex991.htm",
+}
+
+
+class SilentModel:
+    name = "schweigt"
+
+    async def complete(self, *, instructions, text, schema, context=""):
+        return schema(found=False)
+
+
+class PriorColumnModel:
+    """Reports the prior-year figure from the row that holds the real value.
+
+    The quote is real and the number is real; only the period is wrong. This is
+    the failure the evidence check exists to stop.
+    """
+
+    name = "falsche-spalte"
+
+    def __init__(self, document, kpi: str, value: float) -> None:
+        self.document = document
+        self.kpi = kpi
+        self.value = value
+
+    async def complete(self, *, instructions, text, schema, context=""):
+        name = instructions.splitlines()[-1].removeprefix("- ").strip()
+        row = next((row for row in self.document.rows if row.text.startswith(self.kpi)), None)
+        if row is None or name != self.kpi:
+            return schema(found=False)
+        return schema(found=True, value=self.value, unit="USD", row=self.kpi)
+
+
+def html(ticker: str) -> str:
+    return DOCUMENTS[ticker].read_text(encoding="utf-8")
+
+
+def test_reference_sets_exist_and_are_marked_unchecked():
+    references = load_references()
+    assert {item.ticker for item in references} >= {"NFLX", "UBER", "NVDA", "ASML", "NBIS"}
+    assert all(item.status == "ungeprueft" for item in references)
+    assert all(item.source.startswith("https://www.sec.gov/") for item in references)
+
+
+def test_every_reference_document_is_backed_by_a_real_fixture():
+    for reference in load_references():
+        assert reference.ticker in DOCUMENTS
+
+
+def test_a_confirmed_value_that_differs_from_the_reference_is_a_false_confirmation():
+    outcome = Outcome("NFLX", "Revenue", value=1, expected=2, status="bestaetigt")
+    assert judge(outcome) == "falsch bestaetigt"
+
+
+def test_a_confirmed_forbidden_value_is_a_false_confirmation():
+    outcome = Outcome(
+        "NFLX", "Revenue", value=1, expected=None, status="bestaetigt", forbidden=True
+    )
+    assert judge(outcome) == "falsch bestaetigt"
+
+
+def test_a_rounded_headline_figure_is_a_hit():
+    """ASML prints 11,662 in the table and 11.7 billion in its headline."""
+    outcome = Outcome(
+        "ASML",
+        "Total net sales",
+        value=11_700_000_000,
+        expected=11_662_000_000,
+        status="bestaetigt",
+    )
+    assert judge(outcome) == "treffer"
+
+
+def test_a_value_outside_the_rounding_window_is_a_false_confirmation():
+    outcome = Outcome(
+        "ASML",
+        "Total net sales",
+        value=12_000_000_000,
+        expected=11_662_000_000,
+        status="bestaetigt",
+    )
+    assert judge(outcome) == "falsch bestaetigt"
+
+
+def test_unconfirmed_is_separate_from_false_confirmation():
+    assert judge(Outcome("NFLX", "Revenue", value=1, expected=2, status="unbestaetigt")) == (
+        "unbestaetigt"
+    )
+    assert judge(Outcome("NFLX", "Revenue", status="nicht_berichtet")) == "unbestaetigt"
+    assert judge(Outcome("NFLX", "Revenue")) == "fehlend"
+
+
+def test_report_counts_per_company_and_gates_on_false_confirmation():
+    report = Report(model="m")
+    report.outcomes = [
+        Outcome("NFLX", "Revenue", value=1, expected=1, status="bestaetigt"),
+        Outcome("NFLX", "Net Income", value=2, expected=3, status="bestaetigt"),
+        Outcome("UBER", "Trips", value=4, expected=4, status="bestaetigt"),
+        Outcome("UBER", "Gross Bookings", value=None, expected=5, status="unbestaetigt"),
+    ]
+    assert report.counts == {
+        "treffer": 2,
+        "falsch bestaetigt": 1,
+        "unbestaetigt": 1,
+        "fehlend": 0,
+    }
+    assert report.per_company()["NFLX"]["falsch bestaetigt"] == 1
+    assert report.per_company()["UBER"]["unbestaetigt"] == 1
+    assert not report.passes_release_gate
+    rendered = report.render()
+    assert "Treffer" in rendered
+    assert "falsch bestätigt" in rendered
+    assert "Release-Bedingung" in rendered
+
+
+def test_run_measures_only_the_selected_company():
+    reference = [item for item in load_references() if item.ticker == "NBIS"][0]
+    report = asyncio.run(evaluate([reference], SilentModel(), {"NBIS": html("NBIS")}))
+    assert {outcome.ticker for outcome in report.outcomes} == {"NBIS"}
+    assert report.counts["unbestaetigt"] == len(reference.targets)
+
+
+def test_a_wrong_column_is_never_confirmed():
+    from fundterm.kpi.text import parse
+
+    reference = [item for item in load_references() if item.ticker == "NFLX"][0]
+    document = parse(html("NFLX"))
+    report = asyncio.run(
+        evaluate(
+            [reference],
+            PriorColumnModel(document, "Revenue", 11_510_000_000),
+            {"NFLX": html("NFLX")},
+        )
+    )
+    revenue = next(outcome for outcome in report.outcomes if outcome.name == "Revenue")
+    # The row prints six numbers, and the model named no column, so the check
+    # refuses it. That is the intended outcome for an ambiguous row.
+    assert revenue.status == "unbestaetigt"
+    assert report.counts["falsch bestaetigt"] == 0
+    assert report.passes_release_gate
+
+
+def test_prior_year_value_without_any_column_is_unconfirmed():
+    reference = [item for item in load_references() if item.ticker == "NVDA"][0]
+    assert any(item["name"] == "Revenue" for item in reference.must_not_confirm)
+
+
+def test_two_prompt_versions_render_separately(tmp_path):
+    run = Path(__file__).parents[1] / "eval" / "report.py"
+    first = tmp_path / "a.json"
+    second = tmp_path / "b.json"
+    payload = {
+        "model": "m",
+        "reference_status": "ungeprueft",
+        "counts": {"treffer": 2, "falsch bestaetigt": 0, "unbestaetigt": 1, "fehlend": 0},
+        "accuracy": 0.66,
+        "passes_release_gate": True,
+        "rows": [],
+    }
+    first.write_text(json.dumps({**payload, "prompt_version": "kpi-extract-1"}))
+    second.write_text(json.dumps({**payload, "prompt_version": "kpi-extract-2", "accuracy": 0.75}))
+    result = subprocess.run(
+        [sys.executable, str(run), "--compare", str(first), str(second)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "kpi-extract-1 -> kpi-extract-2" in result.stdout

@@ -5,6 +5,7 @@ import { api } from "./api/client";
 import { CompanySearch } from "./components/search/CompanySearch";
 import { Watchlist } from "./components/watchlist/Watchlist";
 import { CompanyPage } from "./pages/company/CompanyPage";
+import { LlmSettings } from "./pages/settings/LlmSettings";
 import { Setup } from "./pages/setup/Setup";
 
 export function App() {
@@ -26,9 +27,12 @@ export function App() {
     <header className="app-header">
       <Link to="/" aria-label="fundterm Startseite">fundterm<span>_</span></Link>
       {settings.data?.configured && <CompanySearch />}
-      <button type="button" className="control theme-toggle" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-        {theme === "light" ? "Dunkles Design" : "Helles Design"}
-      </button>
+      <div className="theme-toggle">
+        {settings.data?.configured && <Link to="/settings" className="control">Modell</Link>}
+        <button type="button" className="control" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+          {theme === "light" ? "Dunkles Design" : "Helles Design"}
+        </button>
+      </div>
     </header>
     {settings.isPending ? <main><p role="status">Wird geladen …</p></main> :
       settings.isError ? <main><p role="alert">{settings.error.message}</p></main> :
@@ -41,6 +45,7 @@ export function App() {
               <p className="description">Suche nach einem Firmennamen oder Ticker, um SEC-Finanzdaten zu öffnen.</p>
             </section>} />
             <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
+            <Route path="/settings" element={<LlmSettings />} />
             <Route path="*" element={<h1>Seite nicht gefunden</h1>} />
           </Routes>
         </main>

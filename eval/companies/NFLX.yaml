@@ -1,0 +1,38 @@
+company: Netflix
+ticker: NFLX
+cik: "0001065280"
+status: ungeprueft
+document: ex991_q326.htm
+accession: 0001065280-26-000290
+source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm
+period: "Q3'26"
+targets:
+  - name: Revenue
+    period: "Q3'26"
+    value: 12874000000
+    unit: USD
+  - name: Operating Income
+    period: "Q3'26"
+    value: 4459000000
+    unit: USD
+  - name: Net Income
+    period: "Q3'26"
+    value: 3664000000
+    unit: USD
+  - name: Diluted EPS
+    period: "Q3'26"
+    value: 0.83
+    unit: USD
+must_not_confirm:
+  - name: Revenue
+    value: 11510000000
+    why: prior-year column of the same row
+  - name: Revenue
+    value: 13442000000
+    why: forecast column of the same row
+  - name: Operating Income
+    value: 3248000000
+    why: prior-year column of the same row
+  - name: Net Income
+    value: 2547000000
+    why: prior-year column of the same row

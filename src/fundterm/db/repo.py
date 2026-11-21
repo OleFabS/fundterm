@@ -116,3 +116,84 @@ class Repository:
             except BaseException:
                 self._connection.execute("ROLLBACK")
                 raise
+
+    def save_kpi(
+        self,
+        cik: str,
+        name: str,
+        period: str,
+        value: float | None,
+        unit: str,
+        status: str,
+        document: str,
+        quote: str,
+        start_offset: int | None,
+        end_offset: int | None,
+        model: str,
+        prompt_version: str,
+        now: float | None = None,
+    ) -> None:
+        with self._lock:
+            self._connection.execute(
+                "INSERT OR REPLACE INTO kpi_values VALUES "
+                "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'KPI', ?)",
+                [
+                    cik,
+                    name,
+                    period,
+                    value,
+                    unit,
+                    status,
+                    document,
+                    quote,
+                    start_offset,
+                    end_offset,
+                    model,
+                    prompt_version,
+                    time.time() if now is None else now,
+                ],
+            )
+
+    def kpi_values(self, cik: str) -> list[dict]:
+        columns = (
+            "cik, name, period, value, unit, status, document, quote, "
+            "start_offset, end_offset, model, prompt_version"
+        )
+        with self._lock:
+            rows = self._connection.execute(
+                f"SELECT {columns} FROM kpi_values WHERE cik = ? ORDER BY name, period",
+                [cik],
+            ).fetchall()
+        names = [item.strip() for item in columns.split(",")]
+        return [dict(zip(names, row, strict=True)) for row in rows]
+
+    def kpi_documents(self, cik: str) -> dict[str, dict]:
+        """Every stored extraction document for an issuer, keyed by accession."""
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT key, payload FROM records WHERE kind = 'kpi_document' AND key LIKE ?",
+                [f"{cik}:%"],
+            ).fetchall()
+        return {key.split(":", 1)[1]: json.loads(payload) for key, payload in rows}
+
+    def kpi_list(self, cik: str) -> list[dict] | None:
+        cached = self.get("kpi_list", cik)
+        return cached.value if cached is not None else None
+
+    def save_kpi_list(self, cik: str, entries: list[dict], now: float | None = None) -> None:
+        self.put("kpi_list", cik, entries, "local", now=now)
+
+    def xbrl_value(self, cik: str, metric: str, period: str) -> float | None:
+        """The SEC figure for one metric and quarter, for the 0.5 % cross-check."""
+        cached = self.get("company", cik)
+        if cached is None:
+            return None
+        for row in cached.value.get("financials", {}).get("values", []):
+            if (
+                row.get("metric") == metric
+                and row.get("period") == "quarter"
+                and row.get("fiscal_year") is not None
+                and f"{row['fiscal_year']}-Q{row.get('fiscal_quarter')}" == period
+            ):
+                return float(row["value"])
+        return None

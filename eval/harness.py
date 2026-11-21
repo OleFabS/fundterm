@@ -1,0 +1,276 @@
+"""Reusable evaluation harness for the KPI accuracy test.
+
+The harness is split from the command line so tests can drive it with a scripted
+model. What it measures is the thing that matters: a value the model reported
+and the evidence check confirmed, compared with the hand-checked reference.
+"""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from fundterm.kpi.extract import PROMPT_VERSION, extract
+from fundterm.kpi.text import Document, parse
+from fundterm.kpi.verify import verify
+from fundterm.llm.base import LlmProvider
+
+COMPANIES = Path(__file__).parent / "companies"
+
+
+@dataclass(frozen=True)
+class Reference:
+    ticker: str
+    company: str
+    cik: str
+    status: str
+    document: str
+    accession: str
+    source: str
+    period: str
+    targets: list[dict]
+    must_not_confirm: list[dict]
+
+
+@dataclass
+class Outcome:
+    """One KPI of one company, judged against the reference."""
+
+    ticker: str
+    name: str
+    value: float | None = None
+    expected: float | None = None
+    status: str = "fehlend"
+    reason: str = ""
+    # Values the reference marks as wrong (prior-year column, forecast). They
+    # have no `expected`, yet confirming one is still a false confirmation.
+    forbidden: bool = False
+
+    @property
+    def correct(self) -> bool:
+        """Is the confirmed value the reference value, allowing its rounding?
+
+        A filing prints both "€11.7 billion" in its headline and "11,662" in its
+        table. A model that quotes the headline reports a rounded but true
+        figure, so a relative 0.5 % window counts as correct; anything wider is
+        a different number. A forbidden value is never correct.
+        """
+        if self.forbidden or self.expected is None or self.value is None:
+            return False
+        if self.value == self.expected:
+            return True
+        scale = abs(self.expected)
+        return scale > 0 and abs(self.value - self.expected) / scale <= 0.005
+
+    def as_row(self) -> dict:
+        return {
+            "ticker": self.ticker,
+            "name": self.name,
+            "expected": self.expected,
+            "value": self.value,
+            "status": self.status,
+            "outcome": judge(self),
+            "reason": self.reason,
+        }
+
+
+def judge(outcome: Outcome) -> str:
+    """`treffer`, `falsch bestaetigt`, `unbestaetigt` or `fehlend`.
+
+    A false confirmation is the only outcome that blocks a release: the user is
+    told a wrong number is backed by the filing. It covers two cases: the model
+    confirmed a value that differs from the reference, and the model confirmed a
+    value the reference explicitly marks as wrong (the prior-year column, for
+    instance). A missed value stays visible as unconfirmed.
+    """
+    if outcome.status == "bestaetigt":
+        return "treffer" if outcome.correct else "falsch bestaetigt"
+    if outcome.status in {"unbestaetigt", "nicht_berichtet", "fehlgeschlagen"}:
+        return "unbestaetigt"
+    return "fehlend"
+
+
+@dataclass
+class Report:
+    model: str
+    prompt_version: str = PROMPT_VERSION
+    reference_status: str = "ungeprueft"
+    outcomes: list[Outcome] = field(default_factory=list)
+
+    @property
+    def counts(self) -> dict[str, int]:
+        counts = {"treffer": 0, "falsch bestaetigt": 0, "unbestaetigt": 0, "fehlend": 0}
+        for outcome in self.outcomes:
+            counts[judge(outcome)] += 1
+        return counts
+
+    @property
+    def total(self) -> int:
+        return len(self.outcomes)
+
+    @property
+    def accuracy(self) -> float:
+        return self.counts["treffer"] / self.total if self.total else 0.0
+
+    @property
+    def passes_release_gate(self) -> bool:
+        """The hard gate: no value may be confirmed that is wrong."""
+        return self.counts["falsch bestaetigt"] == 0
+
+    def per_company(self) -> dict[str, dict[str, int]]:
+        grouped: dict[str, dict[str, int]] = {}
+        for outcome in self.outcomes:
+            bucket = grouped.setdefault(
+                outcome.ticker,
+                {"treffer": 0, "falsch bestaetigt": 0, "unbestaetigt": 0, "fehlend": 0},
+            )
+            bucket[judge(outcome)] += 1
+        return grouped
+
+    def render(self) -> str:
+        counts = self.counts
+        lines = [
+            f"Modell: {self.model} · Prompt {self.prompt_version}",
+            f"Sollwerte: {self.reference_status}"
+            + (
+                "  (noch keine Referenz, bis geprüft)" if self.reference_status != "geprüft" else ""
+            ),
+            "",
+            f"{'Firma':10} {'Treffer':>8} {'falsch bestätigt':>17} "
+            f"{'unbestätigt':>12} {'fehlend':>8}",
+        ]
+        for ticker, bucket in sorted(self.per_company().items()):
+            lines.append(
+                f"{ticker:10} {bucket['treffer']:>8} {bucket['falsch bestaetigt']:>17} "
+                f"{bucket['unbestaetigt']:>12} {bucket['fehlend']:>8}"
+            )
+        lines.append(
+            f"{'gesamt':10} {counts['treffer']:>8} {counts['falsch bestaetigt']:>17} "
+            f"{counts['unbestaetigt']:>12} {counts['fehlend']:>8}"
+        )
+        lines.append("")
+        lines.append(f"Genauigkeit: {self.accuracy:.1%} von {self.total} Werten")
+        lines.append(
+            "Release-Bedingung (0 falsch bestätigte Werte): "
+            + ("erfüllt" if self.passes_release_gate else "nicht erfüllt")
+        )
+        missed = [row for row in self.outcomes if judge(row) == "unbestaetigt" and row.reason]
+        if missed:
+            lines.append("")
+            lines.append("Unbestätigt, mit Grund:")
+            for outcome in missed:
+                lines.append(f"  {outcome.ticker} · {outcome.name}: {outcome.reason}")
+        return "\n".join(lines)
+
+
+def load_references(directory: Path = COMPANIES) -> list[Reference]:
+    references = []
+    for path in sorted(directory.glob("*.yaml")):
+        data = yaml.safe_load(path.read_text())
+        references.append(
+            Reference(
+                ticker=data["ticker"],
+                company=data["company"],
+                cik=data["cik"],
+                status=data.get("status", "ungeprueft"),
+                document=data["document"],
+                accession=data["accession"],
+                source=data["source"],
+                period=data["period"],
+                targets=data.get("targets", []),
+                must_not_confirm=data.get("must_not_confirm", []),
+            )
+        )
+    return references
+
+
+async def evaluate(
+    references: list[Reference],
+    provider: LlmProvider,
+    documents: dict[str, str],
+    model_name: str | None = None,
+    prompt_version: str = PROMPT_VERSION,
+) -> Report:
+    """Run extraction and verification for every company and score it.
+
+    `documents` maps a ticker to the raw HTML of its reference document, so a
+    repeat run reads the same bytes and the comparison stays stable.
+    """
+    report = Report(
+        model=model_name or getattr(provider, "name", "unbekannt"),
+        prompt_version=prompt_version,
+        reference_status=_combined_status(references),
+    )
+    for reference in references:
+        document = parse(documents[reference.ticker])
+        names = [target["name"] for target in reference.targets]
+        answers = await extract(provider, document, names, reference.period)
+        by_name = {answer.name: answer for answer in answers}
+        expected = {target["name"]: target for target in reference.targets}
+        for name, target in expected.items():
+            answer = by_name.get(name)
+            if answer is None or not answer.found:
+                report.outcomes.append(
+                    Outcome(
+                        ticker=reference.ticker,
+                        name=name,
+                        expected=float(target["value"]),
+                        status="nicht_berichtet",
+                    )
+                )
+                continue
+            evidence = verify(
+                document,
+                row_label=answer.row or answer.name,
+                value=answer.value or 0.0,
+                period=reference.period,
+                column=answer.column,
+            )
+            report.outcomes.append(
+                Outcome(
+                    ticker=reference.ticker,
+                    name=name,
+                    value=answer.value,
+                    expected=float(target["value"]),
+                    status=evidence.status,
+                    reason=evidence.reason,
+                )
+            )
+        # A value the model reported and the check confirmed, which the
+        # reference says is wrong, is counted too: it is a false confirmation.
+        reported = {answer.name: answer for answer in answers if answer.found}
+        for wrong in reference.must_not_confirm:
+            answer = reported.get(wrong["name"])
+            if answer is None or answer.value != wrong["value"]:
+                continue
+            evidence = verify(
+                document,
+                row_label=answer.row or answer.name,
+                value=answer.value or 0.0,
+                period=reference.period,
+                column=answer.column,
+            )
+            if evidence.status == "bestaetigt":
+                report.outcomes.append(
+                    Outcome(
+                        ticker=reference.ticker,
+                        name=f"{wrong['name']} ({wrong['why']})",
+                        value=answer.value,
+                        expected=None,
+                        status="bestaetigt",
+                        reason=wrong["why"],
+                        forbidden=True,
+                    )
+                )
+    return report
+
+
+def _combined_status(references: list[Reference]) -> str:
+    """Only a set a person checked counts as a reference."""
+    checked = all(item.status == "geprüft" for item in references)
+    return "geprüft" if references and checked else "ungeprueft"
+
+
+def document_from_reference(reference: Reference, html: str) -> Document:
+    """Parse the reference document. The reference names the file it was built from."""
+    return parse(html)
