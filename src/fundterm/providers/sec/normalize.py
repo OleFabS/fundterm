@@ -1,0 +1,179 @@
+"""Normalize SEC durations; filing fiscal labels describe filings, not comparative facts."""
+
+from collections import Counter
+from datetime import date, timedelta
+from typing import Any
+
+from fundterm.providers.sec.concepts import CONCEPTS
+
+PERIODIC_FORMS = {"10-K", "10-Q", "20-F", "40-F"}
+
+
+def filing_rank(fact: dict) -> tuple[bool, str, str]:
+    form = fact.get("form", "").removesuffix("/A")
+    return form in PERIODIC_FORMS, fact.get("filed", ""), fact.get("accn", "")
+
+
+def duration(row: dict) -> int:
+    if not row.get("start"):
+        return 0
+    return (date.fromisoformat(row["end"]) - date.fromisoformat(row["start"])).days + 1
+
+
+def period(row: dict) -> str | None:
+    days = duration(row)
+    if days == 0:
+        return "instant"
+    if 70 <= days <= 110:
+        return "quarter"
+    if 160 <= days <= 200:
+        return "half"
+    if 250 <= days <= 290:
+        return "nine_months"
+    if 350 <= days <= 380:
+        return "annual"
+    return None
+
+
+def quarter_of(days: int) -> int:
+    return min(4, max(1, round(days / 91)))
+
+
+def fiscal_period(
+    row: dict, anchors: list[tuple[str, str]]
+) -> tuple[int | None, int | None, str | None]:
+    end = date.fromisoformat(row["end"])
+    candidates = [
+        (start, finish)
+        for start, finish in anchors
+        if start <= row["end"] <= finish and (not row.get("start") or start <= row["start"])
+    ]
+    if candidates:
+        start, finish = candidates[0]
+        quarter = quarter_of((end - date.fromisoformat(start)).days + 1)
+        return date.fromisoformat(finish).year, quarter, finish
+    previous = [
+        (start, finish)
+        for start, finish in anchors
+        if 0 < (end - date.fromisoformat(finish)).days <= 380
+    ]
+    if previous:
+        _, finish = max(previous, key=lambda anchor: anchor[1])
+        elapsed = (end - date.fromisoformat(finish)).days
+        return date.fromisoformat(finish).year + 1, quarter_of(elapsed), None
+    return None, None, None
+
+
+def normalize(payload: dict) -> list[dict[str, Any]]:
+    all_facts = payload.get("facts", {})
+    anchor_counts: Counter[tuple[str, str]] = Counter()
+    selected: list[dict] = []
+    for concept in CONCEPTS:
+        by_period: dict[tuple, dict] = {}
+        for namespace, tags in (("us-gaap", concept.gaap), ("ifrs-full", concept.ifrs)):
+            for priority, tag in enumerate(tags):
+                units = all_facts.get(namespace, {}).get(tag, {}).get("units", {})
+                for unit, facts in units.items():
+                    unique: dict[tuple[str | None, str], dict] = {}
+                    for fact in facts:
+                        if period(fact) is None:
+                            continue
+                        if concept.kind == "instant" and fact.get("start"):
+                            continue
+                        if concept.kind != "instant" and not fact.get("start"):
+                            continue
+                        key = (fact.get("start"), fact["end"])
+                        old = unique.get(key)
+                        if old is None or filing_rank(fact) > filing_rank(old):
+                            unique[key] = fact
+                    for fact in unique.values():
+                        period_key = (unit, fact.get("start"), fact["end"])
+                        rank = (priority, 0 if namespace == "us-gaap" else 1)
+                        if period_key in by_period and by_period[period_key]["rank"] <= rank:
+                            continue
+                        by_period[period_key] = {
+                            "metric": concept.metric,
+                            "statement": concept.statement,
+                            "kind": concept.kind,
+                            "namespace": namespace,
+                            "tag": tag,
+                            "unit": unit,
+                            "start": fact.get("start"),
+                            "end": fact["end"],
+                            "value": fact["val"],
+                            "filed": fact.get("filed"),
+                            "accessions": [fact.get("accn", "")],
+                            "source": "SEC",
+                            "derived": False,
+                            "derivation": None,
+                            "period": period(fact),
+                            "rank": rank,
+                        }
+        for row in by_period.values():
+            if row["period"] == "annual":
+                anchor_counts[(row["start"], row["end"])] += 1
+        selected.extend(by_period.values())
+
+    anchors = sorted(anchor_counts, key=lambda anchor: (-anchor_counts[anchor], anchor[1]))
+    output: dict[tuple, dict] = {}
+
+    def add(row: dict) -> None:
+        key = (row["metric"], row["unit"], row["start"], row["end"], row["period"])
+        row = {k: v for k, v in row.items() if k not in {"rank", "kind"}}
+        year, quarter, year_end = fiscal_period(row, anchors)
+        row.update(
+            fiscal_year=year,
+            fiscal_quarter=quarter if row["period"] in {"quarter", "instant"} else None,
+            fiscal_year_end=year_end,
+        )
+        if key not in output or not row["derived"]:
+            output[key] = row
+
+    series: dict[tuple, list[dict]] = {}
+    for candidate in selected:
+        series_key = (
+            candidate["metric"],
+            candidate["unit"],
+            candidate["start"],
+            candidate["period"],
+        )
+        series.setdefault(series_key, []).append(candidate)
+
+    for row in selected:
+        if row["period"] in {"instant", "quarter", "annual"}:
+            add(row)
+        if row["kind"] != "flow" or row["period"] not in {"half", "nine_months", "annual"}:
+            continue
+        prior_type = {"half": "quarter", "nine_months": "half", "annual": "nine_months"}[
+            row["period"]
+        ]
+        previous = [
+            candidate
+            for candidate in series.get((row["metric"], row["unit"], row["start"], prior_type), [])
+            if candidate["namespace"] == row["namespace"]
+            and candidate["tag"] == row["tag"]
+            and row["accessions"][0]
+            and 70
+            <= (date.fromisoformat(row["end"]) - date.fromisoformat(candidate["end"])).days
+            <= 110
+        ]
+        if not previous:
+            continue
+        prefix = max(previous, key=lambda candidate: candidate["end"])
+        quarter = {
+            **row,
+            "start": (date.fromisoformat(prefix["end"]) + timedelta(days=1)).isoformat(),
+            "value": row["value"] - prefix["value"],
+            "period": "quarter",
+            "derived": True,
+            "derivation": {
+                "operation": "subtract",
+                "periods": [[row["start"], row["end"]], [prefix["start"], prefix["end"]]],
+                "tags": [row["tag"], prefix["tag"]],
+            },
+            "accessions": list(dict.fromkeys(row["accessions"] + prefix["accessions"])),
+        }
+        add(quarter)
+    return sorted(
+        output.values(), key=lambda row: (row["end"], row["metric"], row["period"], row["unit"])
+    )

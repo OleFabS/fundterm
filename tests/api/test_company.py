@@ -1,0 +1,235 @@
+import asyncio
+from copy import deepcopy
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from fundterm.app import create_app
+from fundterm.config import Identity
+from fundterm.db.repo import Repository
+from fundterm.providers.base import ProviderError
+from fundterm.providers.sec.client import RateGate, SecClient
+from fundterm.services.company import CompanyService
+
+NFLX, NBIS, NEWCO = "1065280", "1513845", "1700000"
+COMPANIES = {NFLX: "Netflix", NBIS: "Nebius", NEWCO: "Newco"}
+EXPIRED = 901  # seconds, just beyond the 15-minute company cache window
+COMPANYFACTS = {
+    "facts": {
+        "us-gaap": {
+            "Revenues": {
+                "units": {
+                    "USD": [
+                        {
+                            "start": "2024-01-01",
+                            "end": "2024-12-31",
+                            "val": 100,
+                            "filed": "2025-02-01",
+                            "accn": "0000000001-25-000001",
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}
+OLDER_PAGE = {
+    "accessionNumber": ["0000000000-19-000001"],
+    "form": ["10-K"],
+    "filingDate": ["2019-02-01"],
+    "primaryDocument": ["old.htm"],
+}
+
+
+def count(calls: list[str], fragment: str) -> int:
+    return sum(fragment in path for path in calls)
+
+
+class OfflineQuarterly:
+    async def quarterly(self, ticker: str) -> list[dict]:
+        raise ProviderError("fixture outage")
+
+
+@pytest.fixture
+def fixture_client(tmp_path):
+    pytest.importorskip("duckdb")
+    app = create_app(tmp_path)
+    identity = Identity(name="Alice", email="alice@example.org")
+    app.state.config.save(identity)
+    calls: list[str] = []
+    state = {
+        "now": 1_000.0,
+        "down": False,
+        "facts": deepcopy(COMPANYFACTS),
+        "filings": {
+            NFLX: [("0000000001-25-000001", "10-K")],
+            NBIS: [("0000000002-25-000001", "20-F")],
+            NEWCO: [("0000000003-25-000001", "10-K")],
+        },
+    }
+
+    def submissions(cik: str) -> dict:
+        rows = state["filings"][cik]
+        recent = {
+            "accessionNumber": [accession for accession, _ in rows],
+            "form": [form for _, form in rows],
+            "filingDate": ["2025-02-01"] * len(rows),
+            "primaryDocument": ["report.htm"] * len(rows),
+        }
+        files = [{"name": f"CIK{int(cik):010}-submissions-001.json"}] if cik == NFLX else []
+        return {
+            "cik": int(cik),
+            "name": COMPANIES[cik],
+            "filings": {"recent": recent, "files": files},
+        }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        calls.append(path)
+        if state["down"]:
+            return httpx.Response(503)
+        if path.endswith("company_tickers_exchange.json"):
+            return httpx.Response(
+                200,
+                json={
+                    "fields": ["cik", "name", "ticker", "exchange"],
+                    "data": [
+                        [int(NFLX), "Netflix", "NFLX", "Nasdaq"],
+                        [int(NFLX), "Netflix", "NFLY", "NYSE"],
+                        [int(NBIS), "Nebius", "NBIS", "Nasdaq"],
+                        [int(NEWCO), "Newco", "NEWC", "Nasdaq"],
+                    ],
+                },
+            )
+        if "-submissions-" in path:
+            return httpx.Response(200, json=OLDER_PAGE)
+        cik = next((cik for cik in COMPANIES if f"CIK{int(cik):010}" in path), None)
+        assert cik is not None, f"Unexpected request: {request.url}"
+        if "/companyfacts/" in path:
+            return httpx.Response(404) if cik == NEWCO else httpx.Response(200, json=state["facts"])
+        return httpx.Response(200, json=submissions(cik))
+
+    app.state.company_service = CompanyService(
+        Repository(tmp_path / "fundterm.duckdb"),
+        SecClient(lambda: identity, transport=httpx.MockTransport(respond), gate=RateGate()),
+        clock=lambda: state["now"],
+        quarterly=OfflineQuarterly(),
+    )
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        yield client, calls, state
+
+
+def test_company_served_from_cache_within_window(fixture_client):
+    client, calls, _ = fixture_client
+    assert client.get("/api/company/NFLX").status_code == 200
+    before = len(calls)
+    assert client.get("/api/company/NFLX").status_code == 200
+    assert len(calls) == before
+
+
+def test_company_refreshes_facts_only_after_new_financial_filing(fixture_client):
+    client, calls, state = fixture_client
+    assert client.get("/api/company/NFLX").status_code == 200
+    assert count(calls, "/companyfacts/") == 1
+    state["now"] += EXPIRED
+    state["filings"][NFLX].append(("0000000001-25-000002", "4"))
+    assert client.get("/api/company/NFLX").status_code == 200
+    assert count(calls, "/submissions/CIK0001065280.json") == 2
+    assert count(calls, "/companyfacts/") == 1
+    state["now"] += EXPIRED
+    state["filings"][NFLX].append(("0000000001-25-000003", "10-Q"))
+    financials = client.get("/api/company/NFLX/financials").json()
+    assert count(calls, "/companyfacts/") == 2
+    assert financials["values"][0]["value"] == 100
+    assert financials["values"][0]["source"] == "SEC"
+    assert not financials["values"][0]["derived"]
+    assert client.get("/api/company/UNKNOWN").status_code == 404
+
+
+def test_older_submission_pages_are_fetched_once(fixture_client):
+    client, calls, state = fixture_client
+    client.get("/api/company/NFLX")
+    state["now"] += EXPIRED
+    client.get("/api/company/NFLX")
+    assert count(calls, "CIK0001065280-submissions-001.json") == 1
+    assert count(calls, "/submissions/CIK0001065280.json") == 2
+
+
+def test_sec_outage_serves_cached_data_marked_stale(fixture_client):
+    client, _, state = fixture_client
+    assert client.get("/api/company/NFLX").json()["stale"] is False
+    state["now"] += 86_401
+    state["down"] = True
+    company = client.get("/api/company/NFLX")
+    assert company.status_code == 200
+    assert company.json()["stale"] is True
+    assert company.json()["name"] == "Netflix"
+    financials = client.get("/api/company/NFLX/financials").json()
+    assert financials["stale"] is True
+    assert financials["values"][0]["value"] == 100
+    filings = client.get("/api/company/NFLX/filings").json()
+    assert filings["stale"] is True
+    assert filings["filings"][0]["accessionNumber"] == "0000000001-25-000001"
+
+
+def test_company_without_xbrl_gets_empty_financials_with_hint(fixture_client):
+    client, _, _ = fixture_client
+    response = client.get("/api/company/NEWC/financials")
+    assert response.status_code == 200
+    assert response.json()["values"] == []
+    assert "XBRL" in response.json()["hint"]
+
+
+def test_foreign_issuer_and_watchlist(fixture_client):
+    client, _, _ = fixture_client
+    result = client.get("/api/company/NBIS/financials").json()
+    assert result["foreign_issuer"]
+    assert all(row["period"] != "quarter" for row in result["values"])
+    assert "Yahoo" in result["quarterly_note"]
+    assert client.post("/api/watchlist", json={"ticker": "nflx"}).json() == ["NFLX"]
+    assert client.get("/api/watchlist").json() == ["NFLX"]
+    assert client.request("DELETE", "/api/watchlist", json={"ticker": "NFLX"}).json() == []
+    assert client.post("/api/watchlist", json={"ticker": "UNKNOWN"}).status_code == 404
+    filings = client.get("/api/company/NFLX/filings").json()["filings"]
+    assert "sec.gov/Archives" in filings[0]["url"]
+
+
+def test_company_refresh_retries_delayed_companyfacts(fixture_client):
+    client, calls, state = fixture_client
+    url = "/api/company/NFLX"
+    original = client.get(url).json()
+    accession = "0000000001-25-000004"
+    state["filings"][NFLX].insert(0, (accession, "10-K"))
+    state["now"] += EXPIRED
+
+    pending = client.get(url).json()
+    assert pending["stale"] is True
+    assert pending["fetched_at"] == original["fetched_at"]
+    assert client.get(url + "/financials").json()["values"][0]["value"] == 100
+    assert client.get(url).json()["stale"] is True
+    assert count(calls, "/companyfacts/") == 2
+
+    facts = next(iter(state["facts"]["facts"]["us-gaap"].values()))["units"]["USD"]
+    facts.append({**facts[0], "accn": accession, "filed": "2025-02-02", "val": 110})
+    state["now"] += 61
+    refreshed = client.get(url).json()
+    assert refreshed["stale"] is False
+    assert client.get(url + "/financials").json()["values"][0]["value"] == 110
+    assert count(calls, "/companyfacts/") == 3
+
+
+def test_company_cache_preserves_listing_metadata(fixture_client):
+    client, calls, _ = fixture_client
+
+    async def concurrent_requests():
+        transport = httpx.ASGITransport(app=client.app)
+        async with httpx.AsyncClient(transport=transport, base_url=str(client.base_url)) as api:
+            return await asyncio.gather(api.get("/api/company/NFLX"), api.get("/api/company/NFLY"))
+
+    first, second = asyncio.run(concurrent_requests())
+    assert first.status_code == second.status_code == 200
+    assert (first.json()["ticker"], first.json()["exchange"]) == ("NFLX", "Nasdaq")
+    assert (second.json()["ticker"], second.json()["exchange"]) == ("NFLY", "NYSE")
+    assert client.get("/api/company/NFLY").json()["ticker"] == "NFLY"
+    assert count(calls, "/companyfacts/") == 1

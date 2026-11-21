@@ -1,0 +1,13 @@
+{
+  "prices": {"2025-01-03": 91.3, "2025-01-02": 90.2},
+  "grades": [
+    {"date":"2025-01-03", "Firm":"Bank A", "ToGrade":"Buy", "currentPriceTarget":110},
+    {"date":"2025-01-02", "Firm":"Bank A", "ToGrade":"Hold", "currentPriceTarget":100},
+    {"date":"2025-01-01", "Firm":"Bank B", "ToGrade":"Hold"}
+  ],
+  "estimates": {
+    "0y":{"avg":4,"low":3,"high":5,"numberOfAnalysts":22},
+    "+1y":{"avg":6,"low":5,"high":7,"numberOfAnalysts":16}
+  },
+  "quarterly": {"2024-12-31":{"Total Revenue":44}, "2025-03-31":{"Total Revenue":55}}
+}

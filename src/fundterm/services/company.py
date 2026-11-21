@@ -1,0 +1,220 @@
+import asyncio
+import time
+from collections.abc import Callable
+
+from fundterm.db.cache import SingleFlight
+from fundterm.db.repo import Cached, Repository
+from fundterm.providers.base import (
+    AnalystsProvider,
+    FinancialsProvider,
+    NewsProvider,
+    PricesProvider,
+)
+from fundterm.providers.sec.client import SecClient, SecError
+from fundterm.providers.sec.filings import expand_filings
+from fundterm.providers.sec.tickers import normalize_ticker, parse_tickers, search
+from fundterm.providers.yahoo import YahooProvider
+from fundterm.services.financials import financials
+from fundterm.services.market import MarketCache
+from fundterm.services.news import news_providers
+
+COMPANY_TTL = 900
+FACTS_RETRY_TTL = 60
+FINANCIALS_VERSION = 3
+TICKERS_TTL = 86400
+FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
+ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
+
+
+def base_form(row: dict) -> str:
+    return row.get("form", "").removesuffix("/A")
+
+
+def financial_accessions(filings: list[dict]) -> list[str]:
+    return [row["accessionNumber"] for row in filings if base_form(row) in FINANCIAL_FORMS]
+
+
+def foreign_issuer(filings: list[dict]) -> bool:
+    annual = [base_form(row) for row in filings if base_form(row) in ANNUAL_FORMS]
+    if annual:
+        return annual[0] in {"20-F", "40-F"}
+    return any(row.get("form") == "6-K" for row in filings)
+
+
+def served(cached: Cached, *, stale: bool) -> dict:
+    return {**cached.value, "fetched_at": cached.fetched_at, "stale": stale}
+
+
+class CompanyService:
+    def __init__(
+        self,
+        repo: Repository,
+        sec: SecClient,
+        *,
+        clock: Callable[[], float] = time.time,
+        prices: PricesProvider | None = None,
+        analysts: AnalystsProvider | None = None,
+        quarterly: FinancialsProvider | None = None,
+        news: list[NewsProvider] | None = None,
+    ) -> None:
+        self.repo, self.sec, self.clock = repo, sec, clock
+        self.flight = SingleFlight()
+        yahoo = YahooProvider()
+        self.prices = prices if prices is not None else yahoo
+        self.analysts = analysts if analysts is not None else yahoo
+        self.quarterly = quarterly if quarterly is not None else yahoo
+        self.news = news if news is not None else news_providers(yahoo)
+        self.market = MarketCache(repo, clock)
+
+    async def close(self) -> None:
+        await self.sec.close()
+        await asyncio.to_thread(self.repo.close)
+
+    async def search(self, query: str) -> list[dict]:
+        async def load() -> list[dict]:
+            cached = await asyncio.to_thread(
+                self.repo.get, "tickers", "all", ttl=TICKERS_TTL, now=self.clock()
+            )
+            if cached and cached.fresh:
+                return cached.value
+            try:
+                rows = parse_tickers(await self.sec.tickers())
+            except SecError:
+                if cached is None:
+                    raise
+                return cached.value
+            await asyncio.to_thread(self.repo.put, "tickers", "all", rows, "SEC", now=self.clock())
+            return rows
+
+        return search(await self.flight.run("tickers", load), query)
+
+    async def exact_match(self, ticker: str) -> dict:
+        ticker = normalize_ticker(ticker)
+        match = next((item for item in await self.search(ticker) if item["ticker"] == ticker), None)
+        if match is None:
+            raise SecError("Unbekannter Ticker", 404)
+        return match
+
+    async def company(self, ticker: str) -> dict:
+        match = await self.exact_match(ticker)
+        cik = match["cik"]
+
+        async def load() -> dict:
+            cached = await asyncio.to_thread(
+                self.repo.get, "company", cik, ttl=COMPANY_TTL, now=self.clock()
+            )
+            if (
+                cached is not None
+                and cached.fresh
+                and cached.value.get("financials_version") == FINANCIALS_VERSION
+            ):
+                return served(cached, stale=False)
+            try:
+                return await self._refresh(cik, cached)
+            except SecError:
+                if cached is None:
+                    raise
+                return served(cached, stale=True)
+
+        issuer = await self.flight.run(f"company:{cik}", load)
+        return {
+            **issuer,
+            "ticker": match["ticker"],
+            "exchange": match["exchange"],
+            "name": issuer.get("name") or match["name"],
+        }
+
+    async def _refresh(self, cik: str, cached: Cached | None) -> dict:
+        if cached is not None:
+            pending = await asyncio.to_thread(
+                self.repo.get, "facts_pending", cik, ttl=FACTS_RETRY_TTL, now=self.clock()
+            )
+            if pending is not None and pending.fresh:
+                return served(cached, stale=True)
+        submissions = await self._submissions(cik)
+        filings = submissions["all_filings"]
+        accessions = financial_accessions(filings)
+        foreign = foreign_issuer(filings)
+        stored = False
+        if (
+            cached is not None
+            and cached.value.get("financials_version") == FINANCIALS_VERSION
+            and cached.value.get("filing_accessions") == accessions
+        ):
+            stored = await asyncio.to_thread(self.repo.exists, "companyfacts", cik)
+        if cached is not None and stored and cached.value["foreign_issuer"] == foreign:
+            normalized = cached.value["financials"]
+        else:
+            facts = await self._facts(cik, stored=stored)
+            if not stored:
+                known = (
+                    set(cached.value.get("filing_accessions", []))
+                    if cached and cached.value.get("financials_version") == FINANCIALS_VERSION
+                    else set()
+                )
+                expected = next(
+                    (
+                        row["accessionNumber"]
+                        for row in filings
+                        if row.get("form") in ANNUAL_FORMS | {"10-Q"}
+                        and row["accessionNumber"] not in known
+                    ),
+                    None,
+                )
+                if (
+                    cached is not None
+                    and expected
+                    and not any(
+                        fact.get("accn") == expected
+                        for taxonomy in facts.get("facts", {}).values()
+                        for concept in taxonomy.values()
+                        for values in concept.get("units", {}).values()
+                        for fact in values
+                    )
+                ):
+                    await asyncio.to_thread(
+                        self.repo.put, "facts_pending", cik, True, "SEC", now=self.clock()
+                    )
+                    return served(cached, stale=True)
+                now = self.clock()
+                await asyncio.to_thread(self.repo.save_facts, cik, facts, now=now)
+                await asyncio.to_thread(self.repo.put, "companyfacts", cik, facts, "SEC", now=now)
+            normalized = await asyncio.to_thread(financials, facts, foreign)
+        now = self.clock()
+        result = {
+            "cik": cik,
+            "name": submissions.get("name"),
+            "sic": submissions.get("sic"),
+            "sic_description": submissions.get("sicDescription"),
+            "fiscal_year_end": submissions.get("fiscalYearEnd"),
+            "foreign_issuer": foreign,
+            "source": "SEC",
+            "filing_accessions": accessions,
+            "filings": filings,
+            "financials": normalized,
+            "financials_version": FINANCIALS_VERSION,
+        }
+        await asyncio.to_thread(self.repo.put, "company", cik, result, "SEC", now=now)
+        return {**result, "fetched_at": now, "stale": False}
+
+    async def _submissions(self, cik: str) -> dict:
+        data = await self.sec.submissions(cik)
+        return await expand_filings(data, self._submission_page)
+
+    async def _submission_page(self, name: str) -> dict:
+        # Older submission pages never change, so each is fetched once.
+        cached = await asyncio.to_thread(self.repo.get, "submission_page", name)
+        if cached is not None:
+            return cached.value
+        page = await self.sec.submission_page(name)
+        await asyncio.to_thread(
+            self.repo.put, "submission_page", name, page, "SEC", now=self.clock()
+        )
+        return page
+
+    async def _facts(self, cik: str, *, stored: bool) -> dict:
+        if stored:
+            raw = await asyncio.to_thread(self.repo.get, "companyfacts", cik)
+            if raw is not None:
+                return raw.value
+        return await self.sec.companyfacts(cik)

@@ -1,0 +1,114 @@
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from fundterm.db.repo import Repository
+from fundterm.providers.base import ProviderError
+from fundterm.providers.sec.client import SecClient, SecError
+from fundterm.providers.sec.tickers import normalize_ticker
+from fundterm.services.company import CompanyService
+from fundterm.services.financials import with_quarterly
+from fundterm.services.market import ANALYST_TTL, PRICE_TTL
+from fundterm.services.news import news
+
+router = APIRouter(prefix="/api")
+
+
+def freshness(result: dict) -> dict:
+    return {"stale": result["stale"], "fetched_at": result["fetched_at"]}
+
+
+def service(request: Request) -> CompanyService:
+    state = request.app.state
+    if state.config.read() is None:
+        raise HTTPException(428, "Einrichtung nötig: Name und E-Mail für SEC hinterlegen.")
+    if state.company_service is None:
+        state.company_service = CompanyService(
+            Repository(state.directory / "fundterm.duckdb"), SecClient(state.config.read)
+        )
+    return state.company_service
+
+
+@router.get("/search")
+async def search_companies(
+    request: Request, q: str = Query(min_length=1, max_length=200)
+) -> list[dict]:
+    return await service(request).search(q)
+
+
+@router.get("/company/{ticker}")
+async def company(ticker: str, request: Request) -> dict:
+    result = await service(request).company(ticker)
+    return {
+        key: value
+        for key, value in result.items()
+        if key not in {"filings", "financials", "filing_accessions"}
+    }
+
+
+@router.get("/company/{ticker}/financials")
+async def company_financials(ticker: str, request: Request) -> dict:
+    result = await service(request).company(ticker)
+    sec = result["financials"]
+    if not result["foreign_issuer"]:
+        return {**sec, **freshness(result)}
+    provider = service(request)
+
+    async def fetch() -> dict:
+        return {"values": await provider.quarterly.quarterly(result["ticker"])}
+
+    try:
+        quarterly = await provider.market.load(
+            "quarterly", result["ticker"], "Yahoo", ANALYST_TTL, fetch
+        )
+    except ProviderError:
+        return {
+            **sec,
+            **freshness(result),
+            "quarterly_note": "Yahoo-Quartalswerte nicht verfügbar.",
+        }
+    return {**with_quarterly(sec, quarterly), **freshness(result)}
+
+
+@router.get("/company/{ticker}/filings")
+async def company_filings(ticker: str, request: Request) -> dict:
+    result = await service(request).company(ticker)
+    return {"filings": result["filings"], **freshness(result)}
+
+
+@router.get("/company/{ticker}/prices")
+async def company_prices(ticker: str, request: Request) -> dict:
+    provider = service(request)
+    ticker = normalize_ticker(ticker)
+    try:
+        return await provider.market.load(
+            "prices", ticker, "Yahoo", PRICE_TTL, lambda: provider.prices.prices(ticker)
+        )
+    except ProviderError as error:
+        raise HTTPException(503, str(error)) from error
+
+
+@router.get("/company/{ticker}/analysts")
+async def company_analysts(ticker: str, request: Request) -> dict:
+    provider = service(request)
+    ticker = normalize_ticker(ticker)
+    try:
+        return await provider.market.load(
+            "analysts", ticker, "Yahoo", ANALYST_TTL, lambda: provider.analysts.analysts(ticker)
+        )
+    except ProviderError as error:
+        raise HTTPException(503, str(error)) from error
+
+
+@router.get("/company/{ticker}/news")
+async def company_news(ticker: str, request: Request) -> dict:
+    provider = service(request)
+    ticker = normalize_ticker(ticker)
+    try:
+        company = (await provider.exact_match(ticker))["name"]
+    except SecError as error:
+        if error.status == 404:
+            raise
+        company = ticker
+    try:
+        return await news(provider.market, provider.news, ticker, company)
+    except ProviderError as error:
+        raise HTTPException(503, str(error)) from error
