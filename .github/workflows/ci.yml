@@ -1,0 +1,28 @@
+name: checks
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --locked
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend test
+      - run: npm --prefix frontend run build
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy src
+      - run: uv build
+      - run: uv run pytest
+      - run: |
+          uv venv /tmp/fundterm-smoke
+          uv pip install --python /tmp/fundterm-smoke/bin/python dist/fundterm-*.whl
+          uv run python tests/smoke_wheel.py /tmp/fundterm-smoke/bin/python

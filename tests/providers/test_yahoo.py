@@ -1,0 +1,124 @@
+import asyncio
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+import yfinance
+from yfinance.exceptions import YFRateLimitError
+
+from fundterm.db.repo import Repository
+from fundterm.providers.base import ProviderError
+from fundterm.providers.yahoo import YahooProvider
+from fundterm.providers.yahoo.analysts import bank_ratings
+from fundterm.services.market import ANALYST_TTL, PRICE_TTL, MarketCache
+
+
+@pytest.fixture
+def market_data():
+    return json.loads((Path(__file__).parents[1] / "fixtures/yahoo/market.json").read_text())
+
+
+def test_yahoo_prices_cache_and_analysts(tmp_path, monkeypatch, market_data):
+    calls = []
+
+    def ticker(symbol):
+        calls.append(symbol)
+        grades = pd.DataFrame(market_data["grades"]).set_index("date")
+        grades.index = pd.to_datetime(grades.index)
+        history = pd.Series(market_data["prices"], name="Close").to_frame()
+        history.index = pd.to_datetime(history.index)
+        return SimpleNamespace(
+            history=lambda **_: history,
+            analyst_price_targets={"low": 80, "mean": 100, "high": 110, "current": 91.3},
+            upgrades_downgrades=grades,
+            recommendations=pd.DataFrame([{"period": "0m", "buy": 20}]),
+            earnings_estimate=pd.DataFrame(market_data["estimates"]).T,
+            revenue_estimate=pd.DataFrame(market_data["estimates"]).T,
+            earnings_history=pd.DataFrame(),
+        )
+
+    monkeypatch.setattr(yfinance, "Ticker", ticker)
+
+    async def run():
+        now = datetime(2025, 1, 5, tzinfo=UTC).timestamp()
+        repo = Repository(tmp_path / "market.duckdb")
+        cache = MarketCache(repo, lambda: now)
+        yahoo = YahooProvider()
+        try:
+            prices = await cache.load(
+                "prices", "NFLX", "Yahoo", PRICE_TTL, lambda: yahoo.prices("NFLX")
+            )
+            assert prices["points"] == [
+                {"time": "2025-01-02", "value": 90.2},
+                {"time": "2025-01-03", "value": 91.3},
+            ]
+            assert (
+                await cache.load("prices", "NFLX", "Yahoo", PRICE_TTL, lambda: yahoo.prices("NFLX"))
+                == prices
+            )
+            assert calls == ["NFLX"]
+            assert repo.get("prices", "NFLX").value["points"] == prices["points"]
+            analysts = await cache.load(
+                "analysts", "NVDA", "Yahoo", ANALYST_TTL, lambda: yahoo.analysts("NVDA")
+            )
+            banks = {bank["firm"]: bank for bank in analysts["banks"]}
+            assert len(banks) == 2
+            assert banks["Bank A"]["previous_target"] == 100
+            assert banks["Bank A"]["change"] == 10
+            assert banks["Bank B"]["target"] is None
+            for estimates in analysts["consensus"].values():
+                assert estimates["current_year"] == {
+                    "average": 4,
+                    "low": 3,
+                    "high": 5,
+                    "analysts": 22,
+                }
+                assert estimates["next_year"] == {"average": 6, "low": 5, "high": 7, "analysts": 16}
+            now += 150 * ANALYST_TTL
+            analysts = await cache.load(
+                "analysts", "NVDA", "Yahoo", ANALYST_TTL, lambda: yahoo.analysts("NVDA")
+            )
+            assert [point["month"] for point in analysts["rating_history"]] == [
+                "2025-01",
+                "2025-06",
+            ]
+        finally:
+            repo.close()
+
+    asyncio.run(run())
+
+
+def test_grades_without_price_columns():
+    grades = pd.DataFrame(
+        [{"Firm": "Bank A", "ToGrade": "Buy"}], index=pd.to_datetime(["2025-01-03"])
+    )
+    bank = bank_ratings(grades)[0]
+    assert bank["target"] is bank["previous_target"] is bank["change"] is None
+
+
+def test_rate_limit_backoff_does_not_break_prices(monkeypatch):
+    pauses = []
+
+    class Stock:
+        @property
+        def analyst_price_targets(self):
+            raise YFRateLimitError()
+
+        def history(self, **kwargs):
+            return pd.DataFrame()
+
+    monkeypatch.setattr(yfinance, "Ticker", lambda _: Stock())
+    monkeypatch.setattr("fundterm.providers.yahoo.random.uniform", lambda *_: 0.25)
+    monkeypatch.setattr("fundterm.providers.yahoo.time.sleep", pauses.append)
+
+    async def run():
+        yahoo = YahooProvider()
+        with pytest.raises(ProviderError, match="rate limit"):
+            await yahoo.analysts("NVDA")
+        assert await yahoo.prices("NVDA") == {"points": [], "current_price": None}
+
+    asyncio.run(run())
+    assert pauses == [1.25, 2.25]
