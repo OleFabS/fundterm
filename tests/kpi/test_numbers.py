@@ -78,6 +78,27 @@ def test_rounded_quote_matches_within_its_own_precision():
     assert matches(11_662_000_000, number)
 
 
+def test_a_table_figure_is_compared_at_its_printed_precision():
+    """An exact table cell may only be claimed exactly as printed.
+
+    "11,510" under "in millions" shows five digits; 11,550,000,000 is a
+    different figure and must not pass a blanket 0.5 % window.
+    """
+    number = one("(in millions) Revenue 11,510")
+    assert matches(11_510_000_000, number)
+    assert not matches(11_550_000_000, number)
+
+
+def test_a_form_type_is_not_a_scale_heading():
+    found = numbers("Report on Form 6-K Revenue 1,234")[-1]
+    assert as_base(found) == 1234.0
+
+
+def test_a_time_of_day_is_not_a_scale_heading():
+    found = numbers("Conference call at 5:00 p.m. ET Revenue 1,234")[-1]
+    assert as_base(found) == 1234.0
+
+
 def test_a_percent_claim_does_not_match_the_underlying_dollar_figure():
     text = "Gross margin 57.5%"
     number = one(text)

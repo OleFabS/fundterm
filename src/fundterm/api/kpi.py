@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from fundterm.api.company import service
-from fundterm.kpi.documents import earnings_filings
+from fundterm.kpi.extract import PROMPT_VERSION
 from fundterm.kpi.propose import propose
 from fundterm.llm.registry import build
 from fundterm.services.company import CompanyService
@@ -56,7 +56,8 @@ async def kpi_view(ticker: str, request: Request) -> dict:
 
 
 async def _read(company: CompanyService, cik: str) -> list[dict]:
-    return await asyncio.to_thread(company.repo.kpi_values, cik)
+    values = await asyncio.to_thread(company.repo.kpi_values, cik)
+    return [value for value in values if value["prompt_version"] == PROMPT_VERSION]
 
 
 async def _read_kpi_list(company: CompanyService, cik: str) -> list[dict] | None:
@@ -106,27 +107,19 @@ async def start_extraction(ticker: str, body: ExtractRequest, request: Request) 
     kpis = [entry["name"] for entry in entries if not body.only or entry["name"] in body.only]
     if not kpis:
         raise HTTPException(422, "Keine passende Kennzahl in der Liste.")
-    periods = await _recent_quarters(company, cik, body.quarters)
     service_ = kpi_service(request)
     job = Job(
         ticker=issuer["ticker"],
         cik=cik,
         kpis=kpis,
-        periods=periods,
+        periods=[],
+        quarters=body.quarters,
         provider_name=provider.name,
         total=0,
     )
-    job.total = len(periods) * len(kpis)
+    job.total = body.quarters * len(kpis)
     started = service_.start(job, provider, service_.run)
     return started.status()
-
-
-async def _recent_quarters(company: CompanyService, cik: str, count: int) -> list[str]:
-    cached = await asyncio.to_thread(company.repo.get, "company", cik)
-    if cached is None:
-        raise HTTPException(409, "Firmendaten sind noch nicht geladen.")
-    filings = earnings_filings(cached.value.get("filings", []), limit=count)
-    return [filing.quarter for filing in filings]
 
 
 @router.get("/document")

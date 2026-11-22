@@ -6,10 +6,8 @@ A model's number is trusted only when every step passes:
    comparison of at least 95.
 2. The number the model reported appears in that quote, read with the scale from
    its own suffix or the table heading.
-3. When the quote holds more than one number (a table row with the prior period
-   next to the current one), the model must name the column. The named column
-   must be a real column of that row, its header must name the requested period,
-   and the value must sit in that same column.
+3. a table value must sit in the column for the requested quarter.
+   A year label requires a quarterly duration heading in the same table.
 4. A value with a matching XBRL fact must agree with it within 0.5%.
 
 Any failed step yields "unbestaetigt". Nothing here repairs a model value: the
@@ -17,16 +15,41 @@ check can only accept or reject.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from rapidfuzz import fuzz, process
 
+from fundterm.kpi.documents import YEAR, quarter_end_of, quarterly_year_end
 from fundterm.kpi.numbers import Number, matches, numbers
-from fundterm.kpi.text import Cell, Document, Row, normalize_whitespace
+from fundterm.kpi.text import (
+    LABEL_FOOTNOTE,
+    Document,
+    Row,
+    normalize_whitespace,
+)
+from fundterm.kpi.text import (
+    PERIOD as PERIOD_LABEL,
+)
 
 FUZZY_THRESHOLD = 95
 XBRL_TOLERANCE = 0.005
 PERIOD = re.compile(r"(?P<year>\d{4})-Q(?P<quarter>[1-4])")
+# A header cell names a value column only when it names a period. Counting the
+# cells instead would shift every column when a leading unit cell is present or
+# when the top-left cell is empty and therefore dropped while reading.
+VALUE_COLUMN = PERIOD_LABEL
+# A figure the sentence itself marks as another period ("prior-year", "last
+# year", "year ago") must not stand in for the current quarter. The marker may
+# sit before the number ("prior-year $11.5 billion") or after it ("$11.5
+# billion in the prior-year quarter"), so both neighbours are searched.
+# "compared to" is left out: it is a direction word and says nothing about
+# which side is the current period.
+COMPARATIVE = re.compile(
+    r"\b(prior|prior-year|prior year|previous|last year|year-ago|year ago|"
+    r"a year earlier|earlier quarter)\b",
+    re.IGNORECASE,
+)
+PER_SHARE = re.compile(r"\b(per share|eps|earnings per share)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -92,69 +115,93 @@ def header_names_period(label: str, period: str) -> bool:
     return stated is None or stated.group(1) == quarter
 
 
-def _label_cell(label: str, cells: list[Cell]) -> int | None:
-    wanted = normalize_whitespace(label).casefold()
-    for index, cell in enumerate(cells):
-        if normalize_whitespace(cell.text).casefold() == wanted:
-            return index
-    return None
+def _figures(text: str, start: int, end: int, per_share: bool) -> list[Number]:
+    """The figures at a span, with a per-share row read at face value."""
+    found = numbers(text, start=start, end=end)
+    if not per_share:
+        return found
+    return [_at_face_value(number) for number in found]
 
 
-def _ordinal(cells: list[Cell], index: int) -> int:
-    """How many cells before `index` carry a figure or a word.
+def _column_matches(
+    row: Row, document: Document, column: str, period: str, matching: list[Number], period_end: str
+) -> str:
+    """Tie the evidence number to a data cell and its quarterly header."""
+    if not column:
+        return "Die Tabellenzeile nennt keine Spalte."
+    wanted = normalize_whitespace(column).casefold()
+    if "forecast" in wanted or (
+        not (period_end and YEAR.fullmatch(wanted)) and not header_names_period(column, period)
+    ):
+        return f"Der Spaltenkopf „{column}“ nennt nicht die Periode {period}."
 
-    The header row merges the currency symbol into the amount ("$ 11,510" in one
-    cell) while the data row splits it ("$", "11,510"). Counting only cells with
-    content on both sides lines the columns up without guessing spans.
-    """
-    return sum(1 for cell in cells[:index] if _meaningful(cell.text))
-
-
-def _meaningful(text: str) -> bool:
-    cleaned = normalize_whitespace(text).strip("$%\u20ac\u00a3()")
-    return bool(cleaned) and (
-        any(char.isdigit() for char in cleaned) or any(char.isalpha() for char in cleaned)
-    )
-
-
-def _numbers_of(row: Row, document: Document) -> list[Number]:
-    """The figures of a row, scaled by the table's unit heading.
-
-    The scan runs over the document at the row's own span, because the unit
-    line ("in millions") sits above the row, outside its cells.
-    """
-    return numbers(document.text, start=row.start, end=row.end)
-
-
-def _value_ordinal(row: Row, document: Document, value: float) -> int | None:
-    """Position of the claimed value among the figures of the row."""
-    found = _numbers_of(row, document)
-    indexes = [index for index, number in enumerate(found) if matches(value, number)]
-    if len(indexes) != 1:
-        return None
-    return indexes[0]
-
-
-def _column(row: Row, document: Document, column: str, period: str) -> tuple[bool, str]:
-    """Check the named column: it exists in the header and names the period.
-
-    The second element is the column's ordinal among the row's figures, so the
-    caller can compare it with where the value actually sits.
-    """
+    # Currency and percent signs can occupy their own cells in SEC HTML.
+    data_cells = [
+        index
+        for index, cell in enumerate(row.cells)
+        if index and cell.text.strip() not in {"$", "%", "€", "£"}
+    ]
+    matching_cells = [row.column_of(number.start) for number in matching]
+    if len(set(matching_cells)) != len(matching_cells):
+        return "Der Wert ist in der Tabellenzelle nicht eindeutig."
     for header in document.header_rows(row):
-        index = _label_cell(column, header.cells)
-        if index is None:
+        labels = [cell for cell in header.cells if VALUE_COLUMN.fullmatch(cell.text)]
+        years = [cell for cell in labels if YEAR.fullmatch(cell.text)]
+        for index, label in enumerate(labels):
+            if normalize_whitespace(label.text).casefold() != wanted:
+                continue
+            if label in years:
+                end = quarterly_year_end(document, header, years, years.index(label))
+                if not end or (end != period_end if period_end else quarter_end_of(end) != period):
+                    continue
+            if header.grid_width == row.grid_width:
+                for cell in matching_cells:
+                    if cell is not None and [
+                        item for item in labels if item.overlaps(row.cells[cell])
+                    ] == [label]:
+                        return ""
+            elif index < len(data_cells) and data_cells[index] in matching_cells:
+                return ""
+    return f"Der Wert steht nicht unter „{column}“ in der Periode {period}."
+
+
+def _comparative_quote(document: Document, start: int, end: int, value: float) -> str:
+    """The reason a prose figure is another period's, or an empty string.
+
+    A quoted sentence prints the current figure next to a comparative one
+    ("$12.9 billion, compared to $11.5 billion in the prior-year quarter"). The
+    marker may follow the figure ("in the prior-year quarter") or precede it
+    ("prior-year revenue of $11.5 billion"), so the text on both sides counts.
+    """
+    found = numbers(document.text, start=start, end=end)
+    for index, number in enumerate(found):
+        if not matches(value, number):
             continue
-        if not header_names_period(column, period):
-            return False, f"Der Spaltenkopf „{column}“ nennt nicht die Periode {period}."
-        if len(header.cells) <= 1:
-            # A merged header cell names the period for the whole table.
-            return True, ""
-        # The label cell itself is a column name, not a figure. Ordinals count
-        # the figures before it on the data row, so the label cell's own
-        # position is not subtracted twice.
-        return True, str(_ordinal(header.cells, index) - 1)
-    return False, f"Spalte „{column}“ steht nicht im Tabellenkopf."
+        previous_end = found[index - 1].end if index else start
+        next_start = found[index + 1].start if index + 1 < len(found) else end
+        lead = document.text[previous_end : number.start]
+        trail = document.text[number.end : next_start]
+        if COMPARATIVE.search(lead) or COMPARATIVE.search(trail):
+            return "Die Zahl ist im Zitat als Vergleichsperiode gekennzeichnet."
+    return ""
+
+
+def _per_share(row: Row | None) -> bool:
+    """Does the row label mark a per-share figure?
+
+    "Diluted EPS" under a heading "in millions except per share data" is
+    printed per share; scaling it by a million would make it unconfirmable.
+    """
+    if row is None or not row.cells:
+        return False
+    return PER_SHARE.search(row.cells[0].text) is not None
+
+
+def _at_face_value(number: Number) -> Number:
+    """The figure with the table's unit heading removed (a per-share amount)."""
+    if number.scale == 1.0:
+        return number
+    return replace(number, scale=1.0, place=number.place / number.scale)
 
 
 def locate_row(document: Document, label: str) -> Row | None:
@@ -165,7 +212,7 @@ def locate_row(document: Document, label: str) -> Row | None:
     quote string that never occurs in the document. Locating the row here keeps
     the comparison anchored in the real table.
     """
-    wanted = normalize_whitespace(label).casefold()
+    wanted = LABEL_FOOTNOTE.sub("", normalize_whitespace(label)).casefold()
     if not wanted:
         return None
     candidates = [
@@ -193,6 +240,7 @@ def verify(
     value: float,
     period: str,
     column: str = "",
+    period_end: str = "",
     xbrl_value: float | None = None,
 ) -> Evidence:
     if row_label:
@@ -206,48 +254,27 @@ def verify(
             return Evidence(UNCONFIRMED, reason="Zitat nicht im Dokument gefunden.")
         start, end = span
 
-    found = numbers(document.text, start=start, end=end)
+    row = document.row_at(start)
+    per_share = _per_share(row)
+    figure_start = max(start, row.cells[0].end) if row is not None else start
+    found = _figures(document.text, figure_start, end, per_share)
     if not found:
         return Evidence(UNCONFIRMED, start, end, "An der Fundstelle steht keine Zahl.")
     matching = [number for number in found if matches(value, number)]
     if not matching:
         return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
 
-    row = document.row_at(start)
-    if row is not None and len(found) > 1:
-        # A table row prints several periods side by side. Without the column
-        # the model could be quoting the prior period.
-        if not column:
-            return Evidence(
-                UNCONFIRMED,
-                start,
-                end,
-                "Zitat nennt mehrere Zahlen, aber keine Spalte.",
-            )
-        ordinals = _value_ordinal(row, document, value)
-        if ordinals is None:
-            return Evidence(
-                UNCONFIRMED,
-                start,
-                end,
-                "Der Wert ist in der Tabellenzeile nicht eindeutig einer Spalte zuzuordnen.",
-            )
-        ok, detail = _column(row, document, column, period)
-        if not ok:
+    if row is not None:
+        detail = _column_matches(row, document, column, period, matching, period_end)
+        if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
-        if detail and int(detail) != ordinals:
-            return Evidence(
-                UNCONFIRMED,
-                start,
-                end,
-                f"Der Wert steht nicht unter „{column}“.",
-            )
-    elif column and row is not None:
-        ok, _ = _column(row, document, column, period)
-        if not ok:
-            return Evidence(
-                UNCONFIRMED, start, end, f"Spalte „{column}“ passt nicht zur Periode {period}."
-            )
+    elif len(found) > 1:
+        # Prose with two figures ("$12.9 billion, compared to $11.5 billion"):
+        # there is no column to name, so the sentence itself must separate the
+        # current figure from the comparative one.
+        detail = _comparative_quote(document, start, end, value)
+        if detail:
+            return Evidence(UNCONFIRMED, start, end, detail)
 
     if xbrl_value is not None and not _close(value, xbrl_value):
         return Evidence(

@@ -23,13 +23,20 @@ def uber():
 
 
 def test_quote_from_a_press_release_confirms(uber):
-    evidence = verify(
-        uber,
-        quote="Trips grew 16% year over year to 4,061 million",
-        value=4_061_000_000,
-        period="2026-Q3",
-    )
-    assert evidence.status == "unbestaetigt" or evidence.quote_start is not None
+    """The prose figure must be located and confirmed, not merely found."""
+    quote = 'Trips during the quarter grew 16% year-over-year ("YoY") to 4.1 billion'
+    evidence = verify(uber, quote=quote, value=4_100_000_000, period="2026-Q3")
+    assert evidence.status == "bestaetigt", evidence.reason
+    assert uber.text[evidence.quote_start : evidence.quote_end] == quote
+
+
+def test_netflix_per_share_row_is_read_at_face_value(nflx):
+    """EPS under "in millions except per share data" is not scaled by a million."""
+    row = next(row for row in nflx.rows if row.text.startswith("Diluted EPS"))
+    evidence = verify(nflx, quote=row.text, value=0.87, period="2026-Q3", column="Q3'26")
+    assert evidence.status == "bestaetigt", evidence.reason
+    scaled = verify(nflx, quote=row.text, value=870_000, period="2026-Q3", column="Q3'26")
+    assert scaled.status == "unbestaetigt"
 
 
 def test_netflix_revenue_row_confirms_the_current_quarter(nflx):
@@ -92,6 +99,55 @@ def test_uber_prior_year_column_label_is_rejected_for_current_period(uber):
     row = next(row for row in uber.rows if row.text.startswith("Trips |"))
     evidence = verify(uber, quote=row.text, value=3_512_000_000, period="2026-Q3", column="2025")
     assert evidence.status == "unbestaetigt"
+
+
+def test_a_blank_top_left_header_cell_does_not_shift_the_columns():
+    """An empty cell at the start of the header row is dropped while reading.
+
+    Counting a fixed offset would then point one column to the left and confirm
+    the prior quarter's figure under the current period's column.
+    """
+    html = (
+        "<p>(in millions)</p><table>"
+        "<tr><td></td><td>Q3'25</td><td>Q4'25</td><td>Q1'26</td><td>Q2'26</td>"
+        "<td>Q3'26</td></tr>"
+        "<tr><td>Revenue</td><td>100</td><td>200</td><td>300</td><td>400</td>"
+        "<td>500</td></tr></table>"
+    )
+    document_ = parse(html)
+    correct = verify(
+        document_, row_label="Revenue", value=500_000_000, period="2026-Q3", column="Q3'26"
+    )
+    shifted = verify(
+        document_, row_label="Revenue", value=400_000_000, period="2026-Q3", column="Q3'26"
+    )
+    assert correct.status == "bestaetigt", correct.reason
+    assert shifted.status == "unbestaetigt"
+    assert "nicht unter" in shifted.reason
+
+
+def test_a_prior_year_figure_in_prose_is_not_confirmed():
+    """Two figures in one sentence: only the current one may be confirmed."""
+    sentence = "Revenue was $12.9 billion, compared to $11.5 billion in the prior-year quarter."
+    document_ = parse(f"<p>{sentence}</p>")
+    current = verify(document_, quote=sentence, value=12_900_000_000, period="2026-Q3")
+    prior = verify(document_, quote=sentence, value=11_500_000_000, period="2026-Q3")
+    assert current.status == "bestaetigt", current.reason
+    assert prior.status == "unbestaetigt"
+
+
+def test_a_prior_year_figure_first_in_prose_is_not_confirmed():
+    """The comparative marker may come before the figure, not only after it."""
+    sentence = "Revenue grew to $12.9 billion from $11.5 billion a year earlier."
+    document_ = parse(f"<p>{sentence}</p>")
+    assert (
+        verify(document_, quote=sentence, value=12_900_000_000, period="2026-Q3").status
+        == "bestaetigt"
+    )
+    assert (
+        verify(document_, quote=sentence, value=11_500_000_000, period="2026-Q3").status
+        == "unbestaetigt"
+    )
 
 
 def test_quote_not_in_the_document_is_rejected(nflx):
@@ -209,3 +265,69 @@ def test_same_figure_twice_in_one_row_is_not_confirmable():
         document_, quote=row.text, value=12_874_000_000, period="2026-Q3", column="Q3'26"
     )
     assert evidence.status == "unbestaetigt"
+
+
+@pytest.mark.parametrize(
+    "headers, cells, period, column, correct, incorrect",
+    [
+        (
+            "<tr><td></td><td>Q3'25</td><td>Q3'26</td><td>Q4'26 Forecast</td></tr>",
+            "<td>Revenue</td><td>—</td><td>500</td><td>600</td>",
+            "2026-Q3",
+            "Q3'26",
+            500,
+            600,
+        ),
+        (
+            "<tr><td></td><td>Q3'25</td><td>Q3'26</td></tr>",
+            "<td>Revenue (1)</td><td>100</td><td>200</td>",
+            "2026-Q3",
+            "Q3'26",
+            200,
+            100,
+        ),
+        (
+            "<tr><td></td><td>Year Ended December 31,</td></tr>"
+            "<tr><td></td><td>2025</td><td>2026</td></tr>",
+            "<td>Revenue</td><td>40000</td><td>48000</td>",
+            "2026-Q4",
+            "2026",
+            None,
+            48000,
+        ),
+        (
+            "<tr><td></td><td>Nine Months Ended September 30,</td>"
+            "<td>Three Months Ended September 30,</td></tr>"
+            "<tr><td></td><td>2025</td><td>2026</td><td>2025</td><td>2026</td></tr>",
+            "<td>Revenue</td><td>30000</td><td>36000</td><td>10000</td><td>12000</td>",
+            "2026-Q3",
+            "2026",
+            12000,
+            36000,
+        ),
+        ("", "<td>Revenue</td><td>11510</td>", "2026-Q3", "", None, 11510),
+    ],
+)
+def test_quarterly_value_requires_the_matching_table_cell(
+    headers, cells, period, column, correct, incorrect
+):
+    document_ = parse(f"<p>(in millions)</p><table>{headers}<tr>{cells}</tr></table>")
+    options = {"row_label": "Revenue", "period": period, "column": column}
+    assert verify(document_, value=incorrect * 1e6, **options).status == "unbestaetigt"
+    if correct is not None:
+        assert verify(document_, value=correct * 1e6, **options).status == "bestaetigt"
+
+
+def test_duration_colspan_and_blank_cell_keep_the_quarter_in_its_grid_column():
+    document_ = parse(
+        "<p>(in millions)</p><table>"
+        '<tr><td></td><td colspan="3">Nine Months Ended September 30,</td>'
+        '<td colspan="2">Three Months Ended September 30,</td></tr>'
+        "<tr><td></td><td>2024</td><td>2025</td><td>2026</td><td>2025</td><td>2026</td></tr>"
+        "<tr><td>Revenue <sup>(1)</sup></td><td></td><td>30</td><td>36</td>"
+        "<td>10</td><td>12</td></tr></table>"
+    )
+    options = {"row_label": "Revenue", "period": "2026-Q3", "column": "2026"}
+    assert "Revenue (1)" not in document_.text
+    assert verify(document_, value=36e6, **options).status == "unbestaetigt"
+    assert verify(document_, value=12e6, **options).status == "bestaetigt"

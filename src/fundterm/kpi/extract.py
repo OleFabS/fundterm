@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-1"
+PROMPT_VERSION = "kpi-extract-2"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -29,6 +29,9 @@ class KpiValue(BaseModel):
     period: str = ""
     column: str = ""
     row: str = ""
+    # A provider failure, not "not reported": the cell is stored as failed and
+    # can be retried, so a model outage never looks like an absent figure.
+    error: str = ""
 
 
 class Extraction(BaseModel):
@@ -126,7 +129,18 @@ async def extract(
 
 
 async def _one(provider: LlmProvider, document: Document, name: str, period: str) -> KpiValue:
+    """The answer for one KPI.
+
+    Every chunk is asked, and the answers are merged: the first chunk that
+    names a value wins, but a chunk that only reports the row is completed by a
+    later one that carries the figure. A provider failure on one chunk is
+    recorded, not swallowed: if no chunk yields an answer the cell is marked
+    failed rather than "not reported", and if another chunk succeeds the failure
+    stays in the error field so the caller can still surface it.
+    """
     instructions = instructions_for([name], period)
+    merged: KpiValue | None = None
+    errors: list[str] = []
     for start, end in chunk(document):
         text = document.text[start:end]
         if not text.strip():
@@ -135,18 +149,27 @@ async def _one(provider: LlmProvider, document: Document, name: str, period: str
             result = await provider.complete(
                 instructions=instructions, text=text, schema=Extraction
             )
-        except Exception:
+        except Exception as error:
             # A provider failure on one chunk must not discard the KPIs that
             # already have answers; the next chunk may still find this one.
+            errors.append(str(error))
             continue
-        if result.found:
-            return KpiValue(
-                name=name,
-                found=True,
-                value=parse_value(str(result.value)),
-                unit=result.unit,
-                period=period,
-                column=result.column,
-                row=result.row,
-            )
+        if not result.found:
+            continue
+        answer = KpiValue(
+            name=name,
+            found=True,
+            value=parse_value(str(result.value)) if str(result.value).strip() else None,
+            unit=result.unit,
+            period=period,
+            column=result.column,
+            row=result.row,
+        )
+        if answer.value is not None:
+            return answer
+        merged = merged or answer
+    if merged is not None:
+        return merged.model_copy(update={"error": "; ".join(errors)})
+    if errors:
+        return KpiValue(name=name, found=False, period=period, error="; ".join(errors))
     return KpiValue(name=name, found=False, period=period)
