@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from fundterm.kpi.text import Document, Row, parse
+from fundterm.kpi.text import Cell, Document, Row, is_header_row, parse
 from fundterm.providers.sec.client import SecClient
 from fundterm.services.company import base_form
 
@@ -47,6 +47,9 @@ class Filing:
     cik: str
     items: str = ""
     primary_document: str = ""
+    # SEC "Period of Report": the end of the period the filing covers. It is the
+    # reliable signal; the filing date is only a fallback.
+    report_date: str = ""
 
     @property
     def base_form(self) -> str:
@@ -54,13 +57,10 @@ class Filing:
 
     @property
     def quarter(self) -> str:
-        """The calendar quarter this filing reports on.
-
-        An 8-K is filed within days of the quarter's close, a 10-Q up to six
-        weeks after it, so the filing month maps to the quarter that has just
-        ended. A filing in October reports on the quarter ending in September.
-        """
-        return quarter_of(self.filed)
+        """Calendar quarter of a periodic report's SEC period end."""
+        if self.report_date and self.base_form in PERIODIC_FORMS:
+            return quarter_end_of(self.report_date)
+        return ""
 
 
 @dataclass(frozen=True)
@@ -108,13 +108,10 @@ def earnings_filings(rows: list[dict], limit: int = 8) -> list[Filing]:
                 cik=str(row.get("cik", "")),
                 items=items,
                 primary_document=row.get("primaryDocument", ""),
+                report_date=row.get("reportDate", "") or "",
             )
         )
-    # One filing per quarter: keep the newest when several forms report it.
-    unique: dict[str, Filing] = {}
-    for filing in sorted(selected, key=lambda item: item.filed, reverse=True):
-        unique.setdefault(filing.quarter, filing)
-    return list(unique.values())[:limit]
+    return sorted(selected, key=lambda item: item.filed, reverse=True)[:limit]
 
 
 def choose_document(filing: Filing, documents: list[dict]) -> Source | Unsupported:
@@ -197,68 +194,42 @@ async def fetch_document(sec: SecClient, source: Source | str) -> Document:
 QUARTER_LABEL = re.compile(r"Q(?P<quarter>[1-4])\s*(?:FY\s*)?'?(?P<year>\d{2,4})", re.IGNORECASE)
 
 
-def _label_key(cell_text: str, month: int | None = None) -> tuple[int, int] | None:
-    """The (year, quarter) a header cell names, or None if it names no period.
-
-    A bare year only counts when the table's period-end line says which quarter
-    it reports, because "2026" alone could be a year column of an annual table.
-    """
-    match = QUARTER_LABEL.search(cell_text)
-    if match is not None:
-        year = int(match.group("year"))
-        return (year + 2000 if year < 100 else year, int(match.group("quarter")))
-    if month is None:
-        return None
-    bare = re.fullmatch(r"\s*((?:19|20)\d{2})\s*", cell_text)
-    if bare is None:
-        return None
-    return (int(bare.group(1)), (month - 1) // 3 + 1)
+def fiscal_quarter(label: str) -> str:
+    """Canonical fiscal period for an explicit quarter label."""
+    match = QUARTER_LABEL.fullmatch(label)
+    if match is None:
+        return ""
+    year = int(match["year"])
+    if year < 100:
+        year += 2000
+    return f"{year}-Q{match['quarter']}"
 
 
 def period_label(document: Document) -> tuple[str, str]:
-    """The quarter a filing reports on, taken from its own table header.
+    """Return the reported quarter and the printed column label."""
+    label, column, _ = document_period(document)
+    return label, column
 
-    The filing date cannot decide this: a company with a January fiscal year
-    files "Q3 FY27" results in November. Headers come in two shapes, and both
-    are handled:
 
-    - Every column is labelled ("Q3'25 | Q4'25 | ... | Q4'26 Forecast"). The
-      current quarter is the latest label that is not a forecast.
-    - Columns are bare years ("2025 | 2026") under a line naming the period end
-      ("Three Months Ended September 30,"). The quarter then comes from that
-      date, and the current column is the latest year.
-
-    Returns the label and the column header that names it, or empty strings.
-    """
-    rows = document.rows[:80]
-    for position, row in enumerate(rows):
-        dated = _dated_header(rows[max(0, position - 3) : position])
-        month = dated[0] if dated is not None else None
-        labels = [
-            (cell.text.strip(), _label_key(cell.text, month))
-            for cell in row.cells
-            if _label_key(cell.text, month) is not None
+def document_period(document: Document) -> tuple[str, str, str]:
+    """Return the reported label, column and exact end date when printed."""
+    for row in document.rows[:80]:
+        if not is_header_row(row):
+            continue
+        labels = [cell.text for cell in row.cells if fiscal_quarter(cell.text)]
+        if labels:
+            column = max(labels, key=fiscal_quarter)
+            return column, column, ""
+        years = [cell for cell in row.cells if YEAR.fullmatch(cell.text)]
+        dated = [
+            (end, year.text)
+            for index, year in enumerate(years)
+            if (end := quarterly_year_end(document, row, years, index))
         ]
-        if not labels:
-            continue
-        if len(labels) == 1 and len(row.cells) > 1:
-            # A merged header cell names the table's period, not one column.
-            continue
-        current = [
-            (text, key)
-            for text, key in labels
-            if key is not None and "forecast" not in text.casefold()
-        ]
-        if not current:
-            continue
-        if dated is not None and month is not None:
-            _, quarter = dated
-            year = max(key[0] for _, key in current)
-            column = next((text for text, key in current if key[0] == year), str(year))
-            return f"{year}-Q{quarter}", column
-        text, _ = max(current, key=lambda item: item[1] or (0, 0))
-        return " ".join(text.split()), text
-    return "", ""
+        if dated:
+            end, year = max(dated)
+            return quarter_end_of(end), year, end
+    return "", "", ""
 
 
 MONTHS = {
@@ -284,25 +255,59 @@ MONTHS = {
 PERIOD_END = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2}),?", re.IGNORECASE)
 
 
-def _dated_header(rows: list[Row]) -> tuple[int, int] | None:
-    """The (month, quarter) of a "Three Months Ended September 30," line."""
-    for row in rows:
-        match = PERIOD_END.search(row.text)
-        if match and (
-            "months ended" in row.text.casefold() or "quarter ended" in row.text.casefold()
-        ):
-            month = MONTHS[match.group(1).title()]
-            return month, (month - 1) // 3 + 1
-    return None
+YEAR = re.compile(r"(?:19|20)\d{2}")
+DURATION = re.compile(r"\b(?:(?:\w+|\d+) months?|quarters?|years?) ended\b", re.IGNORECASE)
+QUARTER_DURATION = re.compile(r"\b(?:three months|3 months|quarter) ended\b", re.IGNORECASE)
+
+
+def quarterly_year_end(document: Document, header: Row, labels: list[Cell], index: int) -> str:
+    """Resolve a year column using its duration group in the same table."""
+    for row in reversed(document.preceding_rows(header)[-3:]):
+        groups = [cell for cell in row.cells if DURATION.search(cell.text)]
+        if not groups:
+            continue
+        if row.grid_width == header.grid_width:
+            covering = [group for group in groups if group.overlaps(labels[index])]
+            if len(covering) != 1:
+                return ""
+            group = covering[0].text
+        else:
+            width, remainder = divmod(len(labels), len(groups))
+            if remainder or not width:
+                return ""
+            group = groups[index // width].text
+        match = PERIOD_END.search(group)
+        if not match or not QUARTER_DURATION.search(group):
+            return ""
+        try:
+            return date(
+                int(labels[index].text), MONTHS[match[1].title()], int(match[2])
+            ).isoformat()
+        except ValueError:
+            return ""
+    return ""
 
 
 def quarter_of(filed: str) -> str:
     """Calendar quarter label for a filing date, used as the KPI period key.
 
-    A filing always lands in the month after the quarter it reports on, so the
-    filing month belongs to the previous quarter.
+    The filing date alone is a weak signal. A filing reports the latest quarter
+    that had already ended when it was filed: a filing on 2026-11-04 reports
+    the quarter ending September 30. "The month before the filing month" instead
+    names the wrong quarter whenever a company files in the second or third
+    month after a quarter end. The SEC period end (`Filing.quarter`) beats both
+    and is preferred whenever it is known; this is the fallback.
     """
     day = date.fromisoformat(filed[:10])
-    month = day.month - 1 or 12
-    year = day.year if day.month > 1 else day.year - 1
-    return f"{year}-Q{(month - 1) // 3 + 1}"
+    ends = [(3, 1), (6, 2), (9, 3), (12, 4)]
+    earlier = [(month, quarter) for month, quarter in ends if month < day.month]
+    if earlier:
+        _, quarter = earlier[-1]
+        return f"{day.year}-Q{quarter}"
+    return f"{day.year - 1}-Q4"
+
+
+def quarter_end_of(report_date: str) -> str:
+    """The quarter a period end belongs to: 2026-09-30 is 2026-Q3."""
+    day = date.fromisoformat(report_date[:10])
+    return f"{day.year}-Q{(day.month - 1) // 3 + 1}"

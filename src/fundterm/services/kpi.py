@@ -12,17 +12,18 @@ from dataclasses import dataclass, field
 
 from fundterm.db.repo import Repository
 from fundterm.kpi.documents import (
-    Filing,
     Source,
     Unsupported,
     choose_document,
     classify_6k,
+    document_period,
     earnings_filings,
     fetch_document,
-    period_label,
-    quarter_of,
+    fiscal_quarter,
+    quarter_end_of,
 )
 from fundterm.kpi.extract import PROMPT_VERSION, extract
+from fundterm.kpi.text import Document
 from fundterm.kpi.verify import UNCONFIRMED, verify
 from fundterm.llm.base import LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
@@ -43,6 +44,7 @@ class Job:
     done: int = 0
     total: int = 0
     errors: list[str] = field(default_factory=list)
+    quarters: int = 0
 
     def status(self) -> dict:
         return {
@@ -87,40 +89,63 @@ class KpiService:
             job.state = "fehlgeschlagen"
 
     async def _run(self, job: Job, provider: LlmProvider) -> None:
-        filings = await self._filings(job.cik)
-        for period in job.periods:
-            filing = _filing_for(filings, period)
-            if filing is None:
-                job.errors.append(f"Kein Ergebnisbericht für {period}.")
-                job.total += len(job.kpis)
-                continue
+        cached = await asyncio.to_thread(self.repo.get, "company", job.cik)
+        company = cached.value if cached else {}
+        requested = set(job.periods)
+        count = job.quarters or len(requested)
+        if not count:
+            return
+        job.total = count * len(job.kpis)
+        fiscal_ends = {
+            row["end"]: f"{row['fiscal_year']}-Q{row['fiscal_quarter']}"
+            for row in company.get("financials", {}).get("values", [])
+            if row.get("period") == "quarter"
+            and row.get("end")
+            and row.get("fiscal_year")
+            and row.get("fiscal_quarter")
+        }
+        found: set[str] = set()
+        for filing in earnings_filings(company.get("filings", []), limit=count * 3):
             try:
                 documents = await self.sec.filing_documents(job.cik, filing.accession)
+                source = choose_document(filing, documents)
+                if isinstance(source, Unsupported):
+                    job.errors.append(f"{filing.accession}: {source.reason}")
+                    continue
+                document = await fetch_document(self.sec, source)
             except SecError as error:
-                job.errors.append(f"{period}: {error}")
-                job.total += len(job.kpis)
+                job.errors.append(f"{filing.accession}: {error}")
                 continue
-            source = choose_document(filing, documents)
-            if isinstance(source, Unsupported):
-                job.errors.append(f"{period}: {source.reason}")
-                job.total += len(job.kpis)
+            if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
                 continue
-            await self._extract_period(job, provider, filing, source, period)
+            label, column, end = document_period(document)
+            period = fiscal_ends.get(end) or fiscal_quarter(label) or label
+            if not period and filing.base_form == "10-Q" and filing.report_date:
+                period = fiscal_ends.get(filing.report_date) or quarter_end_of(filing.report_date)
+            if not period or period in found or (requested and period not in requested):
+                continue
+            found.add(period)
+            await self._extract_period(job, provider, source, document, period, label, column, end)
+            if len(found) == count:
+                break
+        for period in job.periods:
+            if period not in found:
+                job.errors.append(f"Kein Ergebnisbericht für {period}.")
+        if job.quarters and len(found) < count:
+            job.errors.append(f"{len(found)} von {count} Quartalen im Dokumentkopf erkannt.")
+        job.total = job.done
 
     async def _extract_period(
         self,
         job: Job,
         provider: LlmProvider,
-        filing: Filing,
         source: Source,
+        document: Document,
         period: str,
+        label: str,
+        header_column: str,
+        end: str,
     ) -> None:
-        try:
-            document = await fetch_document(self.sec, source)
-        except SecError as error:
-            job.errors.append(f"{period}: {error}")
-            job.total += len(job.kpis)
-            return
         await asyncio.to_thread(
             self.repo.put,
             "kpi_document",
@@ -128,19 +153,33 @@ class KpiService:
             {"text": document.text, "url": source.url},
             "SEC",
         )
-        if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
-            job.errors.append(f"{period}: Das 6-K ist keine Ergebnis-Mitteilung.")
-            job.total += len(job.kpis)
-            return
-        # The document's own header says which quarter this is; a calendar rule
-        # on the filing date fails for a January fiscal year.
-        label, header_column = period_label(document)
         answers = await extract(provider, document, job.kpis, label or period)
         now = time.time()
         for answer in answers:
             job.done += 1
-            job.total += 1
             if not answer.found:
+                # A provider failure is not "not reported": the plan requires
+                # the cell to be marked failed and retried, never stored as an
+                # absent figure.
+                if answer.error:
+                    job.errors.append(f"{period} · {answer.name}: {answer.error}")
+                    await asyncio.to_thread(
+                        self.repo.save_kpi,
+                        job.cik,
+                        answer.name,
+                        period,
+                        None,
+                        answer.unit,
+                        "fehlgeschlagen",
+                        source.accession,
+                        "",
+                        None,
+                        None,
+                        job.provider_name,
+                        PROMPT_VERSION,
+                        now,
+                    )
+                    continue
                 await asyncio.to_thread(
                     self.repo.save_kpi,
                     job.cik,
@@ -181,7 +220,8 @@ class KpiService:
                 document,
                 row_label=answer.row or answer.name,
                 value=answer.value or 0.0,
-                period=label or period,
+                period=period,
+                period_end=end,
                 column=answer.column or header_column,
                 xbrl_value=self._xbrl(job.cik, answer.name, period),
             )
@@ -211,14 +251,6 @@ class KpiService:
             if evidence.status != "bestaetigt":
                 job.errors.append(f"{period} · {answer.name}: {evidence.reason}")
 
-    async def _filings(self, cik: str) -> list:
-        cached = await asyncio.to_thread(self.repo.get, "company", cik)
-        if cached is None:
-            return []
-        job = next((item for item in self.jobs.values() if item.cik == cik), None)
-        limit = max(len(job.periods), DEFAULT_QUARTERS) if job else DEFAULT_QUARTERS
-        return earnings_filings(cached.value.get("filings", []), limit=limit)
-
     def _xbrl(self, cik: str, name: str, period: str) -> float | None:
         """Revenue is cross-checked against the XBRL facts within 0.5 %.
 
@@ -228,8 +260,3 @@ class KpiService:
         if name.casefold() not in {"revenue", "umsatz", "total revenue", "revenues"}:
             return None
         return self.repo.xbrl_value(cik, "revenue", period)
-
-
-def _filing_for(filings: list[Filing], period: str) -> Filing | None:
-    """The filing that reports `period`, by calendar quarter of its filing date."""
-    return next((item for item in filings if quarter_of(item.filed) == period), None)

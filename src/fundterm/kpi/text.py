@@ -66,10 +66,11 @@ BLOCK = {
     "h6",
 }
 CELL_SEPARATOR = " | "
+LABEL_FOOTNOTE = re.compile(r"\s*\(\d+\)\s*$")
 PERIOD = re.compile(
     r"(?:"
     r"FY\s*\d{2,4}"
-    r"|Q[1-4]\s*'?\s*\d{2,4}(?:\s*Forecast)?"
+    r"|Q[1-4]\s*(?:FY\s*)?'?\s*\d{2,4}(?:\s*Forecast)?"
     r"|(?:19|20)\d{2}"
     r"|(?:January|February|March|April|May|June|July|August|September|October|November|December)"
     r"\s+\d{1,2},?"
@@ -108,6 +109,14 @@ class Cell:
     start: int
     end: int
     mark: str = ""
+    grid_start: int = 0
+    colspan: int = 1
+
+    def overlaps(self, other: "Cell") -> bool:
+        return (
+            self.grid_start < other.grid_start + other.colspan
+            and other.grid_start < self.grid_start + self.colspan
+        )
 
 
 @dataclass
@@ -118,6 +127,8 @@ class Row:
     # The row exactly as it appears in `Document.text`, so a quote that spans
     # several cells can be located with `str.find`.
     mark: str = ""
+    table: int | None = None
+    grid_width: int = 0
 
     @property
     def text(self) -> str:
@@ -164,6 +175,9 @@ class Document:
                 return row
         return None
 
+    def preceding_rows(self, row: Row) -> list[Row]:
+        return [item for item in self.rows if item.table == row.table and item.end <= row.start]
+
     def header_rows(self, row: Row, limit: int = 40) -> list[Row]:
         """The header rows of the table that `row` belongs to.
 
@@ -172,7 +186,7 @@ class Document:
         between it and the data row, since the unit line ("in millions") often
         sits in a row of its own there.
         """
-        above = [item for item in self.rows if item.end <= row.start][-limit:]
+        above = self.preceding_rows(row)[-limit:]
         for position in range(len(above) - 1, -1, -1):
             candidate = above[position]
             if not is_header_row(candidate):
@@ -184,15 +198,21 @@ class Document:
         return []
 
 
+_DraftCell = tuple[str, int, int, int | None, int, int]
+
+
 class _Draft:
     """A builder that records normalized text next to its source positions."""
 
     def __init__(self) -> None:
         self.chars: list[str] = []
         self.sources: list[int | None] = []
-        self.rows: list[list[tuple[str, int, int, int | None]]] = []
-        self.row: list[tuple[str, int, int, int | None]] | None = None
+        self.rows: list[tuple[int | None, list[_DraftCell], int]] = []
+        self.tables: list[int] = []
+        self.row: list[_DraftCell] | None = None
         self.cell_start: int | None = None
+        self.grid_width = 0
+        self.colspan = 1
         self.cell_separator: int | None = None
         self.cell_written = False
         self.cell_text: list[str] = []
@@ -218,13 +238,14 @@ class _Draft:
     def open_row(self) -> None:
         if self.row is None:
             self.row = []
+            self.grid_width = 0
 
     def close_row(self) -> None:
         if self.row:
-            self.rows.append(self.row)
+            self.rows.append((self.tables[-1] if self.tables else None, self.row, self.grid_width))
         self.row = None
 
-    def open_cell(self, separator: int | None = None) -> None:
+    def open_cell(self, separator: int | None = None, colspan: int = 1) -> None:
         """Start a cell. `separator` is the source index of its opening tag.
 
         It is recorded so the cell range in the normalized text can include the
@@ -235,6 +256,7 @@ class _Draft:
         assert self.row is not None
         # The separator is written lazily: an empty cell must not leave a
         # dangling ` | ` behind, or the row would no longer match the text.
+        self.colspan = colspan
         self.cell_separator = separator
         self.cell_start = len(self.chars)
         self.cell_written = False
@@ -246,7 +268,23 @@ class _Draft:
             return
         text = normalize_whitespace("".join(self.cell_text))
         if text:
-            self.row.append((text, self.cell_start, len(self.chars), self.cell_separator))
+            if not self.row and not is_number_cell(text):
+                raw_label = "".join(self.chars[self.cell_start :])
+                if marker := LABEL_FOOTNOTE.search(raw_label):
+                    marker_start = self.cell_start + marker.start()
+                    self.chars[marker_start:] = [" "] * (len(self.chars) - marker_start)
+                    text = normalize_whitespace(raw_label[: marker.start()])
+            self.row.append(
+                (
+                    text,
+                    self.cell_start,
+                    len(self.chars),
+                    self.cell_separator,
+                    self.grid_width,
+                    self.colspan,
+                )
+            )
+        self.grid_width += self.colspan
         self.cell_start = None
         self.cell_separator = None
         self.cell_written = False
@@ -272,12 +310,16 @@ class _Parser(HTMLParser):
             return
         if self.draft.skip:
             return
+        if tag == "table":
+            self.draft.tables.append(start)
         if tag == "tr":
             self.draft.boundary(start)
             self.draft.open_row()
         elif tag in {"td", "th"}:
             separator = start if self.draft.row else None
-            self.draft.open_cell(separator)
+            span = dict(attrs).get("colspan") or "1"
+            colspan = max(1, int(span)) if re.fullmatch(r"[0-9]{1,4}", span) else 1
+            self.draft.open_cell(separator, colspan)
         elif tag in BLOCK:
             self.draft.boundary(start)
 
@@ -300,6 +342,8 @@ class _Parser(HTMLParser):
             self.draft.close_row()
             self.draft.boundary(start)
         elif tag in BLOCK:
+            if tag == "table" and self.draft.tables:
+                self.draft.tables.pop()
             self.draft.boundary(start)
 
     def handle_data(self, data: str) -> None:
@@ -344,17 +388,28 @@ def parse(html: str) -> Document:
         return index_map[raw_index] if raw_index < len(index_map) else len(text)
 
     rows = []
-    for draft_cells in draft.rows:
+    for table, draft_cells, grid_width in draft.rows:
         cells = []
-        for label, first, last, separator in draft_cells:
+        for label, first, last, separator, grid_start, colspan in draft_cells:
             start = position(first)
             # Include the separator owned by this cell so the range in `text`
             # covers ` | value` and a click on it always finds the row.
             if separator is not None:
                 start = min(start, position(separator))
             end = max(position(last - 1) + 1, start)
-            cells.append(Cell(text=label, start=start, end=end, mark=text[start:end].strip(" ")))
-        row = Row(cells=cells, start=cells[0].start, end=cells[-1].end)
+            cells.append(
+                Cell(
+                    text=label,
+                    start=start,
+                    end=end,
+                    mark=text[start:end].strip(" "),
+                    grid_start=grid_start,
+                    colspan=colspan,
+                )
+            )
+        row = Row(
+            cells=cells, start=cells[0].start, end=cells[-1].end, table=table, grid_width=grid_width
+        )
         # The exact text of the row, so `Document.text.find(row.mark)` works.
         row.mark = text[row.start : row.end].strip(" ")
         rows.append(row)

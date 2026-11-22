@@ -12,6 +12,8 @@ from fundterm.services.kpi import Job, KpiService
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "filings"
 NFLX = "1065280"
+UBER = "1543151"
+NVDA = "1045810"
 UNAVAILABLE = "Kein Sprachmodell eingerichtet."
 
 
@@ -113,6 +115,32 @@ def test_get_kpi_view_never_calls_the_model(client, monkeypatch):
     assert body["job"] is None
     assert body["llm_configured"] is False
     assert body["values"] == []
+
+
+def test_get_kpi_view_hides_values_verified_under_the_old_period_rules(client, monkeypatch):
+    from fundterm.api.kpi import kpi_service
+    from fundterm.kpi.extract import PROMPT_VERSION
+
+    stub_company(monkeypatch)
+    repo = kpi_service(_request(client)).repo
+    for period, version in [("2026-Q4", "kpi-extract-1"), ("2027-Q3", PROMPT_VERSION)]:
+        repo.save_kpi(
+            NFLX,
+            "Revenue",
+            period,
+            100.0,
+            "USD",
+            "bestaetigt",
+            "accession",
+            "Revenue | 100",
+            0,
+            13,
+            "Skript",
+            version,
+        )
+    response = client.get("/api/company/NFLX/kpis")
+    assert response.status_code == 200
+    assert [value["period"] for value in response.json()["values"]] == ["2027-Q3"]
 
 
 def test_extraction_without_a_model_is_refused(client, monkeypatch):
@@ -237,3 +265,178 @@ def test_choose_document_for_a_6k_falls_back_to_the_exhibit():
     )
     assert isinstance(chosen, Source)
     assert chosen.url.endswith("b.htm")
+
+
+def test_a_late_reporter_stores_under_the_quarter_it_reports(tmp_path):
+    """Uber files on 2026-11-04 for the quarter ending 2026-09-30.
+
+    The run names no accession: the service picks the filing itself, and this
+    proves the quarter key comes from the period end, not the filing month.
+    """
+    pytest.importorskip("duckdb")
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+
+    document = parse((FIXTURES / "uber_ex991.htm").read_text(encoding="utf-8"))
+    repo = Repository(tmp_path / "k.db")
+    repo.put(
+        "company",
+        UBER,
+        {
+            "cik": UBER,
+            "name": "Uber",
+            "filings": [
+                {
+                    "accessionNumber": "0001543151-26-000039",
+                    "form": "8-K",
+                    "filingDate": "2026-11-04",
+                    "reportDate": "2026-11-04",
+                    "items": "2.02,9.01",
+                    "url": "https://www.sec.gov/x",
+                }
+            ],
+            "financials": {"values": []},
+        },
+        "SEC",
+    )
+    sec = SecClient(lambda: Identity(name="A", email="a@example.org"))
+    sec.filing_documents = _documents  # type: ignore[method-assign]
+    sec.get = _get(document)  # type: ignore[method-assign]
+    service_ = KpiService(repo, sec)
+    job = Job(
+        ticker="UBER",
+        cik=UBER,
+        kpis=["Trips"],
+        periods=["2026-Q3"],
+        provider_name="Skript",
+    )
+    asyncio.run(service_.run(job, TripModel(document)))
+    stored = repo.kpi_values(UBER)
+    assert [(row["name"], row["period"], row["status"]) for row in stored] == [
+        ("Trips", "2026-Q3", "bestaetigt")
+    ]
+    repo.close()
+
+
+def test_a_model_failure_is_stored_as_failed_not_as_not_reported(tmp_path):
+    pytest.importorskip("duckdb")
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+
+    document = parse((FIXTURES / "nflx_ex991.htm").read_text(encoding="utf-8"))
+    repo = Repository(tmp_path / "k.db")
+    repo.put("company", NFLX, {"cik": NFLX, "filings": filing_rows()}, "SEC")
+    sec = SecClient(lambda: Identity(name="A", email="a@example.org"))
+    sec.filing_documents = _documents  # type: ignore[method-assign]
+    sec.get = _get(document)  # type: ignore[method-assign]
+    service_ = KpiService(repo, sec)
+    job = Job(
+        ticker="NFLX",
+        cik=NFLX,
+        kpis=["Revenue"],
+        periods=["2026-Q3"],
+        provider_name="kaputt",
+    )
+
+    class Broken:
+        name = "kaputt"
+
+        async def complete(self, **kwargs):
+            raise RuntimeError("kein gültiges JSON")
+
+    asyncio.run(service_.run(job, Broken()))
+    stored = repo.kpi_values(NFLX)
+    assert stored[0]["status"] == "fehlgeschlagen"
+    assert stored[0]["value"] is None
+    assert any("kein gültiges JSON" in error for error in job.errors)
+    repo.close()
+
+
+class NvdaModel:
+    name = "Skript"
+
+    async def complete(self, *, instructions, text, schema, context=""):
+        name = instructions.splitlines()[-1].removeprefix("- ").strip()
+        if name != "Revenue" or "Revenue | $115.8" not in text:
+            return schema(found=False)
+        return schema(found=True, value="115800000000", unit="USD", column="Q3 FY27", row="Revenue")
+
+
+@pytest.mark.parametrize("xbrl_value, status", [(115.8e9, "bestaetigt"), (114e9, "unbestaetigt")])
+def test_a_january_fiscal_year_uses_the_matching_xbrl_quarter(tmp_path, xbrl_value, status):
+    pytest.importorskip("duckdb")
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+
+    document = parse((FIXTURES / "nvda_ex991.htm").read_text(encoding="utf-8"))
+    repo = Repository(tmp_path / "n.db")
+    repo.put(
+        "company",
+        NVDA,
+        {
+            "cik": NVDA,
+            "name": "NVIDIA",
+            "filings": [
+                {
+                    "accessionNumber": "0001045810-26-000088",
+                    "form": "8-K",
+                    "filingDate": "2026-11-17",
+                    "reportDate": "2026-11-17",
+                    "items": "2.02,9.01",
+                    "url": "https://www.sec.gov/x",
+                }
+            ],
+            "financials": {
+                "values": [
+                    {
+                        "metric": "revenue",
+                        "period": "quarter",
+                        "fiscal_year": 2027,
+                        "fiscal_quarter": 3,
+                        "end": "2026-10-25",
+                        "value": xbrl_value,
+                    },
+                    {
+                        "metric": "revenue",
+                        "period": "quarter",
+                        "fiscal_year": 2026,
+                        "fiscal_quarter": 4,
+                        "end": "2026-01-25",
+                        "value": 115.8e9,
+                    },
+                ]
+            },
+        },
+        "SEC",
+    )
+    sec = SecClient(lambda: Identity(name="A", email="a@example.org"))
+    sec.filing_documents = _documents  # type: ignore[method-assign]
+    sec.get = _get(document)  # type: ignore[method-assign]
+    service_ = KpiService(repo, sec)
+    job = Job(
+        ticker="NVDA",
+        cik=NVDA,
+        kpis=["Revenue"],
+        periods=[],
+        quarters=1,
+        provider_name="Skript",
+    )
+    asyncio.run(service_.run(job, NvdaModel()))
+    stored = repo.kpi_values(NVDA)
+    assert [(row["name"], row["period"], row["status"]) for row in stored] == [
+        ("Revenue", "2027-Q3", status)
+    ]
+    repo.close()
+
+
+class TripModel:
+    name = "Skript"
+
+    def __init__(self, document) -> None:
+        self.document = document
+
+    async def complete(self, *, instructions, text, schema, context=""):
+        name = instructions.splitlines()[-1].removeprefix("- ").strip()
+        if name != "Trips" or "Trips |" not in text:
+            return schema(found=False)
+        return schema(found=True, value="4061000000", unit="Anzahl", column="2026", row="Trips")

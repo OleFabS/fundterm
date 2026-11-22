@@ -22,8 +22,13 @@ SCALES = (
     ("k", 1e3),
 )
 SCALE_AFTER = re.compile(r"\s*(trillions?|billions?|millions?|thousands?)\b", re.IGNORECASE)
+# A short scale ("m", "k", "bn", "mn") only counts inside a unit heading such as
+# "in m" or "$ m". Bare tokens would match "Form 6-K" and "5:00 p.m." and then
+# scale the next table by a factor of 1000.
 SCALE_PATTERN = re.compile(
-    r"\b(trillions?|billions?|millions?|thousands?|bn|mn|m|k)\b", re.IGNORECASE
+    r"\b(?P<long>trillions?|billions?|millions?|thousands?)\b"
+    r"|(?:in|us\$|[$€£])\s*(?P<short>bn|mn|m|k)\b",
+    re.IGNORECASE,
 )
 # A number possibly wrapped in parentheses, with either separator convention.
 NUMBER = re.compile(
@@ -45,6 +50,9 @@ class Number:
     start: int
     end: int
     scale: float = 1.0
+    # The place of the last printed digit, in printed units: "11,510" gives 1,
+    # "11.7" gives 0.1. A claim is compared at the precision of the quote.
+    place: float = 1.0
 
 
 def decimal_style(body: str) -> str:
@@ -98,7 +106,7 @@ def scale_from(text: str, start: int = 0) -> float:
     headings = list(SCALE_PATTERN.finditer(window))
     if not headings:
         return 1.0
-    word = headings[-1].group(1).lower().removesuffix("s")
+    word = (headings[-1].group("long") or headings[-1].group("short")).lower().removesuffix("s")
     return next(value for name, value in SCALES if name == word)
 
 
@@ -135,9 +143,26 @@ def numbers(text: str, *, start: int = 0, end: int | None = None) -> list[Number
                 start=match.start("body"),
                 end=match.end(),
                 scale=scale,
+                place=printed_place(body, unit) * (scale if unit not in {"%", "bps"} else 1.0),
             )
         )
     return found
+
+
+def printed_place(body: str, unit: str = "") -> float:
+    """The place of the last printed digit, in the figure's own printed units.
+
+    "11,510" gives 1, "11.7" gives 0.1, "57.5%" gives 0.001 (the value is stored
+    as a fraction). This is the precision the filing actually shows.
+    """
+    style = decimal_style(body)
+    separator = {"us": ".", "european": ","}.get(style)
+    decimals = body.rindex(separator) if separator else -1
+    decimals = len(body) - decimals - 1 if decimals != -1 else 0
+    place = 10.0**-decimals
+    if unit == "%":
+        return place / 100
+    return place
 
 
 def as_base(number: Number) -> float:
@@ -150,34 +175,19 @@ def as_base(number: Number) -> float:
     return number.value * number.scale
 
 
-def matches(claimed: float, found: Number, relative: float = 0.005) -> bool:
+def matches(claimed: float, found: Number) -> bool:
     """Is the claimed value the same figure as the one in the text?
 
-    The comparison uses the precision the text itself shows: "11.5" under an
-    "in millions" heading matches 11_500_000 exactly, while a rounded quote
-    ("$11.7 billion") matches 11_662_000_000 only within half a unit of its own
-    last digit.
+    The comparison uses the precision the text itself shows: "11,510" under an
+    "in millions" heading matches only 11_510_000_000 exactly, while a rounded
+    quote ("$11.7 billion") stands for anything within half a unit of its own
+    last digit. A blanket percentage window would accept a table figure that
+    differs by up to 0.5 %, which is a different number.
     """
     actual = as_base(found)
     if actual == claimed:
         return True
-    digits = _shown_decimals(found)
-    if found.unit in {"%", "bps"}:
-        tolerance = 0.5 * 10**-digits if digits else 0.0
-    else:
-        # A scale names the size of the unit, not the precision of the rounded
-        # figure: "$11.7 billion" stands for anything from 11.65 to 11.75
-        # billion, which is a 0.5% relative window. The same window is the
-        # documented XBRL cross-check tolerance.
-        tolerance = abs(actual) * relative
-    return abs(actual - claimed) <= tolerance
-
-
-def _shown_decimals(number: Number) -> int:
-    body = str(number.value)
-    if "." not in body:
-        return 0
-    return len(body.split(".")[1].rstrip("0"))
+    return abs(actual - claimed) <= 0.5 * found.place
 
 
 def normalize(text: str) -> str:

@@ -65,8 +65,8 @@ def test_nvidia_8k_picks_the_press_release_exhibit():
 def test_8k_without_item_202_is_skipped():
     rows = [
         {"accessionNumber": "1", "form": "8-K", "filingDate": "2026-05-01", "items": "5.02"},
-        {"accessionNumber": "2", "form": "8-K", "filingDate": "2026-07-01", "items": "2.02"},
-        {"accessionNumber": "3", "form": "10-Q", "filingDate": "2026-08-01", "items": ""},
+        {"accessionNumber": "2", "form": "8-K", "filingDate": "2026-04-28", "items": "2.02"},
+        {"accessionNumber": "3", "form": "10-Q", "filingDate": "2026-08-05", "items": ""},
     ]
     assert [item.accession for item in earnings_filings(rows)] == ["3", "2"]
 
@@ -135,8 +135,26 @@ def test_unclear_6k_is_marked_for_the_model():
 
 def test_quarter_label_comes_from_the_filing_date():
     assert quarter_of("2026-10-21") == "2026-Q3"
-    assert quarter_of("2026-02-25") == "2026-Q1"
-    assert quarter_of("2026-08-05") == "2026-Q3"
+    assert quarter_of("2026-02-25") == "2025-Q4"
+    assert quarter_of("2026-08-05") == "2026-Q2"
+
+
+def test_a_late_reporter_maps_to_the_quarter_it_reports():
+    """Uber files in early November for the quarter ending September 30.
+
+    "Month before the filing month" would turn that into 2026-Q4 and pick the
+    August report, storing a Q2 figure under Q3.
+    """
+    assert quarter_of("2026-11-04") == "2026-Q3"
+    assert quarter_of("2027-02-05") == "2026-Q4"
+    assert quarter_of("2026-05-07") == "2026-Q1"
+
+
+def test_a_filing_reports_the_quarter_of_its_period_end():
+    filling = Filing("1", "8-K", "2026-11-04", "1543151", report_date="2026-11-04")
+    assert filling.quarter == ""
+    late = Filing("2", "10-Q", "2026-11-20", "1543151", report_date="2026-09-30")
+    assert late.quarter == "2026-Q3"
 
 
 def test_period_label_reads_bare_year_columns_with_a_period_end_line():

@@ -119,7 +119,56 @@ def test_a_failing_kpi_does_not_discard_the_others():
     )
     result = asyncio.run(extract(model, document, ["Revenue", "Trips"], "2026-Q3"))
     assert result[0].found and result[0].value == 1_000
+    # A provider failure is not "not reported": the cell must be retried.
     assert result[1].found is False
+    assert result[1].error
+
+
+def test_a_model_failure_on_every_chunk_is_reported_as_a_failure():
+    document = parse("<p>Revenue only.</p>")
+    result = asyncio.run(
+        extract(ScriptedModel({}, fail={"Revenue"}), document, ["Revenue"], "2026-Q3")
+    )
+    assert result[0].found is False
+    assert result[0].error
+    assert "model down" in result[0].error
+
+
+def test_a_hit_from_a_later_chunk_is_merged_with_the_first_answer():
+    filler = "<p>Filler text for the first chunk.</p>" * (CHUNK_CHARACTERS // 20)
+    document = parse("<p>Intro only.</p>" + filler + "<p>Trips 4,061 million.</p>")
+    answers = iter(
+        [
+            Extraction(found=True, value="", row="Trips"),
+            Extraction(found=True, value="4061000000", row="Trips"),
+        ]
+    )
+
+    class Sequenced(ScriptedModel):
+        async def complete(self, **kwargs):
+            return next(answers)
+
+    result = asyncio.run(extract(Sequenced({}), document, ["Trips"], "2026-Q3"))
+    # The first chunk claimed the row but gave no figure; the later chunk has
+    # the value. Neither alone is usable, the merged answer is.
+    assert result[0].found and result[0].value == 4_061_000_000
+
+
+def test_a_failed_chunk_does_not_hide_a_hit_in_a_later_chunk():
+    filler = "<p>Filler text for the first chunk.</p>" * (CHUNK_CHARACTERS // 20)
+    document = parse("<p>Intro only.</p>" + filler + "<p>Trips 4,061 million.</p>")
+    answers = iter([RuntimeError("model down"), Extraction(found=True, value="4061000000")])
+
+    class Sequenced(ScriptedModel):
+        async def complete(self, **kwargs):
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    result = asyncio.run(extract(Sequenced({}), document, ["Trips"], "2026-Q3"))
+    assert result[0].found and result[0].value == 4_061_000_000
+    assert result[0].error == ""
 
 
 def test_each_kpi_is_requested_separately():
