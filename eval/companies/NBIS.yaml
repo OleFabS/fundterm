@@ -12,6 +12,10 @@ periods:
     value: 980800000
     unit: USD
     evidence: Revenues | 146.1 | | 980.8 | | 302.1 | | 1,962.1
+  - name: Adjusted EBITDA
+    value: 465800000
+    unit: USD
+    evidence: Total adjusted EBITDA / (loss) | (5.2) | | 465.8 | | (79.9) | | 831.5
   must_not_confirm:
   - name: Revenues
     value: 146100000
@@ -19,6 +23,14 @@ periods:
   - name: Revenues
     value: 1962100000
     why: nine-month column of the same row
+  - name: Adjusted EBITDA
+    value: -5200000
+    why: Vorjahresspalte
+    evidence: Total adjusted EBITDA / (loss) | (5.2) | | 465.8 | | (79.9) | | 831.5
+  - name: Adjusted EBITDA
+    value: 831500000
+    why: Kumulierte Spalte
+    evidence: Total adjusted EBITDA / (loss) | (5.2) | | 465.8 | | (79.9) | | 831.5
   period_end: '2026-09-30'
 - period: 2026-Q2
   period_end: '2026-06-30'
@@ -30,11 +42,23 @@ periods:
     value: 582300000.0
     unit: USD
     evidence: Revenues | 105.1 | | 582.3 | | 156.0 | | 981.3
+  - name: Adjusted EBITDA
+    value: 236200000
+    unit: USD
+    evidence: Total adjusted EBITDA / (loss) | (21.0) | | 236.2 | | (74.7) | | 365.7
   must_not_confirm:
   - name: Revenues
     value: 105100000.0
     why: Vorjahr
     evidence: Revenues | 105.1 | | 582.3 | | 156.0 | | 981.3
+  - name: Adjusted EBITDA
+    value: -21000000
+    why: Vorjahresspalte
+    evidence: Total adjusted EBITDA / (loss) | (21.0) | | 236.2 | | (74.7) | | 365.7
+  - name: Adjusted EBITDA
+    value: 365700000
+    why: Kumulierte Spalte
+    evidence: Total adjusted EBITDA / (loss) | (21.0) | | 236.2 | | (74.7) | | 365.7
 - period: 2026-Q1
   period_end: '2026-03-31'
   accession: 0001104659-26-064092
@@ -45,11 +69,19 @@ periods:
     value: 399000000.0
     unit: USD
     evidence: Revenues | | 50.9 | | 399.0
+  - name: Adjusted EBITDA
+    value: 129500000
+    unit: USD
+    evidence: Total adjusted EBITDA / (loss) | | (53.7) | | 129.5
   must_not_confirm:
   - name: Revenues
     value: 50900000.0
     why: Vorjahr
     evidence: Revenues | | 50.9 | | 399.0
+  - name: Adjusted EBITDA
+    value: -53700000
+    why: Vorjahresspalte
+    evidence: Total adjusted EBITDA / (loss) | | (53.7) | | 129.5
 - period: 2025-Q4
   period_end: '2025-12-31'
   accession: 0001104659-26-013946
@@ -60,8 +92,23 @@ periods:
     value: 227700000.0
     unit: USD
     evidence: Revenues | | | 35.2 | | | | 227.7 | | | | 547 | % | | | 91.5 | | | | 529.8 | | | | 479 | %
+  - name: Adjusted EBITDA
+    value: 15000000
+    unit: USD
+    evidence: Adjusted EBITDA / (loss) | | | (63.9 | ) | | | 15.0 | | | | n/m | | | | (226.3 | ) | | | (64.9 | )
+      | | | -71 | %
   must_not_confirm:
   - name: Revenues
     value: 35200000.0
     why: Vorjahr
     evidence: Revenues | | | 35.2 | | | | 227.7 | | | | 547 | % | | | 91.5 | | | | 529.8 | | | | 479 | %
+  - name: Adjusted EBITDA
+    value: -63900000
+    why: Vorjahresspalte
+    evidence: Adjusted EBITDA / (loss) | | | (63.9 | ) | | | 15.0 | | | | n/m | | | | (226.3 | ) | | | (64.9 | )
+      | | | -71 | %
+  - name: Adjusted EBITDA
+    value: -64900000
+    why: Jahresspalte
+    evidence: Adjusted EBITDA / (loss) | | | (63.9 | ) | | | 15.0 | | | | n/m | | | | (226.3 | ) | | | (64.9 | )
+      | | | -71 | %

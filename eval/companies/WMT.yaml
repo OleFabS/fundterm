@@ -13,6 +13,10 @@ periods:
     value: 0.029
     unit: '%'
     evidence: Comp sales (ex. fuel)2 | 2.9% | 4.5% | NP | NP
+  - name: Global eCommerce Sales Growth
+    value: 0.17
+    unit: '%'
+    evidence: Global eCommerce sales grew 17%, led by store-fulfilled pickup & delivery
   must_not_confirm:
   - name: Walmart U.S. Comparable Sales Excluding Fuel
     value: 0.045
@@ -28,6 +32,10 @@ periods:
     value: 0.026
     unit: '%'
     evidence: Comp sales (ex. fuel)2 | 2.6% | 4.6% | NP | NP
+  - name: Global eCommerce Sales Growth
+    value: 0.23
+    unit: '%'
+    evidence: Global eCommerce sales grew 23%, led by store-fulfilled pickup & delivery and marketplace
   must_not_confirm:
   - name: Walmart U.S. Comparable Sales Excluding Fuel
     value: 0.046
@@ -43,6 +51,10 @@ periods:
     value: 0.041
     unit: '%'
     evidence: Comp sales (ex. fuel)2 | 4.1% | 4.5% | NP | NP
+  - name: Global eCommerce Sales Growth
+    value: 0.26
+    unit: '%'
+    evidence: Global eCommerce sales grew 26%, led by store-fulfilled pickup & delivery and marketplace
   must_not_confirm:
   - name: Walmart U.S. Comparable Sales Excluding Fuel
     value: 0.045
@@ -58,8 +70,8 @@ periods:
     value: 0.046
     unit: '%'
     evidence: Comp sales (ex. fuel)2 | 4.6% | 4.6% | NP | NP | 4.6% | 4.5% | NP | NP
-  must_not_confirm:
-  - name: Walmart U.S. Comparable Sales Excluding Fuel
-    value: 0.046
-    why: Vorjahr
-    evidence: Comp sales (ex. fuel)2 | 4.6% | 4.6% | NP | NP | 4.6% | 4.5% | NP | NP
+  - name: Global eCommerce Sales Growth
+    value: 0.24
+    unit: '%'
+    evidence: Global eCommerce sales grew 24%, led by store-fulfilled pickup & delivery and marketplace
+  must_not_confirm: []

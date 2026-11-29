@@ -13,7 +13,17 @@ periods:
     value: 27100000000
     unit: USD
     evidence: Net interest income was $27.1 billion, up 13%.
-  must_not_confirm: []
+  - name: Standardized CET1 Capital Ratio
+    value: 0.139
+    unit: '%'
+    evidence: Basel III common equity Tier 1 capital3 of $304 billion, Standardized ratio3 of 13.9% and Advanced
+      ratio3 of 14.1%
+  must_not_confirm:
+  - name: Standardized CET1 Capital Ratio
+    value: 0.141
+    why: Advanced-Quote statt Standardized
+    evidence: Basel III common equity Tier 1 capital3 of $304 billion, Standardized ratio3 of 13.9% and Advanced
+      ratio3 of 14.1%
 - period: 2026-Q2
   period_end: '2026-06-30'
   accession: 0001628280-26-048078
@@ -24,7 +34,17 @@ periods:
     value: 25600000000
     unit: USD
     evidence: Net interest income was $25.6 billion, up 10%.
-  must_not_confirm: []
+  - name: Standardized CET1 Capital Ratio
+    value: 0.141
+    unit: '%'
+    evidence: Basel III common equity Tier 1 capital3 of $303 billion, Standardized ratio3 of 14.1% and Advanced
+      ratio3 of 14.2%
+  must_not_confirm:
+  - name: Standardized CET1 Capital Ratio
+    value: 0.142
+    why: Advanced-Quote statt Standardized
+    evidence: Basel III common equity Tier 1 capital3 of $303 billion, Standardized ratio3 of 14.1% and Advanced
+      ratio3 of 14.2%
 - period: 2026-Q1
   period_end: '2026-03-31'
   accession: 0001628280-26-024990
@@ -35,7 +55,17 @@ periods:
     value: 25500000000
     unit: USD
     evidence: Net interest income was $25.5 billion, up 9%.
-  must_not_confirm: []
+  - name: Standardized CET1 Capital Ratio
+    value: 0.143
+    unit: '%'
+    evidence: Basel III common equity Tier 1 capital3 of $291 billion, Standardized ratio3 of 14.3% and Advanced
+      ratio3 of 14.1%
+  must_not_confirm:
+  - name: Standardized CET1 Capital Ratio
+    value: 0.141
+    why: Advanced-Quote statt Standardized
+    evidence: Basel III common equity Tier 1 capital3 of $291 billion, Standardized ratio3 of 14.3% and Advanced
+      ratio3 of 14.1%
 - period: 2025-Q4
   period_end: '2025-12-31'
   accession: 0001628280-26-001902
@@ -46,4 +76,14 @@ periods:
     value: 25100000000
     unit: USD
     evidence: Net interest income was $25.1 billion, up 7%.
-  must_not_confirm: []
+  - name: Standardized CET1 Capital Ratio
+    value: 0.145
+    unit: '%'
+    evidence: Basel III common equity Tier 1 capital3 of $288 billion, Standardized ratio3 of 14.5% and Advanced
+      ratio3 of 14.1%
+  must_not_confirm:
+  - name: Standardized CET1 Capital Ratio
+    value: 0.141
+    why: Advanced-Quote statt Standardized
+    evidence: Basel III common equity Tier 1 capital3 of $288 billion, Standardized ratio3 of 14.5% and Advanced
+      ratio3 of 14.1%

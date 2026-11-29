@@ -10,11 +10,22 @@ periods:
   source: https://www.sec.gov/Archives/edgar/data/34088/000003408826000065/livef8k1q26991.htm
   targets:
   - name: Oil-Equivalent Production
-    value: 4600000
+    value: 4594000
     unit: boe/day
-    evidence: Net production in the first quarter reached 4.6 million oil-equivalent barrels per day, with Guyana setting a new quarterly production record of more
-      than 900 thousand gross barrels of oil per day.
-  must_not_confirm: []
+    evidence: Production (koebd) | 4,594 | 4,988 | 4,551
+  - name: GAAP Earnings Per Common Share
+    value: 1.0
+    unit: USD/share
+    evidence: Earnings Per Common Share 2 | 1.00 | 1.53 | -0.53 | 1.76 | -0.76
+  must_not_confirm:
+  - name: Oil-Equivalent Production
+    value: 4988000
+    why: Falsche Quartalsspalte
+    evidence: Production (koebd) | 4,594 | 4,988 | 4,551
+  - name: GAAP Earnings Per Common Share
+    value: 1.53
+    why: Andere Quartalsspalte
+    evidence: Earnings Per Common Share 2 | 1.00 | 1.53 | -0.53 | 1.76 | -0.76
 - period: 2025-Q4
   period_end: '2025-12-31'
   accession: 0000034088-26-000033
@@ -22,11 +33,26 @@ periods:
   source: https://www.sec.gov/Archives/edgar/data/34088/000003408826000033/livef8k4q25991.htm
   targets:
   - name: Oil-Equivalent Production
-    value: 5000000
+    value: 4988000
     unit: boe/day
-    evidence: Net production in the fourth quarter reached 5.0 million oil-equivalent barrels per day, with advantaged assets setting new quarterly production records,
-      including 1.
-  must_not_confirm: []
+    evidence: 4,988 | 4,769 | Production (koebd) | 4,736 | 4,333
+  - name: GAAP Earnings Per Common Share
+    value: 1.53
+    unit: USD/share
+    evidence: 1.53 | 1.76 | -0.23 | Earnings Per Common Share 2 | 6.70 | 7.84 | -1.14
+  must_not_confirm:
+  - name: Oil-Equivalent Production
+    value: 4769000
+    why: Falsche Quartalsspalte
+    evidence: 4,988 | 4,769 | Production (koebd) | 4,736 | 4,333
+  - name: Oil-Equivalent Production
+    value: 4736000
+    why: Kumulierte Spalte
+    evidence: 4,988 | 4,769 | Production (koebd) | 4,736 | 4,333
+  - name: GAAP Earnings Per Common Share
+    value: 1.76
+    why: Andere Quartalsspalte
+    evidence: 1.53 | 1.76 | -0.23 | Earnings Per Common Share 2 | 6.70 | 7.84 | -1.14
 - period: 2025-Q3
   period_end: '2025-09-30'
   accession: 0000034088-25-000059
@@ -34,10 +60,26 @@ periods:
   source: https://www.sec.gov/Archives/edgar/data/34088/000003408825000059/livef8k3q25991.htm
   targets:
   - name: Oil-Equivalent Production
-    value: 4700000
+    value: 4769000
     unit: boe/day
-    evidence: net production was 4.7 million oil-equivalent barrels per day, highlighted by a new quarterly production record in both the Permian, with nearly 1.
-  must_not_confirm: []
+    evidence: 4,769 | 4,630 | Production (koebd) | 4,651 | 4,243
+  - name: GAAP Earnings Per Common Share
+    value: 1.76
+    unit: USD/share
+    evidence: 1.76 | 1.64 | +0.12 | Earnings Per Common Share 1 | 5.16 | 6.12 | -0.96
+  must_not_confirm:
+  - name: Oil-Equivalent Production
+    value: 4630000
+    why: Falsche Quartalsspalte
+    evidence: 4,769 | 4,630 | Production (koebd) | 4,651 | 4,243
+  - name: Oil-Equivalent Production
+    value: 4651000
+    why: Kumulierte Spalte
+    evidence: 4,769 | 4,630 | Production (koebd) | 4,651 | 4,243
+  - name: GAAP Earnings Per Common Share
+    value: 1.64
+    why: Andere Quartalsspalte
+    evidence: 1.76 | 1.64 | +0.12 | Earnings Per Common Share 1 | 5.16 | 6.12 | -0.96
 - period: 2025-Q2
   period_end: '2025-06-30'
   accession: 0000034088-25-000040
@@ -45,8 +87,23 @@ periods:
   source: https://www.sec.gov/Archives/edgar/data/34088/000003408825000040/livef8k2q25991.htm
   targets:
   - name: Oil-Equivalent Production
-    value: 4600000
+    value: 4630000
     unit: boe/day
-    evidence: net production increased 13%, or 520,000 oil-equivalent barrels per day, to 4.6 million oil-equivalent barrels per day driven by the acquisition of
-      Pioneer, partly offset by non-core asset divestments.
-  must_not_confirm: []
+    evidence: 4,630 | 4,551 | Production (koebd) | 4,591 | 4,071
+  - name: GAAP Earnings Per Common Share
+    value: 1.64
+    unit: USD/share
+    evidence: 1.64 | 1.76 | -0.12 | Earnings Per Common Share 3 | 3.40 | 4.20 | -0.80
+  must_not_confirm:
+  - name: Oil-Equivalent Production
+    value: 4551000
+    why: Falsche Quartalsspalte
+    evidence: 4,630 | 4,551 | Production (koebd) | 4,591 | 4,071
+  - name: Oil-Equivalent Production
+    value: 4591000
+    why: Kumulierte Spalte
+    evidence: 4,630 | 4,551 | Production (koebd) | 4,591 | 4,071
+  - name: GAAP Earnings Per Common Share
+    value: 1.76
+    why: Andere Quartalsspalte
+    evidence: 1.64 | 1.76 | -0.12 | Earnings Per Common Share 3 | 3.40 | 4.20 | -0.80

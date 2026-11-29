@@ -13,11 +13,23 @@ periods:
     value: 7983000000
     unit: USD
     evidence: Construction Industries | 6,760 | 874 | 349 | 2 | (2) | 7,983 | 1,223 | 18%
+  - name: Resource Industries Segment Sales
+    value: 4615000000
+    unit: USD
+    evidence: Resource Industries | 3,999 | 478 | 96 | 40 | 2 | 4,615 | 616 | 15%
   must_not_confirm:
   - name: Construction Industries Segment Sales
     value: 6760000000
     why: Vorjahr
     evidence: Construction Industries | 6,760 | 874 | 349 | 2 | (2) | 7,983 | 1,223 | 18%
+  - name: Resource Industries Segment Sales
+    value: 3999000000
+    why: Vorjahresspalte
+    evidence: Resource Industries | 3,999 | 478 | 96 | 40 | 2 | 4,615 | 616 | 15%
+  - name: Resource Industries Segment Sales
+    value: 478000000
+    why: Spalte Sales Volume
+    evidence: Resource Industries | 3,999 | 478 | 96 | 40 | 2 | 4,615 | 616 | 15%
 - period: 2026-Q2
   period_end: '2026-06-30'
   accession: 0000018230-26-000040
@@ -28,11 +40,23 @@ periods:
     value: 8346000000
     unit: USD
     evidence: Construction Industries | 6,190 | 1,755 | 309 | 74 | 18 | 8,346 | 2,156 | 35%
+  - name: Resource Industries Segment Sales
+    value: 4648000000
+    unit: USD
+    evidence: Resource Industries | 3,886 | 639 | 75 | 65 | (17) | 4,648 | 762 | 20%
   must_not_confirm:
   - name: Construction Industries Segment Sales
     value: 6190000000
     why: Vorjahr
     evidence: Construction Industries | 6,190 | 1,755 | 309 | 74 | 18 | 8,346 | 2,156 | 35%
+  - name: Resource Industries Segment Sales
+    value: 3886000000
+    why: Vorjahresspalte
+    evidence: Resource Industries | 3,886 | 639 | 75 | 65 | (17) | 4,648 | 762 | 20%
+  - name: Resource Industries Segment Sales
+    value: 639000000
+    why: Spalte Sales Volume
+    evidence: Resource Industries | 3,886 | 639 | 75 | 65 | (17) | 4,648 | 762 | 20%
 - period: 2026-Q1
   period_end: '2026-03-31'
   accession: 0000018230-26-000017
@@ -43,11 +67,23 @@ periods:
     value: 7161000000
     unit: USD
     evidence: Construction Industries | 5,184 | 1,459 | 356 | 143 | 19 | 7,161 | 1,977 | 38%
+  - name: Resource Industries Segment Sales
+    value: 3797000000
+    unit: USD
+    evidence: Resource Industries | 3,661 | 85 | (39) | 78 | 12 | 3,797 | 136 | 4%
   must_not_confirm:
   - name: Construction Industries Segment Sales
     value: 5184000000
     why: Vorjahr
     evidence: Construction Industries | 5,184 | 1,459 | 356 | 143 | 19 | 7,161 | 1,977 | 38%
+  - name: Resource Industries Segment Sales
+    value: 3661000000
+    why: Vorjahresspalte
+    evidence: Resource Industries | 3,661 | 85 | (39) | 78 | 12 | 3,797 | 136 | 4%
+  - name: Resource Industries Segment Sales
+    value: 85000000
+    why: Spalte Sales Volume
+    evidence: Resource Industries | 3,661 | 85 | (39) | 78 | 12 | 3,797 | 136 | 4%
 - period: 2025-Q4
   period_end: '2025-12-31'
   accession: 0000018230-26-000003
@@ -57,9 +93,23 @@ periods:
   - name: Construction Industries Segment Sales
     value: 6926000000
     unit: USD
-    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 | 15%
+    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 |
+      15%
+  - name: Resource Industries Segment Sales
+    value: 3353000000
+    unit: USD
+    evidence: Resource Industries | 2,980 | 459 | (67) | 7 | (26) | 3,353 | 373 | 13%
   must_not_confirm:
   - name: Construction Industries Segment Sales
     value: 6003000000
     why: Vorjahr
-    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 | 15%
+    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 |
+      15%
+  - name: Resource Industries Segment Sales
+    value: 2980000000
+    why: Vorjahresspalte
+    evidence: Resource Industries | 2,980 | 459 | (67) | 7 | (26) | 3,353 | 373 | 13%
+  - name: Resource Industries Segment Sales
+    value: 459000000
+    why: Spalte Sales Volume
+    evidence: Resource Industries | 2,980 | 459 | (67) | 7 | (26) | 3,353 | 373 | 13%
