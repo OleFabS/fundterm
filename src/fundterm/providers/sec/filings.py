@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 
 def archive_dir(cik: str, accession: str) -> str:
@@ -56,6 +56,9 @@ class IndexParser(HTMLParser):
             self.current = []
         elif tag == "a" and self.current is not None:
             href = dict(attrs).get("href") or ""
+            url = urlsplit(href)
+            if url.path == "/ix":
+                href = parse_qs(url.query).get("doc", [""])[0]
             if href.startswith("/Archives/"):
                 self.href = href
 
@@ -71,7 +74,7 @@ class IndexParser(HTMLParser):
             self.rows.append(
                 {
                     "type": self.cells[3],
-                    "name": self.cells[2],
+                    "name": self.href.rsplit("/", 1)[-1],
                     "url": urljoin("https://www.sec.gov", self.href),
                 }
             )

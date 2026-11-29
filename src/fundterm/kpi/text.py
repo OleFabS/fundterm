@@ -162,6 +162,7 @@ class Document:
     text: str
     offsets: tuple[int | None, ...]
     rows: list[Row]
+    block_starts: tuple[int, ...] = ()
 
     def raw_span(self, start: int, end: int) -> tuple[int, int]:
         """Map a range in `text` back to the source document.
@@ -223,6 +224,7 @@ class _Draft:
         self.chars: list[str] = []
         self.sources: list[int | None] = []
         self.rows: list[tuple[int | None, list[_DraftCell], int]] = []
+        self.boundaries: list[int] = []
         self.tables: list[int] = []
         self.row: list[_DraftCell] | None = None
         self.cell_start: int | None = None
@@ -246,7 +248,9 @@ class _Draft:
             self.chars.append(char)
             self.sources.append(start + offset)
 
-    def boundary(self, position: int) -> None:
+    def boundary(self, position: int, *, block: bool = True) -> None:
+        if block and self.cell_start is None:
+            self.boundaries.append(len(self.chars))
         self.chars.append(" ")
         self.sources.append(position)
 
@@ -336,12 +340,12 @@ class _Parser(HTMLParser):
             colspan = max(1, int(span)) if re.fullmatch(r"[0-9]{1,4}", span) else 1
             self.draft.open_cell(separator, colspan)
         elif tag in BLOCK:
-            self.draft.boundary(start)
+            self.draft.boundary(start, block=tag != "br")
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         start = self._advance(len(self.get_starttag_text() or ""))
         if not self.draft.skip and tag == "br":
-            self.draft.boundary(start)
+            self.draft.boundary(start, block=False)
 
     def handle_endtag(self, tag: str) -> None:
         start = self._advance(len(f"</{tag}>"))
@@ -428,7 +432,8 @@ def parse(html: str) -> Document:
         # The exact text of the row, so `Document.text.find(row.mark)` works.
         row.mark = text[row.start : row.end].strip(" ")
         rows.append(row)
-    return Document(html=html, text=text, offsets=offsets, rows=rows)
+    block_starts = tuple(sorted({index_map[index] for index in draft.boundaries}))
+    return Document(html=html, text=text, offsets=offsets, rows=rows, block_starts=block_starts)
 
 
 def _collapse(draft: _Draft) -> tuple[str, tuple[int | None, ...], list[int]]:

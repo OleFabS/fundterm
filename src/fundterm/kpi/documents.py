@@ -31,8 +31,8 @@ from fundterm.kpi.text import (
     parse,
 )
 from fundterm.providers.sec.client import SecClient
-from fundterm.services.company import base_form
 from fundterm.providers.sec.normalize import nominal_fiscal_year
+from fundterm.services.company import base_form
 
 RESULTS_FORMS = {"8-K"}
 PERIODIC_FORMS = {"10-Q", "10-K", "20-F"}
@@ -92,7 +92,12 @@ class Unsupported:
     reason: str
 
 
-def earnings_filings(rows: list[dict], limit: int = 8) -> list[Filing]:
+def earnings_filings(
+    rows: list[dict],
+    limit: int = 8,
+    *,
+    prefer_results: bool = False,
+) -> list[Filing]:
     """The quarterly earnings filings, newest first.
 
     An 8-K only counts with Item 2.02. Amendments ("8-K/A") are excluded: the
@@ -122,7 +127,18 @@ def earnings_filings(rows: list[dict], limit: int = 8) -> list[Filing]:
                 report_date=row.get("reportDate", "") or "",
             )
         )
-    return sorted(selected, key=lambda item: item.filed, reverse=True)[:limit]
+    if not prefer_results:
+        return sorted(selected, key=lambda item: item.filed, reverse=True)[:limit]
+    # Periodic filings describe an already closed quarter. Rank by its end
+    # so a later-filed 10-Q/10-K cannot preempt the earnings release.
+    return sorted(
+        selected,
+        key=lambda item: (
+            (item.report_date or item.filed) if item.base_form in PERIODIC_FORMS else item.filed,
+            item.base_form in RESULTS_FORMS,
+        ),
+        reverse=True,
+    )[:limit]
 
 
 def choose_document(filing: Filing, documents: list[dict]) -> Source | Unsupported:
@@ -336,9 +352,7 @@ def weekly_quarter_end(document: Document) -> str:
     return dated_end(ending) if marker else ""
 
 
-def fiscal_year_end_period(
-    end: str, fiscal_year_end: str, annual_dates: set[str]
-) -> str:
+def fiscal_year_end_period(end: str, fiscal_year_end: str, annual_dates: set[str]) -> str:
     """Match an annual filing date to the nominal fiscal close."""
     if end not in annual_dates:
         return ""

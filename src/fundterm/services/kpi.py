@@ -113,16 +113,19 @@ class KpiService:
         }
         fiscal_year_end = company.get("fiscal_year_end") or ""
         found: set[str] = set()
-        filings = earnings_filings(company.get("filings", []), limit=count * 3)
-        # The Q4 release is usually filed before the corresponding annual report.
-        # Rank the 10-K by its reporting date so the quarterly exhibit wins.
-        filings.sort(
-            key=lambda filing: (
-                (filing.report_date or filing.filed) if filing.base_form == "10-K" else filing.filed
-            ),
-            reverse=True,
-        )
+        filings = earnings_filings(company.get("filings", []), limit=count * 3, prefer_results=True)
+        missing: dict[tuple[str, str], list[str]] = {}
         for filing in filings:
+            periodic = filing.base_form in {"10-Q", "10-K"}
+            if len(found) == count:
+                if not missing:
+                    break
+                if not periodic:
+                    continue
+                if filing.report_date and not any(
+                    not end or end == filing.report_date for _, end in missing
+                ):
+                    continue
             try:
                 documents = await self.sec.filing_documents(job.cik, filing.accession)
                 source = choose_document(filing, documents)
@@ -136,7 +139,7 @@ class KpiService:
             if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
                 continue
             label, column, end = document_period(document)
-            if not end and filing.base_form in {"10-Q", "10-K"}:
+            if periodic and filing.report_date:
                 end = filing.report_date
             period = fiscal_ends.get(end)
             reported_period = fiscal_quarter(label) or label
@@ -163,12 +166,52 @@ class KpiService:
                 period = period or reported_period
             if not period and filing.base_form == "10-Q" and end:
                 period = quarter_end_of(end)
-            if not period or period in found or (requested and period not in requested):
+            if not period or (requested and period not in requested):
                 continue
-            found.add(period)
-            await self._extract_period(job, provider, source, document, period, label, column, end)
-            if len(found) == count:
-                break
+            if not end:
+                end = next(
+                    (
+                        date
+                        for date, fiscal_period in fiscal_ends.items()
+                        if fiscal_period == period
+                    ),
+                    "",
+                )
+            key = period, end
+            if period in found:
+                if not periodic:
+                    continue
+                if key not in missing:
+                    key = period, ""
+                if key not in missing:
+                    continue
+                await self._extract_period(
+                    job,
+                    provider,
+                    source,
+                    document,
+                    period,
+                    label,
+                    column,
+                    end,
+                    missing.pop(key),
+                    fallback=True,
+                )
+            elif len(found) < count:
+                found.add(period)
+                absent = await self._extract_period(
+                    job,
+                    provider,
+                    source,
+                    document,
+                    period,
+                    label,
+                    column,
+                    end,
+                    job.kpis,
+                )
+                if absent and not periodic:
+                    missing[key] = absent
         for period in job.periods:
             if period not in found:
                 job.errors.append(f"Kein Ergebnisbericht für {period}.")
@@ -186,7 +229,10 @@ class KpiService:
         label: str,
         header_column: str,
         end: str,
-    ) -> None:
+        names: list[str] | None = None,
+        *,
+        fallback: bool = False,
+    ) -> list[str]:
         await asyncio.to_thread(
             self.repo.put,
             "kpi_document",
@@ -194,10 +240,16 @@ class KpiService:
             {"text": document.text, "url": source.url},
             "SEC",
         )
-        answers = await extract(provider, document, job.kpis, label or period)
+        answers = await extract(
+            provider, document, job.kpis if names is None else names, label or period
+        )
         now = time.time()
+        absent = []
         for answer in answers:
-            job.done += 1
+            if not fallback:
+                job.done += 1
+            elif not answer.found:
+                continue
             if not answer.found:
                 # A provider failure is not "not reported": the plan requires
                 # the cell to be marked failed and retried, never stored as an
@@ -221,6 +273,7 @@ class KpiService:
                         now,
                     )
                     continue
+                absent.append(answer.name)
                 await asyncio.to_thread(
                     self.repo.save_kpi,
                     job.cik,
@@ -294,6 +347,8 @@ class KpiService:
             )
             if evidence.status != "bestaetigt":
                 job.errors.append(f"{period} · {answer.name}: {evidence.reason}")
+
+        return absent
 
     def _xbrl(self, cik: str, name: str, period: str) -> float | None:
         """Revenue is cross-checked against the XBRL facts within 0.5 %.

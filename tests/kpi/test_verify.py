@@ -4,7 +4,14 @@ import pytest
 
 from fundterm.kpi.documents import document_period, fiscal_quarter
 from fundterm.kpi.text import parse
-from fundterm.kpi.verify import Evidence, find_quote, header_names_period, verify
+from fundterm.kpi.verify import (
+    CONFIRMED,
+    UNCONFIRMED,
+    Evidence,
+    find_quote,
+    header_names_period,
+    verify,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "filings"
 
@@ -497,21 +504,28 @@ def test_asml_percentage_unit_comes_from_a_printed_row_label():
 def test_jpm_q4_accepts_quarterly_nii_and_rejects_full_year_figures():
     release = document("kpi_jpm_q4_prose.html")
     quarter = verify(
-        release, quote="Net interest income was $25.1 billion, up 7%.",
-        value=25_100_000_000, period="2025-Q4",
+        release,
+        quote="Net interest income was $25.1 billion, up 7%.",
+        value=25_100_000_000,
+        period="2025-Q4",
     )
     assert quarter.status == "bestaetigt", quarter.reason
     annual = verify(
-        release, quote="NET INCOME OF $57.0 BILLION",
-        value=57_000_000_000, period="2025-Q4",
+        release,
+        quote="NET INCOME OF $57.0 BILLION",
+        value=57_000_000_000,
+        period="2025-Q4",
     )
     assert annual.status == "unbestaetigt"
     assert "Mehrquartalszeitraum" in annual.reason
 
     supplement = document("kpi_jpm_q4_nii.html")
     annual_nii = verify(
-        supplement, row_label="Net interest income - managed basis",
-        column="2025", value=95_868_000_000, period="2025-Q4",
+        supplement,
+        row_label="Net interest income - managed basis",
+        column="2025",
+        value=95_868_000_000,
+        period="2025-Q4",
     )
     assert annual_nii.status == "unbestaetigt"
 
@@ -535,3 +549,90 @@ def test_preceding_rows_keeps_shared_whitespace_offset():
         and first.end == second.start + 1
     )
     assert header in nvda.preceding_rows(following)
+
+
+def test_nflx_q4_results_layout():
+    document = parse(
+        """
+        <table>
+        <tr><td>(in millions except per share data)</td><td colspan="2">Q4'24</td>
+        <td colspan="2">Q4'25</td><td colspan="2">Q1'26 Forecast</td></tr>
+        <tr><td>Operating Margin</td><td>22.2</td><td>%</td>
+        <td>24.5</td><td>%</td><td>32.1</td><td>%</td></tr>
+        <tr><td>Unmarked Rate</td><td>22.2</td><td>%</td>
+        <td>24.5</td><td></td><td>32.1</td><td>%</td></tr>
+        <tr><td colspan="7">"""
+        + "supplemental note " * 40
+        + """</td></tr>
+        <tr><td>Free Cash Flow</td><td>$</td><td>1,378</td><td>$</td><td>1,872</td></tr>
+        </table>
+        <div>Q4 Results and Forecast</div>
+        <div>Q4 revenue grew 18% year over year
+        (+17% on a foreign exchange (F/X) neutral basis).</div>
+        <div>Our forecast is that revenue will grow 12%.</div>
+        <table>
+        <tr><td>(in millions)</td><td>Q4'25</td></tr>
+        <tr><td colspan="2">EMEA:</td></tr>
+        <tr><td>Revenue</td><td>3,873</td></tr>
+        </table>
+        <table>
+        <tr><td>(in thousands)</td><td>Q4'25</td></tr>
+        <tr><td>LATAM</td><td>1,417,939</td></tr>
+        </table>
+        """
+    )
+    for row, value, unit, column, status in [
+        ("Operating Margin", 24.5, "%", "Q4'25", CONFIRMED),
+        ("Unmarked Rate", 24.5, "%", "Q4'25", UNCONFIRMED),
+        ("Operating Margin", 32.1, "%", "Q1'26 Forecast", UNCONFIRMED),
+        ("Free Cash Flow", 1_872_000_000, "USD", "Q4'25", CONFIRMED),
+        ("EMEA: Revenue", 3_873_000_000, "USD", "Q4'25", CONFIRMED),
+        ("EMEA: Revenue", 1_417_939_000, "USD", "Q4'25", UNCONFIRMED),
+    ]:
+        result = verify(
+            document,
+            row_label=row,
+            value=value,
+            unit=unit,
+            column=column,
+            period="2025-Q4",
+            quote="LATAM | 1,417,939",
+        )
+        assert result.status == status, (row, result)
+    assert (
+        verify(
+            document,
+            quote=(
+                "Q4 revenue grew 18% year over year "
+                "(+17% on a foreign exchange (F/X) neutral basis)"
+            ),
+            value=17,
+            unit="%",
+            period="2025-Q4",
+        ).status
+        == CONFIRMED
+    )
+    assert (
+        verify(
+            document,
+            quote="revenue will grow 12%",
+            value=12,
+            unit="%",
+            period="2025-Q4",
+        ).status
+        == UNCONFIRMED
+    )
+
+
+def test_table_cannot_inherit_another_tables_scale_or_section():
+    document = parse(
+        "<table><tr><td>(in millions)</td><td>Q4'25</td></tr>"
+        "<tr><td>EMEA:</td></tr><tr><td>Memberships</td><td>5</td></tr>"
+        "<tr><td>LATAM</td></tr><tr><td>Revenue</td><td>10</td></tr></table>"
+        "<table><tr><td>Metric</td><td>Q4'25</td></tr>"
+        "<tr><td>Other Metric</td><td>10</td></tr></table>"
+    )
+    options = {"column": "Q4'25", "period": "2025-Q4"}
+    assert verify(document, row_label="EMEA: Revenue", value=10e6, **options).status == UNCONFIRMED
+    assert verify(document, row_label="Other Metric", value=10e6, **options).status == UNCONFIRMED
+    assert verify(document, row_label="Other Metric", value=10, **options).status == CONFIRMED

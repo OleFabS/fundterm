@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-5"
+PROMPT_VERSION = "kpi-extract-7"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -69,6 +69,9 @@ Regeln:
 zum Beispiel 738192000000.
 - Trage in `row` die Zeilenbezeichnung ein, exakt wie sie im Text steht, zum \
 Beispiel "Copper concentrate shipments".
+- Bei einem Regions- oder Segmentblock verwende in `row` "Abschnitt: Zeile", \
+  zum Beispiel "Asia: Revenue". Übernimm Abschnitt und Zeile aus derselben Tabelle. \
+  Für währungsbereinigtes Wachstum verwende die ausdrücklich bereinigte Zeile.
 - Ohne passende Tabellenzeile lass `row` und `column` leer und kopiere in `quote` einen kurzen, \
   wörtlichen Satzausschnitt mit Kennzahl und Zahl aus dem Bericht.
 - Prozentwerte gib als Prozentpunkte an: "62.7319%" wird zu value 62.7319 und unit "%".

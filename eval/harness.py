@@ -289,6 +289,32 @@ async def evaluate(
     for reference in references:
         report.references_evaluated += 1
         document = parse(documents[reference.key])
+        for wrong in reference.must_not_confirm:
+            if "row" not in wrong:
+                continue
+            evidence = verify(
+                document,
+                row_label=wrong["row"],
+                quote=wrong.get("evidence", ""),
+                unit=wrong.get("unit"),
+                value=wrong["value"],
+                period=reference.period,
+                period_end=reference.period_end,
+                column=wrong.get("column", ""),
+            )
+            if evidence.status == "bestaetigt":
+                report.outcomes.append(
+                    Outcome(
+                        reference.ticker,
+                        wrong["name"],
+                        period=reference.period,
+                        status=evidence.status,
+                        value=wrong["value"],
+                        forbidden=True,
+                        reason=wrong["why"],
+                    )
+                )
+                return report
         expected = {target["name"]: target for target in reference.targets}
         answers = await extract(provider, document, list(expected), reference.period)
         by_name = {answer.name: answer for answer in answers}
@@ -297,7 +323,11 @@ async def evaluate(
             report.outcomes.append(outcome)
             absent = target.get("status") == "nicht_berichtet"
             outcome.reference_absent = absent
-            outcome.expected = None if absent else float(target["value"])
+            if not absent:
+                expected_value = float(target["value"])
+                outcome.expected = (
+                    expected_value / 100 if target.get("unit") == "%" else expected_value
+                )
             answer = by_name.get(name)
             if answer is not None:
                 outcome.row = answer.row
@@ -325,7 +355,7 @@ async def evaluate(
             outcome.status = evidence.status
             outcome.reason = evidence.reason
             for wrong in reference.must_not_confirm:
-                if wrong["name"] == name and wrong["value"] == outcome.value:
+                if wrong["name"] == name and wrong["value"] == answer.value:
                     outcome.forbidden = True
                     outcome.reason = f"{outcome.reason} · {wrong['why']}".strip(" ·")
                     break

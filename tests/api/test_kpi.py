@@ -542,8 +542,7 @@ def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path, con
     if conflict:
         assert rows == []
         assert any(
-            "Dokument meldet 2025-Q4, Finanzdaten melden 2026-Q4" in error
-            for error in job.errors
+            "Dokument meldet 2025-Q4, Finanzdaten melden 2026-Q4" in error for error in job.errors
         )
     else:
         assert len(rows) == 1
@@ -552,3 +551,71 @@ def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path, con
         assert rows[0]["value"] == 0.057
     asyncio.run(sec.close())
     repo.close()
+
+
+def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
+    import json
+
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+    from fundterm.providers.sec.filings import filing_rows
+
+    excerpt = json.loads((FIXTURES / "nflx_submissions_excerpt.json").read_text())
+    rows = filing_rows(excerpt, "1065280")[:2]
+    release = parse((FIXTURES / "nflx_ex991.htm").read_text())
+    quarterly = parse(
+        "<table><tr><td>Metric</td><td>Q3'26</td></tr><tr><td>Other KPI</td><td>4</td></tr></table>"
+    )
+    seen = []
+
+    class Model:
+        name = "nflx-test"
+
+        async def complete(self, *, instructions, text, schema, context=""):
+            margin = "Operating Margin" in instructions
+            is_release = "Other KPI | 4" not in text
+            if is_release and margin:
+                return schema(
+                    found=True,
+                    value=34.6,
+                    unit="%",
+                    row="Operating Margin",
+                    column="Q3'26",
+                )
+            if not is_release:
+                assert not margin
+                return schema(found=True, value=4, row="Other KPI", column="Q3'26")
+            return schema(found=False)
+
+    async def documents(cik, accession):
+        seen.append(accession[-3:])
+        if accession.endswith("290"):
+            return [{"type": "EX-99.1", "name": "ex991.htm", "url": "https://sec.test/ex991.htm"}]
+        return [{"type": "10-Q", "name": "nflx-20260930.htm", "url": "https://sec.test/10q.htm"}]
+
+    async def get(url):
+        return _Response(release.html if url.endswith("ex991.htm") else quarterly.html)
+
+    async def run():
+        sec = SecClient(lambda: None)
+        sec.filing_documents = documents  # type: ignore[method-assign]
+        sec.get = get  # type: ignore[method-assign]
+        try:
+            await KpiService(repo, sec).run(job, Model())
+        finally:
+            await sec.close()
+
+    repo = Repository(tmp_path / "k.db")
+    try:
+        repo.put("company", "1065280", {"filings": rows}, "SEC")
+        job = Job("NFLX", "1065280", ["Operating Margin", "Other KPI"], ["2026-Q3"], Model.name)
+        asyncio.run(run())
+        assert seen == ["290", "291"]
+        assert job.done == job.total == 2
+        values = {row["name"]: row for row in repo.kpi_values("1065280")}
+        assert values["Operating Margin"]["status"] == "bestaetigt"
+        assert values["Operating Margin"]["document"].endswith("290")
+        assert values["Other KPI"]["status"] == "bestaetigt"
+        assert values["Other KPI"]["document"].endswith("291")
+    finally:
+        repo.close()

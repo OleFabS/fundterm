@@ -190,3 +190,32 @@ def test_document_fetch_rejects_a_non_sec_url():
 
     with pytest.raises(SecError):
         asyncio.run(fetch_document(sec, source))
+
+
+def test_nflx_submissions_prefer_the_results_exhibit():
+    import json
+
+    from fundterm.providers.sec.filings import filing_rows
+
+    excerpt = json.loads((FIXTURES / "nflx_submissions_excerpt.json").read_text())
+    filings = earnings_filings(filing_rows(excerpt, "1065280"), prefer_results=True)
+
+    assert [item.accession[-3:] for item in filings] == ["290", "291", "033", "034"]
+    source = choose_document(filings[0], index("nflx_8k_index.html"))
+    assert isinstance(source, Source)
+    assert source.url.endswith("/ex991_q326.htm")
+
+
+def test_index_reads_inline_xbrl_primary_document():
+    documents = parse_index(
+        "<tr><td>1</td><td>10-Q</td><td>"
+        '<a href="/ix?doc=/Archives/edgar/data/1065280/nflx-20260930.htm">'
+        "nflx-20260930.htm</a> <span>iXBRL</span></td><td>10-Q</td></tr>"
+    )
+    assert documents == [
+        {
+            "type": "10-Q",
+            "name": "nflx-20260930.htm",
+            "url": "https://www.sec.gov/Archives/edgar/data/1065280/nflx-20260930.htm",
+        }
+    ]

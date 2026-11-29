@@ -237,8 +237,9 @@ def test_evaluate_groups_multiple_periods_and_excludes_unreported_targets():
             {original.key: html("NFLX"), other.key: html("NFLX")},
         )
     )
-    assert report.total == 4
-    assert report.per_company()["NFLX"]["fehlend"] == 4
+    expected = sum(target.get("status") != "nicht_berichtet" for target in original.targets)
+    assert report.total == expected
+    assert report.per_company()["NFLX"]["fehlend"] == expected
     assert report.per_period()["NFLX Q2'26"]["fehlend"] == 0
     assert report.outcomes[-1].as_row()["outcome"] == "nicht_berichtet"
 
@@ -267,7 +268,7 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
     from fundterm.kpi.extract import KpiValue
 
     reference = next(item for item in load_references() if item.ticker == "NFLX")
-    first = replace(reference, targets=[{"name": "Revenue", "value": 10}])
+    first = replace(reference, targets=[{"name": "Revenue", "value": 10}], must_not_confirm=[])
     second = replace(first, period="Q2'26")
     periods = []
 
@@ -284,3 +285,50 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
     assert report.references_evaluated == 1
     assert report.counts["falsch bestaetigt"] == 1
     assert not report.passes_release_gate
+
+
+def test_document_cache_can_select_the_nflx_exhibit_from_submissions(tmp_path):
+    from pathlib import Path
+
+    from documents import documents_for
+
+    reference = next(item for item in load_references() if item.ticker == "NFLX")
+    fixtures = Path(__file__).parent / "fixtures" / "filings"
+    directory = tmp_path / "NFLX" / reference.accession
+    directory.mkdir(parents=True)
+    (directory / f"{reference.accession}-index.html").write_text(
+        (fixtures / "nflx_8k_index.html").read_text()
+    )
+    (directory / reference.document).write_text(html("NFLX"))
+    documents = asyncio.run(documents_for([reference], tmp_path, select_from_submissions=True))
+    assert documents[reference.key] == html("NFLX")
+
+
+def test_evaluate_compares_percentage_points_with_normalized_value(monkeypatch):
+    from dataclasses import replace
+
+    import harness
+
+    from fundterm.kpi.extract import KpiValue
+
+    reference = next(item for item in load_references() if item.ticker == "NFLX")
+    target = {"name": "Operating Margin", "value": 34.6, "unit": "%"}
+    reference = replace(reference, targets=[target])
+
+    async def extract(*args, **kwargs):
+        return [
+            KpiValue(
+                name=target["name"],
+                found=True,
+                value=34.6,
+                unit="%",
+                row=target["name"],
+                column="Q3'26",
+                period=reference.period,
+            )
+        ]
+
+    monkeypatch.setattr(harness, "extract", extract)
+    report = asyncio.run(evaluate([reference], SilentModel(), {reference.key: html("NFLX")}))
+    assert report.counts["treffer"] == 1
+    assert report.counts["falsch bestaetigt"] == 0

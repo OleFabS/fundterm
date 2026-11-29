@@ -27,7 +27,40 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Im Quartalsbericht nicht als reguläre Kennzahl ausgewiesen.
+  - name: Operating Margin
+    value: 34.6
+    unit: "%"
+  - name: "UCAN: Revenue"
+    value: 5628000000
+    unit: USD
+  - name: "UCAN: F/X Neutral Y/Y Growth"
+    value: 11
+    unit: "%"
+  - name: "EMEA: Revenue"
+    value: 4107000000
+    unit: USD
+  - name: "EMEA: F/X Neutral Y/Y Growth"
+    value: 9
+    unit: "%"
+  - name: "LATAM: Revenue"
+    value: 1603000000
+    unit: USD
+  - name: "LATAM: F/X Neutral Y/Y Growth"
+    value: 12
+    unit: "%"
+  - name: "APAC: Revenue"
+    value: 1537000000
+    unit: USD
+  - name: "APAC: F/X Neutral Y/Y Growth"
+    value: 15
+    unit: "%"
   must_not_confirm:
+  - name: Operating Margin
+    value: 26.0
+    unit: "%"
+    row: Operating Margin
+    column: "Q4'26 Forecast"
+    why: Prognosespalte
   - name: Revenue
     value: 11510000000
     why: prior-year column of the same row
@@ -194,7 +227,53 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: Operating Margin
+    value: 24.5
+    unit: "%"
+  - name: "UCAN: Revenue"
+    value: 5339000000
+    unit: USD
+  - name: "UCAN: F/X Neutral Y/Y Growth"
+    value: 18
+    unit: "%"
+  - name: "EMEA: Revenue"
+    value: 3873000000
+    unit: USD
+  - name: "EMEA: F/X Neutral Y/Y Growth"
+    value: 15
+    unit: "%"
+  - name: "LATAM: Revenue"
+    value: 1418000000
+    unit: USD
+  - name: "LATAM: F/X Neutral Y/Y Growth"
+    value: 20
+    unit: "%"
+  - name: "APAC: Revenue"
+    value: 1421000000
+    unit: USD
+  - name: "APAC: F/X Neutral Y/Y Growth"
+    value: 19
+    unit: "%"
+  - name: F/X Neutral Y/Y Growth
+    value: 17
+    unit: "%"
+  - name: Free Cash Flow
+    value: 1872000000
+    unit: USD
   must_not_confirm:
+  - name: Operating Margin
+    value: 32.1
+    unit: "%"
+    row: Operating Margin
+    column: "Q1'26 Forecast"
+    why: Prognosespalte
+  - name: "EMEA: Revenue"
+    value: 1417939000
+    unit: USD
+    row: "EMEA: Revenue"
+    column: "Q4'25"
+    evidence: "LATAM | 1,417,939 | (1,052) | 27,711 | 1,444,598"
+    why: LATAM-Wert aus der Tausender-Tabelle
   - name: Revenue
     value: 10247000000.0
     why: Vorjahr

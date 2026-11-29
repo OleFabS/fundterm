@@ -15,6 +15,7 @@ check can only accept or reject.
 """
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 
 from rapidfuzz import fuzz, process
@@ -26,7 +27,7 @@ from fundterm.kpi.documents import (
     quarterly_year_end,
     weekly_quarter_end,
 )
-from fundterm.kpi.numbers import OIL_THOUSANDS, Number, matches, numbers
+from fundterm.kpi.numbers import OIL_THOUSANDS, Number, heading_scale, matches, numbers
 from fundterm.kpi.text import (
     LABEL_FOOTNOTE,
     ORDINAL_QUARTER,
@@ -141,12 +142,30 @@ def header_names_period(label: str, period: str) -> bool:
     return stated is None or stated.group(1) == quarter
 
 
-def _figures(text: str, start: int, end: int, per_share: bool) -> list[Number]:
+def _figures(text: str, start: int, end: int, per_share: bool, scale: float) -> list[Number]:
     """The figures at a span, with a per-share row read at face value."""
-    found = numbers(text, start=start, end=end)
+    found = numbers(text, start=start, end=end, table_scale=scale)
     if not per_share:
         return found
     return [_at_face_value(number) for number in found]
+
+
+def _table_scale(document: Document, row: Row, label: Cell) -> float:
+    scale = heading_scale(label.text)
+    if scale is not None:
+        return scale
+    above = document.preceding_rows(row)
+    for header in reversed(above):
+        if is_header_row(header) and (scale := heading_scale(header.text)) is not None:
+            return scale
+    first = above[0] if above else row
+    before = bisect_right(document.block_starts, first.start) - 1
+    if before > 0:
+        start, end = document.block_starts[before - 1 : before + 1]
+        caption = document.text[start:end].strip()
+        if re.match(r"^\(?\s*(?:(?:[A-Za-z]+\s+)?in\s+|[$€£])", caption, re.IGNORECASE):
+            return heading_scale(caption) or 1.0
+    return 1.0
 
 
 def _weekly_columns(
@@ -272,11 +291,15 @@ def _column_matches(
 
 
 def _source_sentence(document: Document, start: int, end: int) -> tuple[int, int]:
-    sentence_start = 0
-    for preceding_break in SENTENCE_BREAK.finditer(document.text, 0, start):
+    blocks = document.block_starts
+    left = bisect_right(blocks, start)
+    right = bisect_right(blocks, max(start, end - 1))
+    sentence_start = blocks[left - 1] if left else 0
+    block_end = blocks[right] if right < len(blocks) else len(document.text)
+    for preceding_break in SENTENCE_BREAK.finditer(document.text, sentence_start, start):
         sentence_start = preceding_break.end()
-    boundary = SENTENCE_BREAK.search(document.text, max(start, end - 1))
-    sentence_end = boundary.start() if boundary else len(document.text)
+    boundary = SENTENCE_BREAK.search(document.text, max(start, end - 1), block_end)
+    sentence_end = boundary.start() if boundary else block_end
     return sentence_start, sentence_end
 
 
@@ -336,6 +359,19 @@ def locate_row(document: Document, label: str) -> Row | None:
         for row in document.rows
         if row.cells and normalize_whitespace(_label_cell(row).text).casefold() == wanted
     ]
+    section, separator, item = wanted.partition(":")
+    if separator and not candidates:
+        active_table = None
+        item_words = item.replace("%", "").split()
+        for row in document.rows:
+            if row.table != active_table:
+                active_table = None
+            printed = normalize_whitespace(_label_cell(row).text).casefold()
+            if len(row.cells) == 1:
+                active_table = row.table if printed.rstrip(":").strip() == section.strip() else None
+            elif active_table is not None and printed.replace("%", "").split() == item_words:
+                return row
+        return None
     if not candidates:
         # "Revenue" also matches "Total revenue" and "Revenue, net" when the
         # prepared label is a prefix; take the shortest such label.
@@ -365,6 +401,10 @@ def verify(
     located = locate_row(document, row_label) if row_label else None
     if located is not None:
         start, end = located.start, located.end
+    elif ":" in row_label:
+        return Evidence(
+            UNCONFIRMED, reason="Abschnitt und Zeile stehen nicht zusammen im Dokument."
+        )
     else:
         span = find_quote(document, quote)
         if span is None:
@@ -386,11 +426,13 @@ def verify(
     if label is None:
         found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:
+        assert row is not None
+        scale = _table_scale(document, row, label)
         found = _figures(
-            document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text))
+            document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text)), scale
         )
         found += _figures(
-            document.text, max(start, label.end), end, bool(PER_SHARE.search(label.text))
+            document.text, max(start, label.end), end, bool(PER_SHARE.search(label.text)), scale
         )
         if OIL_THOUSANDS.search(label.text):
             found = [
@@ -408,6 +450,26 @@ def verify(
             for number in found
             if number.unit == "%" and "%" in document.text[number.start : number.end]
         ]
+        if row is not None:
+            for number in found:
+                index = row.column_of(number.start)
+                if (
+                    not number.unit
+                    and index is not None
+                    and index + 1 < len(row.cells)
+                    and row.cells[index + 1].text == "%"
+                    and row.cells[index].grid_start + row.cells[index].colspan
+                    == row.cells[index + 1].grid_start
+                ):
+                    printed.append(
+                        replace(
+                            number,
+                            unit="%",
+                            value=number.value / 100,
+                            place=number.place / number.scale / 100,
+                            scale=1.0,
+                        )
+                    )
         if label is not None and re.search(r"\(\s*%\s*\)$", label.text):
             printed.extend(
                 replace(

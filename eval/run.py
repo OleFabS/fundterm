@@ -57,6 +57,11 @@ def main() -> None:
     parser.add_argument("--provider", choices=["openai", "claude"], default="openai")
     parser.add_argument("--base-url", default=None)
     parser.add_argument("--document-cache", type=Path, default=None)
+    parser.add_argument(
+        "--select-from-submissions",
+        action="store_true",
+        help="Dokumentwahl für den NFLX-Submissions-Ausschnitt prüfen",
+    )
     parser.add_argument("--json", type=Path, default=None, help="Bericht als JSON ablegen")
     parser.add_argument("--prompt-version", default="")
     args = parser.parse_args()
@@ -74,7 +79,13 @@ def main() -> None:
     from fundterm.providers.sec.client import SecError
 
     try:
-        documents = asyncio.run(documents_for(references, args.document_cache))
+        documents = asyncio.run(
+            documents_for(
+                references,
+                args.document_cache,
+                select_from_submissions=args.select_from_submissions,
+            )
+        )
     except (SecError, ValueError) as error:
         parser.exit(2, f"{error}\n")
 

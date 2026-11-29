@@ -104,15 +104,24 @@ def scale_from(text: str, start: int = 0, *, heading_start: int = 0) -> float:
         word = match.group(1).lower().removesuffix("s")
         return next(value for name, value in SCALES if name == word)
     window = text[max(heading_start, start - 600) : start]
-    headings = list(SCALE_PATTERN.finditer(window))
+    return heading_scale(window) or 1.0
+
+
+def heading_scale(text: str) -> float | None:
+    headings = list(SCALE_PATTERN.finditer(text))
     if not headings:
-        return 1.0
+        return None
     word = (headings[-1].group("long") or headings[-1].group("short")).lower().removesuffix("s")
     return next(value for name, value in SCALES if name == word)
 
 
 def numbers(
-    text: str, *, start: int = 0, end: int | None = None, heading_start: int = 0
+    text: str,
+    *,
+    start: int = 0,
+    end: int | None = None,
+    heading_start: int = 0,
+    table_scale: float | None = None,
 ) -> list[Number]:
     """Every number in `text`, with its scale from the nearest heading.
 
@@ -138,7 +147,9 @@ def numbers(
                 value = value / 100
             elif match.group("sign"):
                 value = abs(value)
-        scale = scale_from(text, match.end(), heading_start=heading_start)
+        scale = table_scale
+        if scale is None or SCALE_AFTER.match(text, match.end()):
+            scale = scale_from(text, match.end(), heading_start=heading_start)
         found.append(
             Number(
                 value=value,
