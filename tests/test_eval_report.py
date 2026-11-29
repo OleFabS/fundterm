@@ -178,6 +178,12 @@ def test_a_wrong_column_is_never_confirmed():
     # The row prints six numbers, and the model named no column, so the check
     # refuses it. That is the intended outcome for an ambiguous row.
     assert revenue.status == "unbestaetigt"
+    assert {key: revenue.as_row()[key] for key in ("row", "column", "quote")} == {
+        "row": "Revenue",
+        "column": "",
+        "quote": "",
+    }
+    assert "row='Revenue', column='', quote=''" in report.render()
     assert report.counts["falsch bestaetigt"] == 0
     assert not report.passes_release_gate
     assert "Sollwerte noch ungeprüft" in report.render()

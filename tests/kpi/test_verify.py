@@ -430,6 +430,19 @@ def test_cat_ordinal_has_to_name_the_requested_quarter():
     assert header_names_period("Third Quarter 2026", "2026-Q3")
 
 
+def test_pfe_regional_column_is_not_confirmed():
+    filing = document("kpi_m4_pfe.html")
+    evidence = verify(
+        filing,
+        row_label="Eliquis(b)",
+        column="United States | 2026",
+        value=1_808_000_000,
+        period="2026-Q3",
+        period_end="2026-09-27",
+    )
+    assert evidence.status == "unbestaetigt"
+
+
 def test_pfe_annual_caption_is_not_a_quarterly_header():
     annual = document("kpi_m4_pfe_annual.html")
     evidence = verify(

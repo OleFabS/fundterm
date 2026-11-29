@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-4"
+PROMPT_VERSION = "kpi-extract-5"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -76,8 +76,9 @@ Beispiel "Copper concentrate shipments".
 Überschrift "in millions" wird zu 738192000000.
 - Stehen in der Zeile mehrere Jahre, nenne in `column` den Spaltenkopf der \
 verwendeten Quartalsspalte, exakt wie er in der Kopfzeile steht (z. B. "Q2'19").
-- Bei mehrfachen Jahresspalten nach Regionen nenne die Region und das Jahr als \
-  "Northern Region | 2019". Bei einer passenden Tabelleneinheit, zum Beispiel
+- Bei mehrfachen Jahresspalten nach Regionen verwende für Gesamtwerte nur die Gesamtspalte. \
+  Nenne ihren gedruckten Namen und das Jahr als \
+  "Worldwide | 2019". Bei einer passenden Tabelleneinheit, zum Beispiel
   7,382.619 koebd sind 7382619 Barrel Öläquivalent pro Tag.
 - Verwende ausschließlich Istwerte des angefragten Quartals.
 - Steht die Kennzahl nicht im Text, setze `found` auf false und lass die übrigen \

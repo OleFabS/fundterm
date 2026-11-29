@@ -58,6 +58,9 @@ class Outcome:
     forbidden: bool = False
     period: str = ""
     reference_absent: bool = False
+    row: str | None = None
+    column: str | None = None
+    quote: str | None = None
 
     @property
     def correct(self) -> bool:
@@ -85,6 +88,9 @@ class Outcome:
             "status": self.status,
             "outcome": "nicht_berichtet" if self.status == "nicht_berichtet" else judge(self),
             "reason": self.reason,
+            "row": self.row,
+            "column": self.column,
+            "quote": self.quote,
         }
 
 
@@ -231,6 +237,12 @@ class Report:
                     f"  {outcome.ticker} {outcome.period} · {outcome.name}: "
                     f"{outcome.reason or 'kein Grund angegeben'}"
                 )
+        lines.extend(("", "Modellbelege je Zelle"))
+        for outcome in self.outcomes:
+            lines.append(
+                f"  {outcome.ticker} {outcome.period} · {outcome.name} · {outcome.status} · "
+                f"row={outcome.row!r}, column={outcome.column!r}, quote={outcome.quote!r}"
+            )
         return "\n".join(lines)
 
 
@@ -287,6 +299,10 @@ async def evaluate(
             outcome.reference_absent = absent
             outcome.expected = None if absent else float(target["value"])
             answer = by_name.get(name)
+            if answer is not None:
+                outcome.row = answer.row
+                outcome.column = answer.column
+                outcome.quote = answer.quote
             if answer is None or answer.error or not answer.found:
                 if absent:
                     outcome.status = "nicht_berichtet"
