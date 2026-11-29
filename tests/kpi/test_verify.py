@@ -479,3 +479,46 @@ def test_asml_percentage_unit_comes_from_a_printed_row_label():
         ).status
         == "unbestaetigt"
     )
+
+
+def test_jpm_q4_accepts_quarterly_nii_and_rejects_full_year_figures():
+    release = document("kpi_jpm_q4_prose.html")
+    quarter = verify(
+        release, quote="Net interest income was $25.1 billion, up 7%.",
+        value=25_100_000_000, period="2025-Q4",
+    )
+    assert quarter.status == "bestaetigt", quarter.reason
+    annual = verify(
+        release, quote="NET INCOME OF $57.0 BILLION",
+        value=57_000_000_000, period="2025-Q4",
+    )
+    assert annual.status == "unbestaetigt"
+    assert "Mehrquartalszeitraum" in annual.reason
+
+    supplement = document("kpi_jpm_q4_nii.html")
+    annual_nii = verify(
+        supplement, row_label="Net interest income - managed basis",
+        column="2025", value=95_868_000_000, period="2025-Q4",
+    )
+    assert annual_nii.status == "unbestaetigt"
+
+
+@pytest.mark.parametrize("duration", ["year ended", "nine months", "twelve months"])
+def test_prose_rejects_other_non_quarterly_periods(duration):
+    source = parse(f"<p>For the {duration} December 31, revenue was $2 billion.</p>")
+    evidence = verify(source, quote="revenue was $2 billion", value=2e9, period="2025-Q4")
+    assert evidence.status == "unbestaetigt"
+    assert "Mehrquartalszeitraum" in evidence.reason
+
+
+def test_preceding_rows_keeps_shared_whitespace_offset():
+    nvda = document("nvda_ex991.htm")
+    header, following = next(
+        (first, second)
+        for first, second in zip(nvda.rows, nvda.rows[1:], strict=False)
+        if first.mark == "NVIDIA CORPORATION"
+        and second.mark == "RECONCILIATION OF GAAP TO NON-GAAP FINANCIAL MEASURES"
+        and first.table == second.table
+        and first.end == second.start + 1
+    )
+    assert header in nvda.preceding_rows(following)

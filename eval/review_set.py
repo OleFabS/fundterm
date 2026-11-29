@@ -136,7 +136,7 @@ def main():
                     [
                         f"- [ ] **{wrong['name']} · {wrong['value']} · {wrong['why']}**",
                         f"  > {evidence or 'Fundstelle ausstehend'}",
-                        f"  [Filing]({reference.source})",
+                        f"  [Filing]({wrong.get('source', reference.source)})",
                         "",
                     ]
                 )

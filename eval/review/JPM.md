@@ -63,3 +63,9 @@ Status `ungeprueft` · Accession `0001628280-26-001902`
 - [ ] **Standardized CET1 Capital Ratio · 0.141 · Advanced-Quote statt Standardized**
   > Basel III common equity Tier 1 capital3 of $288 billion, Standardized ratio3 of 14.5% and Advanced ratio3 of 14.1%
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfexhibit991narrative.htm)
+
+- [ ] **Net Interest Income · 95868000000 USD · Geschäftsjahr 2025, Managed Basis**
+
+  > Net interest income - managed basis | 25,108 (4Q25) | 95,868 (2025), in millions
+
+  [Filing, Exhibit 99.2](https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfex992supplement.htm)

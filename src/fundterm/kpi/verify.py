@@ -54,6 +54,10 @@ COMPARATIVE = re.compile(
     re.IGNORECASE,
 )
 FORECAST = re.compile(r"\b(?:expect(?:s|ed|ing)?|outlook|guidance|forecasts?)\b", re.IGNORECASE)
+NON_QUARTERLY = re.compile(
+    r"\b(?:full[ -]year|(?:fiscal )?year ended|(?:nine|twelve|9|12)[ -]months?)\b",
+    re.IGNORECASE,
+)
 SENTENCE_BREAK = re.compile(r"[.!?]\s+")
 PER_SHARE = re.compile(r"\b(per (?:common )?share|eps)\b", re.IGNORECASE)
 
@@ -115,9 +119,9 @@ def header_names_period(label: str, period: str) -> bool:
         return printed in folded or folded in printed
     year, quarter = match.group("year"), match.group("quarter")
     short = year[2:]
-    xom = re.fullmatch(r"([1-4])q(\d{2})", folded)
-    if xom:
-        return xom.groups() == (quarter, short)
+    compact_quarter = re.fullmatch(r"([1-4])q(\d{2})", folded)
+    if compact_quarter:
+        return compact_quarter.groups() == (quarter, short)
     if not re.search(rf"(?<!\d)(?:{year}|'?{short})(?!\d)", folded):
         return False
     ordinal = re.fullmatch(rf"({ORDINAL_QUARTER}) (\d{{4}})", folded)
@@ -353,6 +357,13 @@ def verify(
         # Also rejects actuals in sentences such as "above our guidance of $X".
         if FORECAST.search(document.text, *sentence):
             return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
+        if NON_QUARTERLY.search(document.text, *sentence):
+            return Evidence(
+                UNCONFIRMED,
+                start,
+                end,
+                "Die Zahl steht in einem Jahres- oder Mehrquartalszeitraum.",
+            )
         detail = _comparative_quote(document, *sentence, value, unit)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)

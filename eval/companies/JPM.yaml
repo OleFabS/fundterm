@@ -87,3 +87,8 @@ periods:
     why: Advanced-Quote statt Standardized
     evidence: Basel III common equity Tier 1 capital3 of $288 billion, Standardized ratio3 of 14.5% and Advanced
       ratio3 of 14.1%
+  - name: Net Interest Income
+    value: 95868000000
+    why: Geschäftsjahr 2025 statt viertes Quartal, Managed Basis
+    evidence: 'Net interest income - managed basis | 25,108 (4Q25) | 95,868 (2025), in millions'
+    source: https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfex992supplement.htm

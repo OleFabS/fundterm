@@ -440,3 +440,37 @@ class TripModel:
         if name != "Trips" or "Trips |" not in text:
             return schema(found=False)
         return schema(found=True, value="4061000000", unit="Anzahl", column="2026", row="Trips")
+
+
+def test_service_stores_percentages_as_fractions_for_both_statuses(tmp_path):
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+
+    class PercentModel:
+        async def complete(self, *, instructions, text, schema):
+            quote = "The operating margin was 57.5%."
+            if instructions.endswith("Guided margin"):
+                quote = "We expect a guided margin of 57.5%."
+            return schema(found=True, value=57.5, unit="%", quote=quote)
+
+    document = parse(
+        "<p>The operating margin was 57.5%.</p><p>We expect a guided margin of 57.5%.</p>"
+    )
+    source = Source("accession", "8-K", "2026-10-20", "https://www.sec.gov/x", "EX-99.1")
+    job = Job(
+        ticker="NFLX", cik=NFLX, kpis=["Operating margin", "Guided margin"],
+        periods=["2026-Q3"], provider_name="Skript",
+    )
+    repo = Repository(tmp_path / "k.db")
+    try:
+        service = KpiService(repo, SecClient(lambda: None))
+        asyncio.run(
+            service._extract_period(job, PercentModel(), source, document, "2026-Q3", "", "", "")
+        )
+        values = {row["name"]: (row["status"], row["value"]) for row in repo.kpi_values(NFLX)}
+        assert values == {
+            "Operating margin": ("bestaetigt", 0.575),
+            "Guided margin": ("unbestaetigt", 0.575),
+        }
+    finally:
+        repo.close()

@@ -180,6 +180,8 @@ class Document:
         return None
 
     def preceding_rows(self, row: Row) -> list[Row]:
+        # Whitespace collapse can map a trailing cell space and the following
+        # row start to the same offset. Keep that one-character overlap.
         return [
             item
             for item in self.rows

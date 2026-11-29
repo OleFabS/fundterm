@@ -45,6 +45,9 @@ describe("KPI grid", () => {
     expect(formatKpi(value({
       value: 57.5, unit: "%", status: "unbestaetigt", prompt_version: "kpi-extract-3",
     }))).toBe("57,5 %");
+    expect(formatKpi(value({
+      value: 0.575, unit: "%", status: "unbestaetigt", prompt_version: "kpi-extract-4",
+    }))).toBe("57,5 %");
     expect(formatKpi(value({ value: 250, unit: "bps" }))).toBe("250 bp");
     expect(formatKpi(value({ value: null, status: "nicht_berichtet" }))).toBe("–");
   });

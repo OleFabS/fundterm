@@ -31,7 +31,9 @@ def table(report: dict) -> str:
         f"Fehlend: {counts['fehlend']}",
         "",
         f"Genauigkeit: {report['accuracy']:.1%}",
-        "Release-Bedingung: " + ("erfüllt" if report["passes_release_gate"] else "nicht erfüllt"),
+        "Release-Bedingung: "
+        + ("erfüllt" if report["passes_release_gate"] else "nicht erfüllt")
+        + (" (Sollwerte noch ungeprüft)" if report.get("reference_status") != "geprüft" else ""),
     ]
     if report.get("effort"):
         lines.append(f"Effort: {report['effort']}")

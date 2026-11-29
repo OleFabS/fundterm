@@ -135,8 +135,8 @@ class Report:
 
     @property
     def passes_release_gate(self) -> bool:
-        """The hard gate: no value may be confirmed that is wrong."""
-        return self.counts["falsch bestaetigt"] == 0
+        """Release requires reviewed references and no false confirmations."""
+        return self.reference_status == "geprüft" and self.counts["falsch bestaetigt"] == 0
 
     def per_company(self) -> dict[str, dict[str, int]]:
         return self.group_counts(lambda row: row.ticker)
@@ -216,6 +216,7 @@ class Report:
         lines.append(
             "Release-Bedingung (0 falsch bestätigte Werte): "
             + ("erfüllt" if self.passes_release_gate else "nicht erfüllt")
+            + (" (Sollwerte noch ungeprüft)" if self.reference_status != "geprüft" else "")
         )
         missed = [
             row
@@ -316,8 +317,8 @@ async def evaluate(
                 outcome.forbidden = True
                 if evidence.status != "bestaetigt":
                     outcome.status = "nicht_berichtet"
-        if not report.passes_release_gate:
-            break
+            if judge(outcome) == "falsch bestaetigt":
+                return report
     return report
 
 

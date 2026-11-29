@@ -1,10 +1,8 @@
 """Asking the model for one value plus where it found it, per KPI.
 
 The contract with the model is narrow on purpose: for each KPI it returns either
-a figure with the row label and column that hold it, or "not reported". It never
-gets to compute, convert or reconcile, and it never supplies the quote text:
-small models reflow table cells and produce quotes that do not occur in the
-document. The evidence check (verify.py) locates the row itself and decides
+a figure with its row and column or a verbatim prose quote, or "not reported".
+The evidence check (verify.py) locates the evidence in the document and decides
 whether the answer stands.
 """
 
@@ -13,7 +11,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-3"
+PROMPT_VERSION = "kpi-extract-4"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -68,19 +66,19 @@ jede angefragte Kennzahl eine Zahl ein.
 Regeln:
 - Nenne nur Zahlen, die wörtlich im Text stehen. Rechne nicht und schätze nicht.
 - Trage in `value` die Zahl als einzelne Zahl ohne Einheit und ohne Komma ein, \
-zum Beispiel 12874000000.
+zum Beispiel 738192000000.
 - Trage in `row` die Zeilenbezeichnung ein, exakt wie sie im Text steht, zum \
-Beispiel "Revenue".
+Beispiel "Copper concentrate shipments".
 - Ohne passende Tabellenzeile lass `row` und `column` leer und kopiere in `quote` einen kurzen, \
   wörtlichen Satzausschnitt mit Kennzahl und Zahl aus dem Bericht.
-- Prozentwerte gib als Prozentpunkte an: "57.5%" wird zu value 57.5 und unit "%".
-- Gib die Zahl so an, wie sie in voller Höhe lautet: "12,874" unter der \
-Überschrift "in millions" wird zu 12874000000.
+- Prozentwerte gib als Prozentpunkte an: "62.7319%" wird zu value 62.7319 und unit "%".
+- Gib die Zahl so an, wie sie in voller Höhe lautet: "738,192" unter der \
+Überschrift "in millions" wird zu 738192000000.
 - Stehen in der Zeile mehrere Jahre, nenne in `column` den Spaltenkopf der \
-verwendeten Quartalsspalte, exakt wie er in der Kopfzeile steht (z. B. "Q3'26").
+verwendeten Quartalsspalte, exakt wie er in der Kopfzeile steht (z. B. "Q2'19").
 - Bei mehrfachen Jahresspalten nach Regionen nenne die Region und das Jahr als \
-  "WORLDWIDE | 2026" für die weltweite Spalte. Lies Ölproduktion aus der Tabelle:
-  4,594 koebd sind 4594000 Barrel Öläquivalent pro Tag.
+  "Northern Region | 2019". Bei einer passenden Tabelleneinheit, zum Beispiel
+  7,382.619 koebd sind 7382619 Barrel Öläquivalent pro Tag.
 - Verwende ausschließlich Istwerte des angefragten Quartals.
 - Steht die Kennzahl nicht im Text, setze `found` auf false und lass die übrigen \
 Felder leer. Erfinde nichts.
@@ -111,7 +109,7 @@ def chunk(document: Document, limit: int = CHUNK_CHARACTERS) -> list[tuple[int, 
 
 
 def parse_value(raw: str) -> float | None:
-    """Read a number from the model's string, accepting "12,874,000,000" too."""
+    """Read a number from the model's string, accepting "738,192,000,000" too."""
     text = (raw or "").strip().replace(" ", "").replace("\u00a0", "")
     text = text.replace("$", "").replace("\u20ac", "").replace("\u00a3", "")
     if text.startswith("(") and text.endswith(")"):

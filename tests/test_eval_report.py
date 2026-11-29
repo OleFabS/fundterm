@@ -179,6 +179,9 @@ def test_a_wrong_column_is_never_confirmed():
     # refuses it. That is the intended outcome for an ambiguous row.
     assert revenue.status == "unbestaetigt"
     assert report.counts["falsch bestaetigt"] == 0
+    assert not report.passes_release_gate
+    assert "Sollwerte noch ungeprüft" in report.render()
+    report.reference_status = "geprüft"
     assert report.passes_release_gate
 
 

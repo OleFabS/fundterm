@@ -239,7 +239,7 @@ class KpiService:
                 job.cik,
                 answer.name,
                 period,
-                answer.base_value if evidence.status == "bestaetigt" else answer.value,
+                answer.base_value,
                 answer.unit,
                 status,
                 source.accession,
