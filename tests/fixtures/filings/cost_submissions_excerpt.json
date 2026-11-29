@@ -1,0 +1,29 @@
+{
+  "sicDescription": "Retail-Variety Stores",
+  "filings": [
+    {
+      "accessionNumber": "0000909832-26-000060",
+      "filingDate": "2026-07-08",
+      "reportDate": "2026-07-07",
+      "form": "8-K",
+      "items": "8.01,9.01",
+      "primaryDocument": "cost-20260707.htm"
+    },
+    {
+      "accessionNumber": "0000909832-26-000051",
+      "filingDate": "2026-06-03",
+      "reportDate": "2026-05-10",
+      "form": "10-Q",
+      "items": "",
+      "primaryDocument": "cost-20260510.htm"
+    },
+    {
+      "accessionNumber": "0000909832-26-000046",
+      "filingDate": "2026-05-28",
+      "reportDate": "2026-05-28",
+      "form": "8-K",
+      "items": "2.02,9.01",
+      "primaryDocument": "cost-20260528.htm"
+    }
+  ]
+}

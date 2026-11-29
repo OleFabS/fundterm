@@ -148,7 +148,7 @@ export const api = {
   kpis: (ticker: string, signal?: AbortSignal) =>
     request<KpiView>(`/company/${encodeURIComponent(ticker)}/kpis`, signal),
   proposeKpis: (ticker: string) =>
-    request<{ entries: KpiEntry[] }>(`/company/${encodeURIComponent(ticker)}/kpis/propose`, undefined, "POST", {}),
+    request<{ entries: KpiEntry[]; source: "template" | "model"; reason: string }>(`/company/${encodeURIComponent(ticker)}/kpis/propose`, undefined, "POST", {}),
   saveKpiList: (ticker: string, entries: KpiEntry[]) =>
     request<{ entries: KpiEntry[] }>(`/company/${encodeURIComponent(ticker)}/kpis/list`, undefined, "POST", { entries }),
   extractKpis: (ticker: string, body: { entries?: KpiEntry[]; quarters?: number; only?: string[] }) =>

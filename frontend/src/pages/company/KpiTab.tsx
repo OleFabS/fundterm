@@ -35,6 +35,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
   const save = useMutation({
     mutationFn: (entries: KpiEntry[]) => api.saveKpiList(ticker, entries),
     onSuccess: async () => {
+      propose.reset();
       setDraft(null);
       await cache.invalidateQueries({ queryKey: ["kpis", ticker] });
     },
@@ -71,7 +72,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
     {!confirmed && !draft && <div className="kpi-confirm">
       <h2>Kennzahlen für {ticker} festlegen</h2>
       <p className="description">
-        fundterm schlägt eine Liste aus der Branchenvorlage vor. Prüfe sie, bevor die
+        fundterm schlägt Kennzahlen aus dem Ergebnisbericht oder der Branchenvorlage vor. Prüfe sie, bevor die
         Extraktion startet: ausgehend von dieser Liste werden alle Quartale ausgelesen.
       </p>
       <button type="button" className="control" disabled={propose.isPending}
@@ -86,6 +87,10 @@ export function KpiTab({ ticker }: { ticker: string }) {
 
     {draft && <div className="kpi-editor">
       <h2>KPI-Liste bearbeiten</h2>
+      {propose.data && <p role="status">
+        {propose.data.source === "template" ? "Vorlage" : "Vom Modell angepasst"}
+        {" · "}{propose.data.reason}
+      </p>}
       <ul>
         {entries.map((entry, index) => <li key={`${entry.name}-${index}`}>
           <input aria-label={`Kennzahl ${index + 1}`} value={entry.name}
@@ -106,7 +111,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
         onClick={() => save.mutate(entries.filter(entry => entry.name.trim()))}>
         Liste bestätigen
       </button>
-      <button type="button" className="control" onClick={() => setDraft(null)}>Abbrechen</button>
+      <button type="button" className="control" onClick={() => { propose.reset(); setDraft(null); }}>Abbrechen</button>
       {save.isError && <p role="alert">{save.error.message}</p>}
     </div>}
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from fundterm.api.company import service
 from fundterm.kpi.extract import PROMPT_VERSION
-from fundterm.kpi.propose import propose
+from fundterm.kpi.propose import ProposalResult, propose
 from fundterm.llm.registry import build
 from fundterm.services.company import CompanyService
 from fundterm.services.kpi import DEFAULT_QUARTERS, Job, KpiService
@@ -65,7 +65,7 @@ async def _read_kpi_list(company: CompanyService, cik: str) -> list[dict] | None
 
 
 @router.post("/propose")
-async def propose_list(ticker: str, request: Request) -> dict:
+async def propose_list(ticker: str, request: Request) -> ProposalResult:
     """Let the model suggest a KPI list from the latest earnings document.
 
     Confirming the list is a separate POST; proposing alone stores nothing.
@@ -76,8 +76,14 @@ async def propose_list(ticker: str, request: Request) -> dict:
         raise HTTPException(428, "Kein Sprachmodell eingerichtet.")
     issuer = await company.company(ticker)
     cik = issuer["cik"]
-    entries = await propose(provider, company.sec, cik, issuer["name"], issuer["filings"])
-    return {"entries": [entry.model_dump() for entry in entries]}
+    return await propose(
+        provider,
+        company.sec,
+        cik,
+        issuer["name"],
+        issuer["filings"],
+        sic_description=issuer.get("sic_description"),
+    )
 
 
 @router.post("/list")

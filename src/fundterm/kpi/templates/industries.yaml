@@ -1,0 +1,64 @@
+semiconductor equipment:
+  match: lithograph|semiconductor equipment
+  entries:
+    Bookings: EUR
+    Installed Base Management Sales: EUR
+streaming:
+  match: streaming|entertainment
+  entries:
+    Paid Memberships: Anzahl
+    ARPU: USD
+mobility:
+  match: mobility|ride.hailing|transportation network
+  entries:
+    Gross Bookings: USD
+    Trips: Anzahl
+    MAPCs: Anzahl
+    Adjusted EBITDA: USD
+semiconductors:
+  match: semiconductor|gpu|chip
+  entries:
+    Data Center Revenue: USD
+    Gaming Revenue: USD
+cloud:
+  match: cloud|data center|artificial intelligence
+  entries:
+    Annual Recurring Revenue: USD
+    Adjusted EBITDA: USD
+retail:
+  match: retail|variety stores|warehouse clubs
+  entries:
+    Comparable Sales: '%'
+    Membership Fees: USD
+    Paid Members: Anzahl
+    Warehouses: Anzahl
+    E-Commerce Growth: '%'
+banking:
+  match: bank|depository institutions
+  entries:
+    Net Interest Income: USD
+    CET1 Capital Ratio: '%'
+    Efficiency Ratio: '%'
+pharma:
+  match: pharmaceutical|biological products|pharma
+  entries:
+    Product Revenues: USD
+    Research and Development Pipeline: Anzahl
+energy:
+  match: petroleum|crude oil|natural gas|oilfield|energy
+  entries:
+    Oil and Gas Production: boe/d
+    Upstream Production: boe/d
+    Refinery Throughput: bbl/d
+industrial:
+  match: industrial|machinery|manufacturing|aerospace
+  entries:
+    Segment Sales: USD
+    Order Backlog: USD
+    New Orders: USD
+default:
+  entries:
+    Segment Revenue: USD
+    Customers: Anzahl
+    Organic Growth: '%'
+    Order Backlog: USD
