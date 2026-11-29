@@ -16,6 +16,7 @@ from fundterm.kpi.verify import verify
 from fundterm.llm.base import LlmProvider
 
 COMPANIES = Path(__file__).parent / "companies"
+OUTCOMES = ("treffer", "falsch bestaetigt", "unbestaetigt", "fehlgeschlagen", "fehlend")
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,7 @@ class Outcome:
 
 
 def judge(outcome: Outcome) -> str:
-    """`treffer`, `falsch bestaetigt`, `unbestaetigt` or `fehlend`.
+    """Classify the verification or extraction result.
 
     A false confirmation is the only outcome that blocks a release: the user is
     told a wrong number is backed by the filing. It covers two cases: the model
@@ -85,8 +86,8 @@ def judge(outcome: Outcome) -> str:
     """
     if outcome.status == "bestaetigt":
         return "treffer" if outcome.correct else "falsch bestaetigt"
-    if outcome.status in {"unbestaetigt", "nicht_berichtet", "fehlgeschlagen"}:
-        return "unbestaetigt"
+    if outcome.status in {"unbestaetigt", "fehlgeschlagen"}:
+        return outcome.status
     return "fehlend"
 
 
@@ -96,10 +97,13 @@ class Report:
     prompt_version: str = PROMPT_VERSION
     reference_status: str = "ungeprueft"
     outcomes: list[Outcome] = field(default_factory=list)
+    effort: str | None = None
+    usage: dict[str, int] = field(default_factory=dict)
+    elapsed_seconds: float | None = None
 
     @property
     def counts(self) -> dict[str, int]:
-        counts = {"treffer": 0, "falsch bestaetigt": 0, "unbestaetigt": 0, "fehlend": 0}
+        counts = dict.fromkeys(OUTCOMES, 0)
         for outcome in self.outcomes:
             counts[judge(outcome)] += 1
         return counts
@@ -122,31 +126,42 @@ class Report:
         for outcome in self.outcomes:
             bucket = grouped.setdefault(
                 outcome.ticker,
-                {"treffer": 0, "falsch bestaetigt": 0, "unbestaetigt": 0, "fehlend": 0},
+                dict.fromkeys(OUTCOMES, 0),
             )
             bucket[judge(outcome)] += 1
         return grouped
 
     def render(self) -> str:
         counts = self.counts
-        lines = [
-            f"Modell: {self.model} · Prompt {self.prompt_version}",
-            f"Sollwerte: {self.reference_status}"
-            + (
-                "  (noch keine Referenz, bis geprüft)" if self.reference_status != "geprüft" else ""
-            ),
-            "",
-            f"{'Firma':10} {'Treffer':>8} {'falsch bestätigt':>17} "
-            f"{'unbestätigt':>12} {'fehlend':>8}",
-        ]
+        effort = f" · Effort {self.effort}" if self.effort else ""
+        lines = [f"Modell: {self.model}{effort} · Prompt {self.prompt_version}"]
+        if self.elapsed_seconds is not None:
+            lines.append(f"Laufzeit: {self.elapsed_seconds:.2f} s")
+        if self.effort:
+            tokens = ", ".join(f"{key}={value}" for key, value in self.usage.items())
+            lines.append(f"Tokens: {tokens or 'keine Nutzungsdaten'}")
+        lines.extend(
+            [
+                f"Sollwerte: {self.reference_status}"
+                + (
+                    "  (noch keine Referenz, bis geprüft)"
+                    if self.reference_status != "geprüft"
+                    else ""
+                ),
+                "",
+                f"{'Firma':10} {'Treffer':>8} {'falsch bestätigt':>17} "
+                f"{'unbestätigt':>12} {'fehlgeschlagen':>15} {'fehlend':>8}",
+            ]
+        )
         for ticker, bucket in sorted(self.per_company().items()):
             lines.append(
                 f"{ticker:10} {bucket['treffer']:>8} {bucket['falsch bestaetigt']:>17} "
-                f"{bucket['unbestaetigt']:>12} {bucket['fehlend']:>8}"
+                f"{bucket['unbestaetigt']:>12} {bucket['fehlgeschlagen']:>15} "
+                f"{bucket['fehlend']:>8}"
             )
         lines.append(
             f"{'gesamt':10} {counts['treffer']:>8} {counts['falsch bestaetigt']:>17} "
-            f"{counts['unbestaetigt']:>12} {counts['fehlend']:>8}"
+            f"{counts['unbestaetigt']:>12} {counts['fehlgeschlagen']:>15} {counts['fehlend']:>8}"
         )
         lines.append("")
         lines.append(f"Genauigkeit: {self.accuracy:.1%} von {self.total} Werten")
@@ -154,10 +169,14 @@ class Report:
             "Release-Bedingung (0 falsch bestätigte Werte): "
             + ("erfüllt" if self.passes_release_gate else "nicht erfüllt")
         )
-        missed = [row for row in self.outcomes if judge(row) == "unbestaetigt" and row.reason]
+        missed = [
+            row
+            for row in self.outcomes
+            if judge(row) in {"unbestaetigt", "fehlgeschlagen"} and row.reason
+        ]
         if missed:
             lines.append("")
-            lines.append("Unbestätigt, mit Grund:")
+            lines.append("Unbestätigt oder fehlgeschlagen, mit Grund:")
             for outcome in missed:
                 lines.append(f"  {outcome.ticker} · {outcome.name}: {outcome.reason}")
         return "\n".join(lines)
@@ -209,13 +228,15 @@ async def evaluate(
         expected = {target["name"]: target for target in reference.targets}
         for name, target in expected.items():
             answer = by_name.get(name)
-            if answer is None or not answer.found:
+            error = answer.error if answer is not None else ""
+            if answer is None or error or not answer.found:
                 report.outcomes.append(
                     Outcome(
                         ticker=reference.ticker,
                         name=name,
                         expected=float(target["value"]),
-                        status="nicht_berichtet",
+                        status="fehlgeschlagen" if error else "nicht_berichtet",
+                        reason=error,
                     )
                 )
                 continue
@@ -238,7 +259,7 @@ async def evaluate(
             )
         # A value the model reported and the check confirmed, which the
         # reference says is wrong, is counted too: it is a false confirmation.
-        reported = {answer.name: answer for answer in answers if answer.found}
+        reported = {answer.name: answer for answer in answers if answer.found and not answer.error}
         for wrong in reference.must_not_confirm:
             answer = reported.get(wrong["name"])
             if answer is None or answer.value != wrong["value"]:

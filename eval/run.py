@@ -5,7 +5,7 @@ budget per run: a subscription has rate limits, and a partial report that is
 honest beats a full run that trips a limit.
 
     uv run python eval/run.py --companies NFLX
-    uv run python eval/run.py --model claude --provider claude
+    FUNDTERM_DEV=1 uv run python eval/run.py --provider claude
     uv run python eval/run.py --document-cache eval/cache
 """
 
@@ -15,6 +15,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -90,14 +91,20 @@ def main() -> None:
 
     from fundterm.kpi.extract import PROMPT_VERSION
 
+    started = perf_counter()
     report = asyncio.run(
         evaluate(
             references,
             provider,
             documents,
+            model_name=provider.model if args.provider == "claude" else args.model,
             prompt_version=args.prompt_version or PROMPT_VERSION,
         )
     )
+    report.elapsed_seconds = perf_counter() - started
+    if args.provider == "claude":
+        report.effort = provider.effort
+        report.usage = provider.usage
     print(report.render())
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
@@ -105,6 +112,9 @@ def main() -> None:
             json.dumps(
                 {
                     "model": report.model,
+                    "effort": report.effort,
+                    "usage": report.usage,
+                    "elapsed_seconds": report.elapsed_seconds,
                     "prompt_version": report.prompt_version,
                     "reference_status": report.reference_status,
                     "counts": report.counts,

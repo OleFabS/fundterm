@@ -27,6 +27,7 @@ def table(report: dict) -> str:
         f"Treffer: {counts['treffer']} von {total}",
         f"Falsch bestätigt: {counts['falsch bestaetigt']}",
         f"Unbestätigt: {counts['unbestaetigt']}",
+        f"Fehlgeschlagen: {counts.get('fehlgeschlagen', 0)}",
         f"Fehlend: {counts['fehlend']}",
         "",
         f"Genauigkeit: {report['accuracy']:.1%}",
@@ -36,13 +37,13 @@ def table(report: dict) -> str:
 
 
 def compare(first: dict, second: dict) -> str:
-    keys = ("treffer", "falsch bestaetigt", "unbestaetigt", "fehlend")
+    keys = ("treffer", "falsch bestaetigt", "unbestaetigt", "fehlgeschlagen", "fehlend")
     lines = [
         f"{first['prompt_version']} -> {second['prompt_version']}",
         f"{'':22} {'vorher':>8} {'nachher':>8} {'Delta':>8}",
     ]
     for key in keys:
-        before, after = first["counts"][key], second["counts"][key]
+        before, after = first["counts"].get(key, 0), second["counts"].get(key, 0)
         lines.append(f"{key:22} {before:>8} {after:>8} {after - before:>+8}")
     lines.append(
         f"Genauigkeit {'':11} {first['accuracy']:>7.1%} {second['accuracy']:>7.1%} "

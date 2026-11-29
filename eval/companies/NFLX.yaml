@@ -21,7 +21,7 @@ targets:
     unit: USD
   - name: Diluted EPS
     period: "Q3'26"
-    value: 0.83
+    value: 0.87
     unit: USD
 must_not_confirm:
   - name: Revenue

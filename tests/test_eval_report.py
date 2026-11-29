@@ -102,7 +102,7 @@ def test_unconfirmed_is_separate_from_false_confirmation():
     assert judge(Outcome("NFLX", "Revenue", value=1, expected=2, status="unbestaetigt")) == (
         "unbestaetigt"
     )
-    assert judge(Outcome("NFLX", "Revenue", status="nicht_berichtet")) == "unbestaetigt"
+    assert judge(Outcome("NFLX", "Revenue", status="nicht_berichtet")) == "fehlend"
     assert judge(Outcome("NFLX", "Revenue")) == "fehlend"
 
 
@@ -118,6 +118,7 @@ def test_report_counts_per_company_and_gates_on_false_confirmation():
         "treffer": 2,
         "falsch bestaetigt": 1,
         "unbestaetigt": 1,
+        "fehlgeschlagen": 0,
         "fehlend": 0,
     }
     assert report.per_company()["NFLX"]["falsch bestaetigt"] == 1
@@ -133,7 +134,23 @@ def test_run_measures_only_the_selected_company():
     reference = [item for item in load_references() if item.ticker == "NBIS"][0]
     report = asyncio.run(evaluate([reference], SilentModel(), {"NBIS": html("NBIS")}))
     assert {outcome.ticker for outcome in report.outcomes} == {"NBIS"}
-    assert report.counts["unbestaetigt"] == len(reference.targets)
+    assert report.counts["fehlend"] == len(reference.targets)
+
+
+def test_failed_calls_are_reported_with_reason():
+    from fundterm.llm.base import LlmError
+
+    class FailingModel:
+        async def complete(self, **kwargs):
+            raise LlmError("Testfehler")
+
+    reference = next(item for item in load_references() if item.ticker == "NBIS")
+    report = asyncio.run(evaluate([reference], FailingModel(), {"NBIS": html("NBIS")}))
+    assert report.counts["fehlgeschlagen"] == len(reference.targets)
+    assert report.counts["fehlend"] == report.counts["unbestaetigt"] == 0
+    assert report.per_company()["NBIS"]["fehlgeschlagen"] == len(reference.targets)
+    assert "Testfehler" in report.render()
+    assert "Testfehler" in report.outcomes[0].reason
 
 
 def test_a_wrong_column_is_never_confirmed():

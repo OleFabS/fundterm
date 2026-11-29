@@ -80,10 +80,9 @@ wider is a different number.
 
 - The reference values are drafts. They must be checked by hand before they
   count as a reference; the report prints `ungeprueft` until then.
-- The 95 % threshold in Success Criteria is measured with the Claude adapter.
-  The Claude CLI on this machine is not logged in (`Not logged in · Please run
-  /login`), so no Claude run was possible. The adapter reports that condition as
-  a readable error instead of a raw JSON failure.
+- The 95% threshold in Success Criteria is measured with the Claude adapter.
+  The earlier CLI run inherited the DeepSeek default model from
+  `~/.claude/settings.json`. The adapter now passes an explicit model and effort.
 - One company per prompt iteration. Ten unconfirmed values with stated causes
   give a clear next step (scale handling), but a second prompt revision has not
   been measured.
@@ -96,3 +95,43 @@ wider is a different number.
 - A reasoning model small enough to fit a laptop needs a local server that
   honours `think: false`; this Ollama build does not for `qwen3-vl:8b`. The
   chosen 7.6 B instruct model has no reasoning pass, so it is unaffected.
+
+## Rerun after the verification fixes (2026-11-22)
+
+The same five filing fixtures ran with the native Ollama adapter,
+`qwen2.5:7b-instruct`, and prompt version `kpi-extract-2`. The reference
+values are still marked `ungeprueft`.
+
+| Company | Hits | False confirmations | Unconfirmed | Missing |
+| --- | ---: | ---: | ---: | ---: |
+| NFLX | 2 | 0 | 2 | 0 |
+| UBER | 3 | 0 | 1 | 0 |
+| NVDA | 0 | 0 | 3 | 0 |
+| ASML | 0 | 0 | 4 | 0 |
+| NBIS | 0 | 0 | 1 | 0 |
+| **Total** | **5** | **0** | **11** | **0** |
+
+The hit rate was 31.25% (5 of 16). The prior run recorded 37.5% (6 of 16)
+with prompt version `kpi-extract-1`. Zero false confirmations were observed
+in both runs. The Claude run, reference sign-off, eight-quarter document
+coverage, and manual KPI tab and source checks are pending.
+
+## Claude Code evaluation (2026-11-29)
+
+Both runs used `haiku`, prompt `kpi-extract-2`, and the NFLX, UBER, and NVDA
+filing fixtures. The reference set is still marked `ungeprueft`. Both effort
+settings produced the following counts.
+
+| Company | Hits | False confirmations | Unconfirmed | Failed | Missing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NFLX | 4 | 0 | 0 | 0 | 0 |
+| UBER | 4 | 0 | 0 | 0 | 0 |
+| NVDA | 3 | 0 | 0 | 0 | 0 |
+| **Total** | **11** | **0** | **0** | **0** | **0** |
+
+| Effort | Runtime (s) | Uncached input | Cache creation | Cache reads | Output |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| low | 62.65 | 22 | 235,104 | 130,589 | 4,182 |
+| xhigh | 91.44 | 22 | 174,826 | 190,929 | 10,969 |
+
+Token counts are summed from the CLI's `usage` fields across each run.
