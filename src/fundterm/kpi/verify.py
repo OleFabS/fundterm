@@ -17,6 +17,7 @@ check can only accept or reject.
 import re
 from bisect import bisect_right
 from dataclasses import dataclass, replace
+from itertools import takewhile
 
 from rapidfuzz import fuzz, process
 
@@ -385,9 +386,35 @@ def locate_row(document: Document, label: str) -> Row | None:
     return candidates[0] if candidates else None
 
 
+def _metric_words(text: str) -> set[str]:
+    text = re.sub(r"\beps\b", "earnings per share", text.casefold())
+    text = re.sub(r"\bmonthly active platform consumers\b", "mapcs", text)
+    return set(re.findall(r"[^\W_]+", text)) - {"a", "an", "the", "of", "and"}
+
+
+def _row_context(document: Document, row: Row, label: Cell) -> set[str]:
+    above = document.preceding_rows(row)
+    section = next((item.text for item in reversed(above) if len(item.cells) == 1), "")
+    headers = [*takewhile(is_header_row, above), *document.header_rows(row)]
+    first = above[0] if above else row
+    block = bisect_right(document.block_starts, first.start) - 1
+    heading = ""
+    if block > 0:
+        start, end = document.block_starts[block - 1 : block + 1]
+        preceding = document.text[start:end].strip()
+        if preceding.endswith(":") and not any(
+            item.start < end and start < item.end for item in document.rows
+        ):
+            heading = preceding
+    return _metric_words(
+        " ".join([label.text, section, heading, *(h.text for h in headers if len(h.cells) > 1)])
+    )
+
+
 def verify(
     document: Document,
     *,
+    kpi_name: str = "",
     quote: str = "",
     row_label: str = "",
     value: float,
@@ -398,10 +425,14 @@ def verify(
     unit: str | None = None,
     require_quarterly_prose: bool = False,
 ) -> Evidence:
-    located = locate_row(document, row_label) if row_label else None
+    section, separator, _ = kpi_name.partition(":")
+    lookup = row_label
+    if row_label and separator and ":" not in row_label:
+        lookup = f"{section}: {row_label}"
+    located = locate_row(document, lookup) if lookup else None
     if located is not None:
         start, end = located.start, located.end
-    elif ":" in row_label:
+    elif ":" in lookup:
         return Evidence(
             UNCONFIRMED, reason="Abschnitt und Zeile stehen nicht zusammen im Dokument."
         )
@@ -423,6 +454,12 @@ def verify(
         return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
     label = _label_cell(row) if row is not None else None
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
+    required = _metric_words(kpi_name)
+    if located is not None and label is not None and required:
+        missing = required - _row_context(document, located, label)
+        if missing:
+            words = ", ".join(sorted(missing))
+            return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
     if label is None:
         found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:
@@ -488,6 +525,19 @@ def verify(
     if not matching:
         return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
 
+    if located is None and required:
+        contexts = []
+        for number in matching:
+            left, right = (
+                _source_sentence(document, number.start, number.end)
+                if row is None
+                else (start, end)
+            )
+            contexts.append(_metric_words(document.text[left:right]))
+        missing = min((required - context for context in contexts), key=len)
+        if missing:
+            words = ", ".join(sorted(missing))
+            return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
     if row is not None:
         detail = _column_matches(row, document, column, period, matching, period_end)
         if detail:

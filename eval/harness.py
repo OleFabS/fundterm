@@ -294,6 +294,7 @@ async def evaluate(
                 continue
             evidence = verify(
                 document,
+                kpi_name=wrong["name"],
                 row_label=wrong["row"],
                 quote=wrong.get("evidence", ""),
                 unit=wrong.get("unit"),
@@ -343,6 +344,7 @@ async def evaluate(
                 continue
             evidence = verify(
                 document,
+                kpi_name=name,
                 row_label=answer.row or (answer.name if not answer.quote else ""),
                 quote=answer.quote,
                 unit=answer.unit,

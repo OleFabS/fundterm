@@ -636,3 +636,74 @@ def test_table_cannot_inherit_another_tables_scale_or_section():
     assert verify(document, row_label="EMEA: Revenue", value=10e6, **options).status == UNCONFIRMED
     assert verify(document, row_label="Other Metric", value=10e6, **options).status == UNCONFIRMED
     assert verify(document, row_label="Other Metric", value=10, **options).status == CONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "status"),
+    [
+        ("UCAN: Revenue", 12_051_000_000, UNCONFIRMED),
+        ("UCAN: Revenue", 5_339_000_000, CONFIRMED),
+        ("Revenue", 12_051_000_000, CONFIRMED),
+    ],
+)
+def test_netflix_q425_revenue_is_scoped_to_the_requested_region(name, value, status):
+    evidence = verify(
+        document("nflx_ex991_q425_excerpt.htm"),
+        kpi_name=name,
+        row_label="Revenue",
+        value=value,
+        period="2025-Q4",
+        column="Q4'25",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+def test_netflix_q425_regional_quote_requires_the_region_in_the_sentence():
+    evidence = verify(
+        document("nflx_ex991_q425_excerpt.htm"),
+        kpi_name="UCAN: Revenue",
+        quote="Q4 revenue grew 18% year over year",
+        value=18,
+        unit="%",
+        period="2025-Q4",
+    )
+    assert evidence.status == UNCONFIRMED
+    assert "ucan" in evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("heading", "label", "status"),
+    [
+        ("", "Revenue", UNCONFIRMED),
+        ("Data Center", "Revenue", CONFIRMED),
+        ("", "Data Center Revenue", CONFIRMED),
+    ],
+)
+def test_kpi_qualifiers_must_be_in_the_row_or_its_table(heading, label, status):
+    source = parse(
+        "<table><tr><td>Data Center</td></tr></table>"
+        f"<table><tr><td>{heading}</td><td>Q4'25</td></tr>"
+        f"<tr><td>{label}</td><td>42</td></tr></table>"
+    )
+    evidence = verify(
+        source,
+        kpi_name="Data Center Revenue",
+        row_label=label,
+        value=42,
+        period="2025-Q4",
+        column="Q4'25",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+def test_quote_qualifier_must_be_in_the_sentence_with_the_value():
+    quote = "UCAN membership increased. Revenue was $12.05 billion"
+    evidence = verify(
+        parse(f"<p>{quote}.</p>"),
+        kpi_name="UCAN: Revenue",
+        quote=quote,
+        value=12_050_000_000,
+        period="2025-Q4",
+    )
+    assert evidence.status == UNCONFIRMED
+    assert "ucan" in evidence.reason

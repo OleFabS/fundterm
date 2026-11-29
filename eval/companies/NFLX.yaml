@@ -55,6 +55,30 @@ periods:
     value: 15
     unit: "%"
   must_not_confirm:
+  - name: "UCAN: Revenue"
+    value: 12874000000
+    unit: USD
+    row: Revenue
+    column: "Q3'26"
+    why: Konzernumsatz
+  - name: "EMEA: Revenue"
+    value: 12874000000
+    unit: USD
+    row: Revenue
+    column: "Q3'26"
+    why: Konzernumsatz
+  - name: "LATAM: Revenue"
+    value: 12874000000
+    unit: USD
+    row: Revenue
+    column: "Q3'26"
+    why: Konzernumsatz
+  - name: "APAC: Revenue"
+    value: 12874000000
+    unit: USD
+    row: Revenue
+    column: "Q3'26"
+    why: Konzernumsatz
   - name: Operating Margin
     value: 26.0
     unit: "%"
@@ -261,6 +285,30 @@ periods:
     value: 1872000000
     unit: USD
   must_not_confirm:
+  - name: "UCAN: Revenue"
+    value: 12051000000
+    unit: USD
+    row: Revenue
+    column: "Q4'25"
+    why: Konzernumsatz
+  - name: "EMEA: Revenue"
+    value: 12051000000
+    unit: USD
+    row: Revenue
+    column: "Q4'25"
+    why: Konzernumsatz
+  - name: "LATAM: Revenue"
+    value: 12051000000
+    unit: USD
+    row: Revenue
+    column: "Q4'25"
+    why: Konzernumsatz
+  - name: "APAC: Revenue"
+    value: 12051000000
+    unit: USD
+    row: Revenue
+    column: "Q4'25"
+    why: Konzernumsatz
   - name: Operating Margin
     value: 32.1
     unit: "%"

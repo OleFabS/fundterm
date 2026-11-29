@@ -312,6 +312,7 @@ class KpiService:
                 continue
             evidence = verify(
                 document,
+                kpi_name=answer.name,
                 row_label=answer.row or (answer.name if not answer.quote else ""),
                 quote=answer.quote,
                 unit=answer.unit,
