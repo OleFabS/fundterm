@@ -199,18 +199,30 @@ async def fetch_document(sec: SecClient, source: Source | str) -> Document:
     return parse(response.text)
 
 
-QUARTER_LABEL = re.compile(r"Q(?P<quarter>[1-4])\s*(?:FY\s*)?'?(?P<year>\d{2,4})", re.IGNORECASE)
+QUARTER_LABEL = re.compile(
+    r"(?:Q(?P<prefix>[1-4])\s*(?:FY\s*)?'?(?P<year>\d{2,4})"
+    r"|(?P<suffix>[1-4])Q(?P<short_year>\d{2}))",
+    re.IGNORECASE,
+)
+ORDINAL_LABEL = re.compile(rf"(?P<ordinal>{ORDINAL_QUARTER}) (?P<year>20\d{{2}})", re.IGNORECASE)
+EARNINGS_TITLE = re.compile(
+    rf"\bEARNINGS RELEASE (?:- )?({ORDINAL_QUARTER} 20\d{{2}}) RESULTS\b", re.IGNORECASE
+)
 
 
 def fiscal_quarter(label: str) -> str:
-    """Canonical fiscal period for an explicit quarter label."""
+    """Canonical fiscal period from an explicit quarter label."""
     match = QUARTER_LABEL.fullmatch(label)
-    if match is None:
-        return ""
-    year = int(match["year"])
-    if year < 100:
-        year += 2000
-    return f"{year}-Q{match['quarter']}"
+    if match:
+        year = int(match["year"] or match["short_year"])
+        if year < 100:
+            year += 2000
+        return f"{year}-Q{match['prefix'] or match['suffix']}"
+    ordinal = ORDINAL_LABEL.fullmatch(label)
+    if ordinal:
+        name = re.split(r"[ -]", ordinal["ordinal"].casefold())[0]
+        return f"{ordinal['year']}-Q{ORDINAL_QUARTERS.index(name) + 1}"
+    return ""
 
 
 def period_label(document: Document) -> tuple[str, str]:
@@ -221,6 +233,9 @@ def period_label(document: Document) -> tuple[str, str]:
 
 def document_period(document: Document) -> tuple[str, str, str]:
     """Return the reported label, column and exact end date when printed."""
+    title = EARNINGS_TITLE.search(document.text[:500])
+    if title:
+        return fiscal_quarter(title[1]), "", ""
     for row in document.rows[:80]:
         if not is_header_row(row):
             continue
@@ -237,6 +252,17 @@ def document_period(document: Document) -> tuple[str, str, str]:
         if dated:
             end, year = max(dated)
             return quarter_end_of(end), year, end
+    # A regional year header can be dated only by its adjacent quarterly caption.
+    for row in document.rows:
+        years = [cell for cell in row.cells if YEAR.fullmatch(cell.text)]
+        if len(years) != 6:
+            continue
+        dates = [
+            quarterly_year_end(document, row, years, index, region="worldwide")
+            for index in range(2)
+        ]
+        if end := max(dates):
+            return quarter_end_of(end), f"WORLDWIDE | {end[:4]}", ""
     return "", "", ""
 
 

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from fundterm.kpi.documents import document_period, fiscal_quarter
 from fundterm.kpi.text import parse
 from fundterm.kpi.verify import Evidence, find_quote, header_names_period, verify
 
@@ -366,6 +367,7 @@ def test_jpm_prose_fallback_checks_the_sentence():
         period="2026-Q3",
     )
     assert hit.status == "bestaetigt", hit.reason
+    assert document_period(jpm)[0] == "2026-Q3"
     prior = verify(jpm, quote="$3.4 billion", value=3_400_000_000, period="2026-Q3")
     assert prior.status == "unbestaetigt"
     assert "Vergleichsperiode" in prior.reason
@@ -417,6 +419,8 @@ def test_real_quarterly_tables(fixture, row, column, period, period_end, value, 
     kwargs = dict(row_label=row, column=column, period=period, period_end=period_end)
     current = verify(source, value=value, **kwargs)
     assert current.status == "bestaetigt", current.reason
+    reported_period, _, _ = document_period(source)
+    assert (fiscal_quarter(reported_period) or reported_period) == period
     for alternative in wrong:
         assert verify(source, value=alternative, **kwargs).status == "unbestaetigt"
 
