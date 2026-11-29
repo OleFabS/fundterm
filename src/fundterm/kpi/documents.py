@@ -19,7 +19,15 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from fundterm.kpi.text import Cell, Document, Row, is_header_row, parse
+from fundterm.kpi.text import (
+    ORDINAL_QUARTER,
+    ORDINAL_QUARTERS,
+    Cell,
+    Document,
+    Row,
+    is_header_row,
+    parse,
+)
 from fundterm.providers.sec.client import SecClient
 from fundterm.services.company import base_form
 
@@ -260,7 +268,22 @@ DURATION = re.compile(r"\b(?:(?:\w+|\d+) months?|quarters?|years?) ended\b", re.
 QUARTER_DURATION = re.compile(r"\b(?:three months|3 months|quarter) ended\b", re.IGNORECASE)
 
 
-def quarterly_year_end(document: Document, header: Row, labels: list[Cell], index: int) -> str:
+REVENUE_QUARTER_CAPTION = re.compile(
+    rf"\bREVENUES (?P<quarter>{ORDINAL_QUARTER}) (?P<current>20\d{{2}}) "
+    r"(?:and )?(?P<prior>20\d{2}) (?:- )?\(UNAUDITED\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def quarterly_year_end(
+    document: Document,
+    header: Row,
+    labels: list[Cell],
+    index: int,
+    *,
+    region: str = "",
+    period_end: str = "",
+) -> str:
     """Resolve a year column using its duration group in the same table."""
     for row in reversed(document.preceding_rows(header)[-3:]):
         groups = [cell for cell in row.cells if DURATION.search(cell.text)]
@@ -277,7 +300,7 @@ def quarterly_year_end(document: Document, header: Row, labels: list[Cell], inde
                 return ""
             group = groups[index // width].text
         match = PERIOD_END.search(group)
-        if not match or not QUARTER_DURATION.search(group):
+        if region or not match or not QUARTER_DURATION.search(group):
             return ""
         try:
             return date(
@@ -285,7 +308,31 @@ def quarterly_year_end(document: Document, header: Row, labels: list[Cell], inde
             ).isoformat()
         except ValueError:
             return ""
-    return ""
+    # Pfizer places the duration above the table and repeats years by geography.
+    # Require the adjacent caption and the region that actually covers the cell.
+    above = document.preceding_rows(header)
+    if (
+        len(above) != 1
+        or above[0].grid_width != header.grid_width
+        or [cell.text.casefold() for cell in above[0].cells]
+        != ["worldwide", "united states", "total international"]
+    ):
+        return ""
+    year_cell = labels[index]
+    regions = [cell.text.casefold() for cell in above[0].cells if cell.overlaps(year_cell)]
+    if regions != [region]:
+        return ""
+    first = above[0].start
+    previous_end = max((row.end for row in document.rows if row.end <= first), default=0)
+    caption = REVENUE_QUARTER_CAPTION.search(document.text[max(previous_end, first - 160) : first])
+    if not caption or year_cell.text not in {caption["current"], caption["prior"]}:
+        return ""
+    ordinal = re.split(r"[ -]", caption["quarter"].casefold())[0]
+    quarter = ORDINAL_QUARTERS.index(ordinal) + 1
+    if period_end and quarter_end_of(period_end) == f"{year_cell.text}-Q{quarter}":
+        return period_end
+    month, day = [(3, 31), (6, 30), (9, 30), (12, 31)][quarter - 1]
+    return date(int(year_cell.text), month, day).isoformat()
 
 
 def quarter_of(filed: str) -> str:

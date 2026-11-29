@@ -11,6 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+OIL_THOUSANDS = re.compile(r"\b(?:koebd|thousand oil-equivalent barrels per day)\b", re.IGNORECASE)
 SCALES = (
     ("trillion", 1e12),
     ("billion", 1e9),

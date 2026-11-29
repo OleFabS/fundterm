@@ -67,10 +67,14 @@ BLOCK = {
 }
 CELL_SEPARATOR = " | "
 LABEL_FOOTNOTE = re.compile(r"\s*\(\d+\)\s*$")
+ORDINAL_QUARTERS = ("first", "second", "third", "fourth")
+ORDINAL_QUARTER = r"(?:first|second|third|fourth)[ -]quarter"
 PERIOD = re.compile(
     r"(?:"
     r"FY\s*\d{2,4}"
     r"|Q[1-4]\s*(?:FY\s*)?'?\s*\d{2,4}(?:\s*Forecast)?"
+    rf"|{ORDINAL_QUARTER}\s+(?:19|20)\d{{2}}"
+    r"|[1-4]Q\d{2}"
     r"|(?:19|20)\d{2}"
     r"|(?:January|February|March|April|May|June|July|August|September|October|November|December)"
     r"\s+\d{1,2},?"
@@ -176,7 +180,11 @@ class Document:
         return None
 
     def preceding_rows(self, row: Row) -> list[Row]:
-        return [item for item in self.rows if item.table == row.table and item.end <= row.start]
+        return [
+            item
+            for item in self.rows
+            if item.table == row.table and item.start < row.start and item.end <= row.start + 1
+        ]
 
     def header_rows(self, row: Row, limit: int = 40) -> list[Row]:
         """The header rows of the table that `row` belongs to.

@@ -20,7 +20,7 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).parent))
 
 from documents import documents_for  # noqa: E402
-from harness import evaluate, load_references  # noqa: E402
+from harness import XBRL_SCOPE, evaluate, load_references  # noqa: E402
 
 
 def provider_from_args(args):
@@ -111,6 +111,9 @@ def main() -> None:
                     "total": report.total,
                     "core_accuracy": report.core_accuracy(),
                     "core_threshold": 0.95,
+                    "core_counts": report.cohort(core=True)[0],
+                    "other_counts": report.cohort(core=False)[0],
+                    "xbrl_scope": XBRL_SCOPE,
                     "per_company": report.per_company(),
                     "per_period": report.per_period(),
                     "references_requested": len(references),

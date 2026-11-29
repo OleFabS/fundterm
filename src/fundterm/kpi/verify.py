@@ -20,11 +20,15 @@ from dataclasses import dataclass, replace
 from rapidfuzz import fuzz, process
 
 from fundterm.kpi.documents import YEAR, quarter_end_of, quarterly_year_end
-from fundterm.kpi.numbers import Number, matches, numbers
+from fundterm.kpi.numbers import OIL_THOUSANDS, Number, matches, numbers
 from fundterm.kpi.text import (
     LABEL_FOOTNOTE,
+    ORDINAL_QUARTER,
+    ORDINAL_QUARTERS,
+    Cell,
     Document,
     Row,
+    is_number_cell,
     normalize_whitespace,
 )
 from fundterm.kpi.text import (
@@ -51,7 +55,7 @@ COMPARATIVE = re.compile(
 )
 FORECAST = re.compile(r"\b(?:expect(?:s|ed|ing)?|outlook|guidance|forecasts?)\b", re.IGNORECASE)
 SENTENCE_BREAK = re.compile(r"[.!?]\s+")
-PER_SHARE = re.compile(r"\b(per share|eps|earnings per share)\b", re.IGNORECASE)
+PER_SHARE = re.compile(r"\b(per (?:common )?share|eps)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -111,8 +115,14 @@ def header_names_period(label: str, period: str) -> bool:
         return printed in folded or folded in printed
     year, quarter = match.group("year"), match.group("quarter")
     short = year[2:]
+    xom = re.fullmatch(r"([1-4])q(\d{2})", folded)
+    if xom:
+        return xom.groups() == (quarter, short)
     if not re.search(rf"(?<!\d)(?:{year}|'?{short})(?!\d)", folded):
         return False
+    ordinal = re.fullmatch(rf"({ORDINAL_QUARTER}) (\d{{4}})", folded)
+    if ordinal:
+        return ORDINAL_QUARTERS[int(quarter) - 1] == re.split(r"[ -]", ordinal[1])[0]
     stated = re.search(r"\bq([1-4])(?![0-9])", folded)
     return stated is None or stated.group(1) == quarter
 
@@ -132,6 +142,13 @@ def _column_matches(
     if not column:
         return "Die Tabellenzeile nennt keine Spalte."
     wanted = normalize_whitespace(column).casefold()
+    region, separator, label_text = wanted.partition(" | ")
+    if separator:
+        wanted = label_text
+        if region != "worldwide" or not YEAR.fullmatch(wanted):
+            return "Der regionale Spaltenkopf nennt keine weltweite Jahresspalte."
+    else:
+        region = ""
     if "forecast" in wanted or (
         not (period_end and YEAR.fullmatch(wanted)) and not header_names_period(column, period)
     ):
@@ -153,7 +170,14 @@ def _column_matches(
             if normalize_whitespace(label.text).casefold() != wanted:
                 continue
             if label in years:
-                end = quarterly_year_end(document, header, years, years.index(label))
+                end = quarterly_year_end(
+                    document,
+                    header,
+                    years,
+                    years.index(label),
+                    region=region,
+                    period_end=period_end,
+                )
                 if not end or (end != period_end if period_end else quarter_end_of(end) != period):
                     continue
             if header.grid_width == row.grid_width:
@@ -162,26 +186,23 @@ def _column_matches(
                         item for item in labels if item.overlaps(row.cells[cell])
                     ] == [label]:
                         return ""
-            elif index < len(data_cells) and data_cells[index] in matching_cells:
+            elif not region and index < len(data_cells) and data_cells[index] in matching_cells:
                 return ""
     return f"Der Wert steht nicht unter „{column}“ in der Periode {period}."
 
 
-def _forecast_quote(document: Document, start: int, end: int) -> bool:
-    """Check the source sentence even when the quote omits the forecast marker.
-
-    A same-sentence comparison such as "above our guidance of $X" also
-    rejects the reported value. This can lose a hit but cannot confirm a forecast.
-    """
+def _source_sentence(document: Document, start: int, end: int) -> tuple[int, int]:
     sentence_start = 0
     for boundary in SENTENCE_BREAK.finditer(document.text, 0, start):
         sentence_start = boundary.end()
     boundary = SENTENCE_BREAK.search(document.text, max(start, end - 1))
     sentence_end = boundary.start() if boundary else len(document.text)
-    return FORECAST.search(document.text, sentence_start, sentence_end) is not None
+    return sentence_start, sentence_end
 
 
-def _comparative_quote(document: Document, start: int, end: int, value: float) -> str:
+def _comparative_quote(
+    document: Document, start: int, end: int, value: float, unit: str | None
+) -> str:
     """The reason a prose figure is another period's, or an empty string.
 
     A quoted sentence prints the current figure next to a comparative one
@@ -191,7 +212,7 @@ def _comparative_quote(document: Document, start: int, end: int, value: float) -
     """
     found = numbers(document.text, start=start, end=end)
     for index, number in enumerate(found):
-        if not matches(value, number):
+        if (unit == "%" and number.unit != "%") or not matches(value, number):
             continue
         previous_end = found[index - 1].end if index else start
         next_start = found[index + 1].start if index + 1 < len(found) else end
@@ -202,22 +223,21 @@ def _comparative_quote(document: Document, start: int, end: int, value: float) -
     return ""
 
 
-def _per_share(row: Row | None) -> bool:
-    """Does the row label mark a per-share figure?
-
-    "Diluted EPS" under a heading "in millions except per share data" is
-    printed per share; scaling it by a million would make it unconfirmable.
-    """
-    if row is None or not row.cells:
-        return False
-    return PER_SHARE.search(row.cells[0].text) is not None
-
-
 def _at_face_value(number: Number) -> Number:
     """The figure with the table's unit heading removed (a per-share amount)."""
     if number.scale == 1.0:
         return number
     return replace(number, scale=1.0, place=number.place / number.scale)
+
+
+def _label_cell(row: Row) -> Cell:
+    # Some volume tables place the units and row name between quarter and YTD values.
+    for cell in row.cells[1:]:
+        if (OIL_THOUSANDS.search(cell.text) or PER_SHARE.search(cell.text)) and is_number_cell(
+            row.cells[0].text
+        ):
+            return cell
+    return row.cells[0]
 
 
 def locate_row(document: Document, label: str) -> Row | None:
@@ -234,7 +254,7 @@ def locate_row(document: Document, label: str) -> Row | None:
     candidates = [
         row
         for row in document.rows
-        if row.cells and normalize_whitespace(row.cells[0].text).casefold() == wanted
+        if row.cells and normalize_whitespace(_label_cell(row).text).casefold() == wanted
     ]
     if not candidates:
         # "Revenue" also matches "Total revenue" and "Revenue, net" when the
@@ -242,9 +262,10 @@ def locate_row(document: Document, label: str) -> Row | None:
         candidates = [
             row
             for row in document.rows
-            if row.cells and normalize_whitespace(row.cells[0].text).casefold().startswith(wanted)
+            if row.cells
+            and normalize_whitespace(_label_cell(row).text).casefold().startswith(wanted)
         ]
-        candidates.sort(key=lambda row: len(row.cells[0].text))
+        candidates.sort(key=lambda row: len(_label_cell(row).text))
     return candidates[0] if candidates else None
 
 
@@ -258,24 +279,67 @@ def verify(
     column: str = "",
     period_end: str = "",
     xbrl_value: float | None = None,
+    unit: str | None = None,
 ) -> Evidence:
-    if row_label:
-        located = locate_row(document, row_label)
-        if located is None:
-            return Evidence(UNCONFIRMED, reason="Die Zeile steht nicht im Dokument.")
+    located = locate_row(document, row_label) if row_label else None
+    if located is not None:
         start, end = located.start, located.end
     else:
         span = find_quote(document, quote)
         if span is None:
-            return Evidence(UNCONFIRMED, reason="Zitat nicht im Dokument gefunden.")
+            return Evidence(
+                UNCONFIRMED,
+                reason="Zitat nicht im Dokument gefunden."
+                if quote
+                else "Die Zeile steht nicht im Dokument.",
+            )
         start, end = span
 
-    row = document.row_at(start)
-    per_share = _per_share(row)
-    figure_start = max(start, row.cells[0].end) if row is not None else start
-    found = _figures(document.text, figure_start, end, per_share)
+    row = located or document.row_at(start)
+    if located is None and any(
+        item.start < end and start < item.end and item is not row for item in document.rows
+    ):
+        return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
+    label = _label_cell(row) if row is not None else None
+    if label is None:
+        found = numbers(document.text, start=start, end=end)
+    else:
+        found = _figures(
+            document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text))
+        )
+        found += _figures(
+            document.text, max(start, label.end), end, bool(PER_SHARE.search(label.text))
+        )
+        if OIL_THOUSANDS.search(label.text):
+            found = [
+                replace(number, scale=1e3, place=number.place / number.scale * 1e3)
+                if not number.unit
+                else number
+                for number in found
+            ]
     if not found:
         return Evidence(UNCONFIRMED, start, end, "An der Fundstelle steht keine Zahl.")
+    if unit == "%":
+        value /= 100
+        printed = [
+            number
+            for number in found
+            if number.unit == "%" and "%" in document.text[number.start : number.end]
+        ]
+        if label is not None and re.search(r"\(\s*%\s*\)$", label.text):
+            printed.extend(
+                replace(
+                    number,
+                    unit="%",
+                    value=number.value / 100,
+                    place=number.place / number.scale / 100,
+                )
+                for number in found
+                if not number.unit
+            )
+        found = printed
+    elif unit is not None:
+        found = [number for number in found if number.unit != "%"]
     matching = [number for number in found if matches(value, number)]
     if not matching:
         return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
@@ -284,13 +348,12 @@ def verify(
         detail = _column_matches(row, document, column, period, matching, period_end)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
-    elif _forecast_quote(document, start, end):
-        return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
-    elif len(found) > 1:
-        # Prose with two figures ("$12.9 billion, compared to $11.5 billion"):
-        # there is no column to name, so the sentence itself must separate the
-        # current figure from the comparative one.
-        detail = _comparative_quote(document, start, end, value)
+    else:
+        sentence = _source_sentence(document, start, end)
+        # Also rejects actuals in sentences such as "above our guidance of $X".
+        if FORECAST.search(document.text, *sentence):
+            return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
+        detail = _comparative_quote(document, *sentence, value, unit)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
 

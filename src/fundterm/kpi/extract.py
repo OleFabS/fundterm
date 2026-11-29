@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-2"
+PROMPT_VERSION = "kpi-extract-3"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -29,9 +29,17 @@ class KpiValue(BaseModel):
     period: str = ""
     column: str = ""
     row: str = ""
+    quote: str = ""
+
     # A provider failure, not "not reported": the cell is stored as failed and
     # can be retried, so a model outage never looks like an absent figure.
     error: str = ""
+
+    @property
+    def base_value(self) -> float | None:
+        if self.value is not None and self.unit == "%":
+            return self.value / 100
+        return self.value
 
 
 class Extraction(BaseModel):
@@ -50,6 +58,7 @@ class Extraction(BaseModel):
     unit: str = ""
     column: str = ""
     row: str = ""
+    quote: str = ""
 
 
 INSTRUCTIONS = """\
@@ -62,14 +71,21 @@ Regeln:
 zum Beispiel 12874000000.
 - Trage in `row` die Zeilenbezeichnung ein, exakt wie sie im Text steht, zum \
 Beispiel "Revenue".
+- Ohne passende Tabellenzeile lass `row` und `column` leer und kopiere in `quote` einen kurzen, \
+  wörtlichen Satzausschnitt mit Kennzahl und Zahl aus dem Bericht.
+- Prozentwerte gib als Prozentpunkte an: "57.5%" wird zu value 57.5 und unit "%".
 - Gib die Zahl so an, wie sie in voller Höhe lautet: "12,874" unter der \
 Überschrift "in millions" wird zu 12874000000.
 - Stehen in der Zeile mehrere Jahre, nenne in `column` den Spaltenkopf der \
-verwendeten Spalte, exakt wie er in der Kopfzeile steht (z. B. "Q3'26").
+verwendeten Quartalsspalte, exakt wie er in der Kopfzeile steht (z. B. "Q3'26").
+- Bei mehrfachen Jahresspalten nach Regionen nenne die Region und das Jahr als \
+  "WORLDWIDE | 2026" für die weltweite Spalte. Lies Ölproduktion aus der Tabelle:
+  4,594 koebd sind 4594000 Barrel Öläquivalent pro Tag.
+- Verwende ausschließlich Istwerte des angefragten Quartals.
 - Steht die Kennzahl nicht im Text, setze `found` auf false und lass die übrigen \
 Felder leer. Erfinde nichts.
 
-Antworte nur mit einem JSON-Objekt mit den Feldern found, value, unit, row, column.
+Antworte nur mit einem JSON-Objekt mit den Feldern found, value, unit, row, column, quote.
 """
 
 
@@ -164,6 +180,7 @@ async def _one(provider: LlmProvider, document: Document, name: str, period: str
             period=period,
             column=result.column,
             row=result.row,
+            quote=result.quote,
         )
         if answer.value is not None:
             return answer

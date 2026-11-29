@@ -218,7 +218,9 @@ class KpiService:
                 continue
             evidence = verify(
                 document,
-                row_label=answer.row or answer.name,
+                row_label=answer.row or (answer.name if not answer.quote else ""),
+                quote=answer.quote,
+                unit=answer.unit,
                 value=answer.value or 0.0,
                 period=period,
                 period_end=end,
@@ -230,14 +232,14 @@ class KpiService:
             quote = (
                 document.text[evidence.quote_start : evidence.quote_end]
                 if evidence.quote_start is not None and evidence.quote_end is not None
-                else answer.row
+                else answer.quote or answer.row
             )
             await asyncio.to_thread(
                 self.repo.save_kpi,
                 job.cik,
                 answer.name,
                 period,
-                answer.value,
+                answer.base_value if evidence.status == "bestaetigt" else answer.value,
                 answer.unit,
                 status,
                 source.accession,

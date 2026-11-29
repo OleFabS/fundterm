@@ -354,3 +354,124 @@ def test_duration_colspan_and_blank_cell_keep_the_quarter_in_its_grid_column():
     assert "Revenue (1)" not in document_.text
     assert verify(document_, value=36e6, **options).status == "unbestaetigt"
     assert verify(document_, value=12e6, **options).status == "bestaetigt"
+
+
+def test_jpm_prose_fallback_checks_the_sentence():
+    jpm = document("kpi_m4_jpm.html")
+    hit = verify(
+        jpm,
+        row_label="Net Interest Income",
+        quote="Net interest income was $27.1 billion",
+        value=27_100_000_000,
+        period="2026-Q3",
+    )
+    assert hit.status == "bestaetigt", hit.reason
+    prior = verify(jpm, quote="$3.4 billion", value=3_400_000_000, period="2026-Q3")
+    assert prior.status == "unbestaetigt"
+    assert "Vergleichsperiode" in prior.reason
+
+
+@pytest.mark.parametrize(
+    ("fixture", "row", "column", "period", "period_end", "value", "wrong"),
+    [
+        (
+            "cat",
+            "Construction Industries",
+            "Third Quarter 2026",
+            "2026-Q3",
+            "",
+            7_983_000_000,
+            [6_760_000_000, 874_000_000],
+        ),
+        (
+            "nbis",
+            "Revenues",
+            "2026",
+            "2026-Q3",
+            "2026-09-30",
+            980_800_000,
+            [146_100_000, 1_962_100_000],
+        ),
+        (
+            "pfe",
+            "Eliquis(b)",
+            "WORLDWIDE | 2026",
+            "2026-Q3",
+            "2026-09-27",
+            2_523_000_000,
+            [2_015_000_000, 1_808_000_000, 715_000_000],
+        ),
+        (
+            "xom",
+            "Production (koebd)",
+            "2Q25",
+            "2025-Q2",
+            "",
+            4_630_000,
+            [4_630, 4_551_000, 4_591_000],
+        ),
+    ],
+)
+def test_real_quarterly_tables(fixture, row, column, period, period_end, value, wrong):
+    source = document(f"kpi_m4_{fixture}.html")
+    kwargs = dict(row_label=row, column=column, period=period, period_end=period_end)
+    current = verify(source, value=value, **kwargs)
+    assert current.status == "bestaetigt", current.reason
+    for alternative in wrong:
+        assert verify(source, value=alternative, **kwargs).status == "unbestaetigt"
+
+
+def test_cat_ordinal_has_to_name_the_requested_quarter():
+    assert not header_names_period("Third Quarter 2026", "2026-Q2")
+    assert header_names_period("Third Quarter 2026", "2026-Q3")
+
+
+def test_pfe_annual_caption_is_not_a_quarterly_header():
+    annual = document("kpi_m4_pfe_annual.html")
+    evidence = verify(
+        annual,
+        row_label="Eliquis(b)",
+        column="WORLDWIDE | 2025",
+        value=7_961_000_000,
+        period="2025-Q4",
+        period_end="2025-12-31",
+    )
+    assert evidence.status == "unbestaetigt"
+    assert "nicht unter" in evidence.reason
+
+
+def test_walmart_percentage_points_and_forecast():
+    filing = document("kpi_m4_wmt.html")
+    kwargs = dict(row_label="Comp sales (ex. fuel)2", period="Q3 FY27", column="Q3 FY27", unit="%")
+    evidence = verify(filing, value=2.9, **kwargs)
+    assert evidence.status == "bestaetigt", evidence.reason
+    for other in (0.029, 4.5):
+        assert verify(filing, value=other, **kwargs).status == "unbestaetigt"
+    forecast = verify(filing, quote="4.9% to 5.2%", value=4.9, period="Q3 FY27", unit="%")
+    assert forecast.status == "unbestaetigt"
+    assert "Prognose" in forecast.reason
+
+
+def test_asml_percentage_unit_comes_from_a_printed_row_label():
+    filing = document("kpi_m4_asml.html")
+    evidence = verify(
+        filing,
+        row_label="Gross margin (%)",
+        column="Q3 2026",
+        value=57.5,
+        unit="%",
+        period="Q3 2026",
+    )
+    assert evidence.status == "bestaetigt", evidence.reason
+    no_marker = parse(filing.html.replace(" (%)", ""))
+    assert (
+        verify(
+            no_marker,
+            row_label="Gross margin",
+            column="Q3 2026",
+            value=57.5,
+            unit="%",
+            period="Q3 2026",
+        ).status
+        == "unbestaetigt"
+    )

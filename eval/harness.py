@@ -16,6 +16,11 @@ from fundterm.kpi.verify import verify
 from fundterm.llm.base import LlmProvider
 
 COMPANIES = Path(__file__).parent / "companies"
+CORE_TICKERS = {"NFLX", "UBER", "NVDA"}
+XBRL_SCOPE = (
+    "Die Harness prüft die Dokumentbelege. Der XBRL-Abgleich läuft nur in der Produktion "
+    "für Umsatz."
+)
 OUTCOMES = ("treffer", "falsch bestaetigt", "unbestaetigt", "fehlgeschlagen", "fehlend")
 
 
@@ -147,15 +152,20 @@ class Report:
                 bucket[judge(row)] += 1
         return grouped
 
-    def core_accuracy(self) -> float:
+    def cohort(self, *, core: bool) -> tuple[dict[str, int], int]:
         rows = [
             row
             for row in self.outcomes
-            if row.ticker in {"NFLX", "UBER", "NVDA"}
-            and not row.reference_absent
-            and row.status != "nicht_berichtet"
+            if (row.ticker in CORE_TICKERS) == core and row.status != "nicht_berichtet"
         ]
-        return sum(judge(row) == "treffer" for row in rows) / len(rows) if rows else 0.0
+        counts = dict.fromkeys(OUTCOMES, 0)
+        for row in rows:
+            counts[judge(row)] += 1
+        return counts, sum(not row.reference_absent for row in rows)
+
+    def core_accuracy(self) -> float:
+        counts, total = self.cohort(core=True)
+        return counts["treffer"] / total if total else 0.0
 
     def render(self) -> str:
         counts = self.counts
@@ -193,7 +203,15 @@ class Report:
             f"{counts['unbestaetigt']:>12} {counts['fehlgeschlagen']:>15} {counts['fehlend']:>8}"
         )
         lines.append("")
-        lines.append(f"NFLX/UBER/NVDA: {self.core_accuracy():.1%} (Schwelle 95 %)")
+        for name, core in (("NFLX/UBER/NVDA", True), ("Weitere Firmen", False)):
+            cohort, total = self.cohort(core=core)
+            counts_text = " / ".join(f"{key} {count}" for key, count in cohort.items())
+            accuracy = cohort["treffer"] / total if total else 0.0
+            threshold = " · Schwelle 95 %" if core else ""
+            lines.append(
+                f"{name}: {accuracy:.1%} bei {total} Sollwerten{threshold} · {counts_text}"
+            )
+        lines.append(XBRL_SCOPE)
         lines.append(f"Genauigkeit: {self.accuracy:.1%} von {self.total} Werten")
         lines.append(
             "Release-Bedingung (0 falsch bestätigte Werte): "
@@ -276,18 +294,21 @@ async def evaluate(
                     outcome.status = "fehlgeschlagen"
                     outcome.reason = answer.error
                 continue
-            outcome.value = answer.value
             evidence = verify(
                 document,
-                row_label=answer.row or answer.name,
+                row_label=answer.row or (answer.name if not answer.quote else ""),
+                quote=answer.quote,
+                unit=answer.unit,
+                period_end=reference.period_end,
                 value=answer.value or 0.0,
                 period=reference.period,
                 column=answer.column,
             )
+            outcome.value = answer.base_value if evidence.status == "bestaetigt" else answer.value
             outcome.status = evidence.status
             outcome.reason = evidence.reason
             for wrong in reference.must_not_confirm:
-                if wrong["name"] == name and wrong["value"] == answer.value:
+                if wrong["name"] == name and wrong["value"] == outcome.value:
                     outcome.forbidden = True
                     outcome.reason = f"{outcome.reason} · {wrong['why']}".strip(" ·")
                     break

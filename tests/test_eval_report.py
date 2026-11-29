@@ -254,6 +254,8 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
 
     import harness
 
+    from fundterm.kpi.extract import KpiValue
+
     reference = next(item for item in load_references() if item.ticker == "NFLX")
     first = replace(reference, targets=[{"name": "Revenue", "value": 10}])
     second = replace(first, period="Q2'26")
@@ -261,9 +263,7 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
 
     async def extract(provider, document, names, period):
         periods.append(period)
-        return [
-            SimpleNamespace(name="Revenue", found=True, value=1, row="Revenue", column="", error="")
-        ]
+        return [KpiValue(name="Revenue", found=True, value=1, row="Revenue")]
 
     monkeypatch.setattr(harness, "extract", extract)
     monkeypatch.setattr(

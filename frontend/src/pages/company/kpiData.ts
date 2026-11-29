@@ -33,7 +33,13 @@ export function kpiGrid(entries: KpiEntry[], values: KpiValue[]): Grid {
 
 export function formatKpi(value: KpiValue): string {
   if (value.value === null) return "–";
-  if (value.unit === "%") return `${(value.value * 100).toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`;
+  if (value.unit === "%") {
+    // v3 stores an unconfirmed percentage exactly as the model reported it.
+    const points = value.prompt_version === "kpi-extract-3" && value.status === "unbestaetigt"
+      ? value.value
+      : value.value * 100;
+    return `${points.toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`;
+  }
   if (value.unit === "bps") return `${value.value.toLocaleString("de-DE")} bp`;
   return value.value.toLocaleString("de-DE", { maximumFractionDigits: 4 });
 }
