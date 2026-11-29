@@ -85,6 +85,13 @@ def xbrl_note(reference, target, facts):
     return " · " + " · ".join(notes)
 
 
+def shown(value, unit):
+    """Percentages are stored as fractions but printed as points: 0.245 is 24.5 %."""
+    if unit == "%":
+        return f"{round(float(value) * 100, 6):g} %"
+    return f"{value} {unit}".strip()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xbrl", action="store_true")
@@ -109,7 +116,7 @@ def main():
             )
             for target in reference.targets:
                 value = (
-                    f"{target['value']} {target['unit']}"
+                    shown(target['value'], target['unit'])
                     if "value" in target
                     else "nicht_berichtet"
                 )
@@ -134,7 +141,8 @@ def main():
                 )
                 lines.extend(
                     [
-                        f"- [ ] **{wrong['name']} · {wrong['value']} · {wrong['why']}**",
+                        f"- [ ] **{wrong['name']} · {shown(wrong['value'], wrong.get('unit', ''))} · "
+                        f"{wrong['why']}**",
                         f"  > {evidence or 'Fundstelle ausstehend'}",
                         f"  [Filing]({wrong.get('source', reference.source)})",
                         "",

@@ -298,7 +298,8 @@ async def evaluate(
                 row_label=wrong["row"],
                 quote=wrong.get("evidence", ""),
                 unit=wrong.get("unit"),
-                value=wrong["value"],
+                # verify() takes the printed figure: 0.261 as a fraction is 26.1 %.
+                value=round(wrong["value"] * 100, 6) if wrong.get("unit") == "%" else wrong["value"],
                 period=reference.period,
                 period_end=reference.period_end,
                 column=wrong.get("column", ""),
@@ -325,10 +326,9 @@ async def evaluate(
             absent = target.get("status") == "nicht_berichtet"
             outcome.reference_absent = absent
             if not absent:
-                expected_value = float(target["value"])
-                outcome.expected = (
-                    expected_value / 100 if target.get("unit") == "%" else expected_value
-                )
+                # Percentages are stored as fractions, like the normalized
+                # model value: 57.5 % is 0.575.
+                outcome.expected = float(target["value"])
             answer = by_name.get(name)
             if answer is not None:
                 outcome.row = answer.row
@@ -357,7 +357,7 @@ async def evaluate(
             outcome.status = evidence.status
             outcome.reason = evidence.reason
             for wrong in reference.must_not_confirm:
-                if wrong["name"] == name and wrong["value"] == answer.value:
+                if wrong["name"] == name and wrong["value"] in (answer.value, answer.base_value):
                     outcome.forbidden = True
                     outcome.reason = f"{outcome.reason} · {wrong['why']}".strip(" ·")
                     break

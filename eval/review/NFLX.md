@@ -24,28 +24,84 @@ Status `ungeprueft` · Accession `0001065280-26-000290`
   > Im Quartalsbericht nicht als reguläre Kennzahl ausgewiesen.
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
+- [ ] **Operating Margin · 34.6 %**
+  > Operating Margin | 28.2 | % | 24.5 | % | 32.3 | % | 33.4 | % | 34.6 | % | 26.0 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **UCAN: Revenue · 5628000000 USD**
+  > UCAN › Revenue | $ | 5,072 | $ | 5,339 | $ | 5,245 | $ | 5,432 | $ | 5,628 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **UCAN: F/X Neutral Y/Y Growth · 11 %**
+  > UCAN › F/X Neutral Y/Y % Growth | 17 | % | 18 | % | 14 | % | 10 | % | 11 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **EMEA: Revenue · 4107000000 USD**
+  > EMEA › Revenue | $ | 3,699 | $ | 3,873 | $ | 3,998 | $ | 4,034 | $ | 4,107 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **EMEA: F/X Neutral Y/Y Growth · 9 %**
+  > EMEA › F/X Neutral Y/Y % Growth | 15 | % | 15 | % | 12 | % | 11 | % | 9 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **LATAM: Revenue · 1603000000 USD**
+  > LATAM › Revenue | $ | 1,371 | $ | 1,418 | $ | 1,497 | $ | 1,584 | $ | 1,603 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **LATAM: F/X Neutral Y/Y Growth · 12 %**
+  > LATAM › F/X Neutral Y/Y % Growth | 20 | % | 20 | % | 18 | % | 16 | % | 12 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **APAC: Revenue · 1537000000 USD**
+  > APAC › Revenue | $ | 1,369 | $ | 1,421 | $ | 1,509 | $ | 1,510 | $ | 1,537 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **APAC: F/X Neutral Y/Y Growth · 15 %**
+  > APAC › F/X Neutral Y/Y % Growth | 20 | % | 19 | % | 19 | % | 18 | % | 15 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **UCAN: Revenue · 12874000000 USD · Konzernumsatz**
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **EMEA: Revenue · 12874000000 USD · Konzernumsatz**
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **LATAM: Revenue · 12874000000 USD · Konzernumsatz**
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **APAC: Revenue · 12874000000 USD · Konzernumsatz**
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
+- [ ] **Operating Margin · 26 % · Prognosespalte**
+  > Operating Margin | 28.2 | % | 24.5 | % | 32.3 | % | 33.4 | % | 34.6 | % | 26.0 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
+
 - [ ] **Revenue · 11510000000 · prior-year column of the same row**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Revenue · 13442000000 · forecast column of the same row**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442
+  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Operating Income · 3248000000 · prior-year column of the same row**
-  > Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500
+  > Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Net Income · 2547000000 · prior-year column of the same row**
-  > Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787
+  > Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Operating Income · 3500000000 · Prognose**
-  > Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500
+  > Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Net Income · 2787000000 · Prognose**
-  > Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787
+  > Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787 (summary table, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Diluted EPS · 0.67 · Prognose**
@@ -190,6 +246,78 @@ Status `ungeprueft` · Accession `0001065280-26-000033`
 
 - [ ] **Paid Memberships · nicht_berichtet**
   > Nicht als reguläre Kennzahl ausgewiesen.
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **Operating Margin · 24.5 %**
+  > Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **UCAN: Revenue · 5339000000 USD**
+  > UCAN › Revenue | $ | 4,517 | $ | 4,617 | $ | 4,929 | $ | 5,072 | $ | 5,339 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **UCAN: F/X Neutral Y/Y Growth · 18 %**
+  > UCAN › F/X Neutral Y/Y % Growth | 15 | % | 9 | % | 15 | % | 17 | % | 18 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **EMEA: Revenue · 3873000000 USD**
+  > EMEA › Revenue | $ | 3,288 | $ | 3,405 | $ | 3,538 | $ | 3,699 | $ | 3,873 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **EMEA: F/X Neutral Y/Y Growth · 15 %**
+  > EMEA › F/X Neutral Y/Y % Growth | 16 | % | 16 | % | 16 | % | 15 | % | 15 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **LATAM: Revenue · 1418000000 USD**
+  > LATAM › Revenue | $ | 1,230 | $ | 1,262 | $ | 1,307 | $ | 1,371 | $ | 1,418 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **LATAM: F/X Neutral Y/Y Growth · 20 %**
+  > LATAM › F/X Neutral Y/Y % Growth | 35 | % | 27 | % | 23 | % | 20 | % | 20 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **APAC: Revenue · 1421000000 USD**
+  > APAC › Revenue | $ | 1,212 | $ | 1,259 | $ | 1,305 | $ | 1,369 | $ | 1,421 (Regional Breakdown, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **APAC: F/X Neutral Y/Y Growth · 19 %**
+  > APAC › F/X Neutral Y/Y % Growth | 24 | % | 26 | % | 23 | % | 20 | % | 19 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 17 %**
+  > (+17% on a foreign exchange (F/X) neutral basis)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **Free Cash Flow · 1872000000 USD**
+  > Free Cash Flow | $ | 1,378 | $ | 2,661 | $ | 2,267 | $ | 2,660 | $ | 1,872 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 18 % · 18 % ist das berichtete Wachstum vor Währungsbereinigung**
+  > Q4 revenue grew 18% year over year (+17% on a foreign exchange (F/X) neutral basis)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **UCAN: Revenue · 12051000000 USD · Konzernumsatz**
+  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **EMEA: Revenue · 12051000000 USD · Konzernumsatz**
+  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **LATAM: Revenue · 12051000000 USD · Konzernumsatz**
+  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **APAC: Revenue · 12051000000 USD · Konzernumsatz**
+  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **Operating Margin · 32.1 % · Prognosespalte**
+  > Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
+
+- [ ] **EMEA: Revenue · 1417939000 USD · LATAM-Wert aus der Tausender-Tabelle**
+  > LATAM | 1,417,939 | (1,052) | 27,711 | 1,444,598
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
 - [ ] **Revenue · 10247000000.0 · Vorjahr**

@@ -304,7 +304,7 @@ def test_document_cache_can_select_the_nflx_exhibit_from_submissions(tmp_path):
     assert documents[reference.key] == html("NFLX")
 
 
-def test_evaluate_compares_percentage_points_with_normalized_value(monkeypatch):
+def test_evaluate_compares_percentage_fraction_with_normalized_value(monkeypatch):
     from dataclasses import replace
 
     import harness
@@ -312,7 +312,7 @@ def test_evaluate_compares_percentage_points_with_normalized_value(monkeypatch):
     from fundterm.kpi.extract import KpiValue
 
     reference = next(item for item in load_references() if item.ticker == "NFLX")
-    target = {"name": "Operating Margin", "value": 34.6, "unit": "%"}
+    target = {"name": "Operating Margin", "value": 0.346, "unit": "%"}
     reference = replace(reference, targets=[target])
 
     async def extract(*args, **kwargs):

@@ -8,7 +8,7 @@ Status `ungeprueft` · Accession `0001628280-26-065582`
   > Net interest income was $27.1 billion, up 13%.
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026065582/a3q26erfexhibit991narrative.htm)
 
-- [ ] **Standardized CET1 Capital Ratio · 0.139 %**
+- [ ] **Standardized CET1 Capital Ratio · 13.9 %**
   > Basel III common equity Tier 1 capital3 of $304 billion, Standardized ratio3 of 13.9% and Advanced ratio3 of 14.1%
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026065582/a3q26erfexhibit991narrative.htm)
 
@@ -24,7 +24,7 @@ Status `ungeprueft` · Accession `0001628280-26-048078`
   > Net interest income was $25.6 billion, up 10%.
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026048078/a2q26erfexhibit991narrative.htm)
 
-- [ ] **Standardized CET1 Capital Ratio · 0.141 %**
+- [ ] **Standardized CET1 Capital Ratio · 14.1 %**
   > Basel III common equity Tier 1 capital3 of $303 billion, Standardized ratio3 of 14.1% and Advanced ratio3 of 14.2%
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026048078/a2q26erfexhibit991narrative.htm)
 
@@ -40,7 +40,7 @@ Status `ungeprueft` · Accession `0001628280-26-024990`
   > Net interest income was $25.5 billion, up 9%.
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026024990/a1q26erfexhibit991narrative.htm)
 
-- [ ] **Standardized CET1 Capital Ratio · 0.143 %**
+- [ ] **Standardized CET1 Capital Ratio · 14.3 %**
   > Basel III common equity Tier 1 capital3 of $291 billion, Standardized ratio3 of 14.3% and Advanced ratio3 of 14.1%
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026024990/a1q26erfexhibit991narrative.htm)
 
@@ -56,7 +56,7 @@ Status `ungeprueft` · Accession `0001628280-26-001902`
   > Net interest income was $25.1 billion, up 7%.
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfexhibit991narrative.htm)
 
-- [ ] **Standardized CET1 Capital Ratio · 0.145 %**
+- [ ] **Standardized CET1 Capital Ratio · 14.5 %**
   > Basel III common equity Tier 1 capital3 of $288 billion, Standardized ratio3 of 14.5% and Advanced ratio3 of 14.1%
   [Filing](https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfexhibit991narrative.htm)
 

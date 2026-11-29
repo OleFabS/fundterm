@@ -28,32 +28,41 @@ periods:
     status: nicht_berichtet
     reason: Im Quartalsbericht nicht als reguläre Kennzahl ausgewiesen.
   - name: Operating Margin
-    value: 34.6
+    value: 0.346
     unit: "%"
+    evidence: "Operating Margin | 28.2 | % | 24.5 | % | 32.3 | % | 33.4 | % | 34.6 | % | 26.0 | %"
   - name: "UCAN: Revenue"
     value: 5628000000
     unit: USD
+    evidence: UCAN › Revenue | $ | 5,072 | $ | 5,339 | $ | 5,245 | $ | 5,432 | $ | 5,628 (Regional Breakdown, in millions)
   - name: "UCAN: F/X Neutral Y/Y Growth"
-    value: 11
+    value: 0.11
     unit: "%"
+    evidence: "UCAN › F/X Neutral Y/Y % Growth | 17 | % | 18 | % | 14 | % | 10 | % | 11 | %"
   - name: "EMEA: Revenue"
     value: 4107000000
     unit: USD
+    evidence: EMEA › Revenue | $ | 3,699 | $ | 3,873 | $ | 3,998 | $ | 4,034 | $ | 4,107 (Regional Breakdown, in millions)
   - name: "EMEA: F/X Neutral Y/Y Growth"
-    value: 9
+    value: 0.09
     unit: "%"
+    evidence: "EMEA › F/X Neutral Y/Y % Growth | 15 | % | 15 | % | 12 | % | 11 | % | 9 | %"
   - name: "LATAM: Revenue"
     value: 1603000000
     unit: USD
+    evidence: LATAM › Revenue | $ | 1,371 | $ | 1,418 | $ | 1,497 | $ | 1,584 | $ | 1,603 (Regional Breakdown, in millions)
   - name: "LATAM: F/X Neutral Y/Y Growth"
-    value: 12
+    value: 0.12
     unit: "%"
+    evidence: "LATAM › F/X Neutral Y/Y % Growth | 20 | % | 20 | % | 18 | % | 16 | % | 12 | %"
   - name: "APAC: Revenue"
     value: 1537000000
     unit: USD
+    evidence: APAC › Revenue | $ | 1,369 | $ | 1,421 | $ | 1,509 | $ | 1,510 | $ | 1,537 (Regional Breakdown, in millions)
   - name: "APAC: F/X Neutral Y/Y Growth"
-    value: 15
+    value: 0.15
     unit: "%"
+    evidence: "APAC › F/X Neutral Y/Y % Growth | 20 | % | 19 | % | 19 | % | 18 | % | 15 | %"
   must_not_confirm:
   - name: "UCAN: Revenue"
     value: 12874000000
@@ -61,54 +70,67 @@ periods:
     row: Revenue
     column: "Q3'26"
     why: Konzernumsatz
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: "EMEA: Revenue"
     value: 12874000000
     unit: USD
     row: Revenue
     column: "Q3'26"
     why: Konzernumsatz
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: "LATAM: Revenue"
     value: 12874000000
     unit: USD
     row: Revenue
     column: "Q3'26"
     why: Konzernumsatz
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: "APAC: Revenue"
     value: 12874000000
     unit: USD
     row: Revenue
     column: "Q3'26"
     why: Konzernumsatz
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: Operating Margin
-    value: 26.0
+    value: 0.26
     unit: "%"
     row: Operating Margin
     column: "Q4'26 Forecast"
     why: Prognosespalte
+    evidence: "Operating Margin | 28.2 | % | 24.5 | % | 32.3 | % | 33.4 | % | 34.6 | % | 26.0 | %"
   - name: Revenue
     value: 11510000000
     why: prior-year column of the same row
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: Revenue
     value: 13442000000
     why: forecast column of the same row
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
   - name: Operating Income
     value: 3248000000
     why: prior-year column of the same row
+    evidence: Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500 (summary table, in millions)
   - name: Net Income
     value: 2547000000
     why: prior-year column of the same row
+    evidence: Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787 (summary table, in millions)
   - name: Operating Income
     value: 3500000000
     why: Prognose
+    evidence: Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500 (summary table, in millions)
   - name: Net Income
     value: 2787000000
     why: Prognose
+    evidence: Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787 (summary table, in millions)
   - name: Diluted EPS
     value: 0.67
     why: Prognose
+    evidence: Diluted EPS | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.87 | $ | 0.67
   - name: Diluted EPS
     value: 0.59
     why: Vorjahr
+    evidence: Diluted EPS | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.87 | $ | 0.67
   period_end: '2026-09-30'
 - period: Q2'26
   period_end: '2026-06-30'
@@ -252,44 +274,55 @@ periods:
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
   - name: Operating Margin
-    value: 24.5
+    value: 0.245
     unit: "%"
+    evidence: "Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %"
   - name: "UCAN: Revenue"
     value: 5339000000
     unit: USD
+    evidence: UCAN › Revenue | $ | 4,517 | $ | 4,617 | $ | 4,929 | $ | 5,072 | $ | 5,339 (Regional Breakdown, in millions)
   - name: "UCAN: F/X Neutral Y/Y Growth"
-    value: 18
+    value: 0.18
     unit: "%"
+    evidence: "UCAN › F/X Neutral Y/Y % Growth | 15 | % | 9 | % | 15 | % | 17 | % | 18 | %"
   - name: "EMEA: Revenue"
     value: 3873000000
     unit: USD
+    evidence: EMEA › Revenue | $ | 3,288 | $ | 3,405 | $ | 3,538 | $ | 3,699 | $ | 3,873 (Regional Breakdown, in millions)
   - name: "EMEA: F/X Neutral Y/Y Growth"
-    value: 15
+    value: 0.15
     unit: "%"
+    evidence: "EMEA › F/X Neutral Y/Y % Growth | 16 | % | 16 | % | 16 | % | 15 | % | 15 | %"
   - name: "LATAM: Revenue"
     value: 1418000000
     unit: USD
+    evidence: LATAM › Revenue | $ | 1,230 | $ | 1,262 | $ | 1,307 | $ | 1,371 | $ | 1,418 (Regional Breakdown, in millions)
   - name: "LATAM: F/X Neutral Y/Y Growth"
-    value: 20
+    value: 0.2
     unit: "%"
+    evidence: "LATAM › F/X Neutral Y/Y % Growth | 35 | % | 27 | % | 23 | % | 20 | % | 20 | %"
   - name: "APAC: Revenue"
     value: 1421000000
     unit: USD
+    evidence: APAC › Revenue | $ | 1,212 | $ | 1,259 | $ | 1,305 | $ | 1,369 | $ | 1,421 (Regional Breakdown, in millions)
   - name: "APAC: F/X Neutral Y/Y Growth"
-    value: 19
+    value: 0.19
     unit: "%"
+    evidence: "APAC › F/X Neutral Y/Y % Growth | 24 | % | 26 | % | 23 | % | 20 | % | 19 | %"
   - name: F/X Neutral Y/Y Growth
-    value: 17
+    value: 0.17
     unit: "%"
+    evidence: "(+17% on a foreign exchange (F/X) neutral basis)"
   - name: Free Cash Flow
     value: 1872000000
     unit: USD
+    evidence: Free Cash Flow | $ | 1,378 | $ | 2,661 | $ | 2,267 | $ | 2,660 | $ | 1,872 (summary table, in millions)
   must_not_confirm:
   - name: F/X Neutral Y/Y Growth
-    value: 18
+    value: 0.18
     unit: "%"
     row: ""
-    evidence: Q4 revenue grew 18% year over year (+17% on foreign exchange (F/X) neutral basis)
+    evidence: Q4 revenue grew 18% year over year (+17% on a foreign exchange (F/X) neutral basis)
     why: 18 % ist das berichtete Wachstum vor Währungsbereinigung
   - name: "UCAN: Revenue"
     value: 12051000000
@@ -297,30 +330,35 @@ periods:
     row: Revenue
     column: "Q4'25"
     why: Konzernumsatz
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
   - name: "EMEA: Revenue"
     value: 12051000000
     unit: USD
     row: Revenue
     column: "Q4'25"
     why: Konzernumsatz
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
   - name: "LATAM: Revenue"
     value: 12051000000
     unit: USD
     row: Revenue
     column: "Q4'25"
     why: Konzernumsatz
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
   - name: "APAC: Revenue"
     value: 12051000000
     unit: USD
     row: Revenue
     column: "Q4'25"
     why: Konzernumsatz
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
   - name: Operating Margin
-    value: 32.1
+    value: 0.321
     unit: "%"
     row: Operating Margin
     column: "Q1'26 Forecast"
     why: Prognosespalte
+    evidence: "Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %"
   - name: "EMEA: Revenue"
     value: 1417939000
     unit: USD

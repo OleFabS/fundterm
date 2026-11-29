@@ -16,7 +16,7 @@ Status `ungeprueft` · Accession `0001628280-26-065813`
   > Net income | 2,918 | 4,960
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm)
 
-- [ ] **Gross margin · 0.575 %**
+- [ ] **Gross margin · 57.5 %**
   > Gross margin (%) | 54.0 | 57.5
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm)
 
@@ -48,7 +48,7 @@ Status `ungeprueft` · Accession `0001628280-26-048235`
   > Gross profit | 4,645 | 5,035
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm)
 
-- [ ] **Gross margin · 0.54 %**
+- [ ] **Gross margin · 54 %**
   > Gross margin (%) | 53.0 | 54.0
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm)
 
@@ -84,7 +84,7 @@ Status `ungeprueft` · Accession `0001628280-26-025147`
   > Gross profit | 5,068 | 4,645
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026025147/pressreleasefinancialresul.htm)
 
-- [ ] **Gross margin · 0.53 %**
+- [ ] **Gross margin · 53 %**
   > Gross margin (%) | 52.2 | 53.0
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026025147/pressreleasefinancialresul.htm)
 
@@ -120,7 +120,7 @@ Status `ungeprueft` · Accession `0001628280-26-003701`
   > Gross profit | 3,880 | 5,068 | 14,492 | 17,258
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026003701/pressreleasefinancialresul.htm)
 
-- [ ] **Gross margin · 0.522 %**
+- [ ] **Gross margin · 52.2 %**
   > Gross margin (%) | 51.6 | 52.2 | 51.3 | 52.8
   [Filing](https://www.sec.gov/Archives/edgar/data/937966/000162828026003701/pressreleasefinancialresul.htm)
 
