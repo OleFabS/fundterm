@@ -81,6 +81,7 @@ def fixture_client(tmp_path):
         return {
             "cik": int(cik),
             "name": COMPANIES[cik],
+            "fiscalYearEnd": state.get("fiscal_year_end"),
             "filings": {"recent": recent, "files": files},
         }
 
@@ -126,6 +127,36 @@ def test_company_served_from_cache_within_window(fixture_client):
     before = len(calls)
     assert client.get("/api/company/NFLX").status_code == 200
     assert len(calls) == before
+
+
+def test_financials_refresh_a_fresh_cache_with_old_fiscal_labels(fixture_client):
+    client, calls, state = fixture_client
+    state["fiscal_year_end"] = "1231"
+    annual = state["facts"]["facts"]["us-gaap"]["Revenues"]["units"]["USD"][0]
+    annual.update(start="2024-12-29", end="2026-01-02")
+    assert client.get("/api/company/NFLX").status_code == 200
+    repo = client.app.state.company_service.repo
+    cik = NFLX.zfill(10)
+    cached = repo.get("company", cik)
+    repo.put(
+        "company",
+        cik,
+        {
+            **cached.value,
+            "financials_version": 4,
+            "financials": {"values": [{"fiscal_year": 2026}]},
+        },
+        "SEC",
+        now=state["now"],
+    )
+
+    repo.put("facts_pending", cik, True, "SEC", now=state["now"])
+
+    response = client.get("/api/company/NFLX/financials")
+    assert response.status_code == 200
+    assert count(calls, "/companyfacts/") == 2
+    assert {row["fiscal_year"] for row in response.json()["values"]} == {2025}
+    assert repo.get("company", cik).value["financials_version"] == 5
 
 
 def test_company_refreshes_facts_only_after_new_financial_filing(fixture_client):

@@ -157,4 +157,4 @@ def test_annual_filing_near_new_year_uses_the_nominal_fiscal_close():
     annual_dates = {"2026-01-02"}
     assert fiscal_year_end_period("2026-01-02", "1231", annual_dates) == "2025-Q4"
     assert fiscal_year_end_period("2026-01-02", "", annual_dates) == "2026-Q4"
-    assert fiscal_year_end_period("2026-01-02", "0830", annual_dates) == ""
+    assert fiscal_year_end_period("2026-01-02", "0830", annual_dates) == "2026-Q4"

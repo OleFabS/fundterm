@@ -20,7 +20,7 @@ from fundterm.services.news import news_providers
 
 COMPANY_TTL = 900
 FACTS_RETRY_TTL = 60
-FINANCIALS_VERSION = 4
+FINANCIALS_VERSION = 5
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
@@ -125,7 +125,7 @@ class CompanyService:
         }
 
     async def _refresh(self, cik: str, cached: Cached | None) -> dict:
-        if cached is not None:
+        if cached is not None and cached.value.get("financials_version") == FINANCIALS_VERSION:
             pending = await asyncio.to_thread(
                 self.repo.get, "facts_pending", cik, ttl=FACTS_RETRY_TTL, now=self.clock()
             )
@@ -147,11 +147,7 @@ class CompanyService:
         else:
             facts = await self._facts(cik, stored=stored)
             if not stored:
-                known = (
-                    set(cached.value.get("filing_accessions", []))
-                    if cached and cached.value.get("financials_version") == FINANCIALS_VERSION
-                    else set()
-                )
+                known = set(cached.value.get("filing_accessions", [])) if cached else set()
                 expected = next(
                     (
                         row["accessionNumber"]

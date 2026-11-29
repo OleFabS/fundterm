@@ -170,3 +170,26 @@ def test_january_and_august_closes_keep_their_calendar_fiscal_years():
         start = (date.fromisoformat(finish) - timedelta(weeks=52) + timedelta(days=1)).isoformat()
         data = payload({"Revenues": [fact(start, finish, 100)]})
         assert normalize(data, nominal_close) == normalize(data)
+
+
+def test_historical_quarters_survive_a_fiscal_year_end_change():
+    data = payload(
+        {
+            "Revenues": [
+                fact("2023-07-01", "2023-09-30", 25),
+                fact("2023-10-01", "2023-12-31", 25),
+                fact("2024-01-01", "2024-03-31", 25),
+                fact("2024-04-01", "2024-06-30", 25),
+                fact("2023-07-01", "2024-06-30", 100),
+                fact("2025-01-01", "2025-12-31", 120),
+            ],
+        }
+    )
+    rows = normalize(data, "1231")
+    assert [
+        (row["fiscal_year"], row["fiscal_quarter"])
+        for row in rows
+        if row["period"] == "quarter" and row["end"] <= "2024-06-30"
+    ] == [(2024, quarter) for quarter in range(1, 5)]
+    assert fiscal_year_end_period("2024-06-30", "1231", {"2024-06-30"}) == "2024-Q4"
+    assert fiscal_year_end_period("2024-06-30", "0230", {"2024-06-30"}) == ""

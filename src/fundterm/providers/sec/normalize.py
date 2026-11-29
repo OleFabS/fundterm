@@ -40,12 +40,20 @@ def quarter_of(days: int) -> int:
 
 
 def nominal_fiscal_year(end: date, fiscal_year_end: str = "") -> int | None:
-    """Find the nominal closing year within a week of the actual close."""
+    """Use the nominal closing year when the dates are within a week."""
     if not fiscal_year_end:
         return end.year
-    if len(fiscal_year_end) != 4 or not fiscal_year_end.isascii() or not fiscal_year_end.isdecimal():
+    if (
+        len(fiscal_year_end) != 4
+        or not fiscal_year_end.isascii()
+        or not fiscal_year_end.isdecimal()
+    ):
         return None
     month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    try:
+        date(2000, month, day)  # Validate MMDD in a leap year.
+    except ValueError:
+        return None
     for year in (end.year - 1, end.year, end.year + 1):
         try:
             close = date(year, month, day)
@@ -53,7 +61,7 @@ def nominal_fiscal_year(end: date, fiscal_year_end: str = "") -> int | None:
             continue
         if abs((end - close).days) <= 7:
             return year
-    return None
+    return end.year
 
 
 def fiscal_period(
