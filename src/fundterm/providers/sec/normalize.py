@@ -39,8 +39,25 @@ def quarter_of(days: int) -> int:
     return min(4, max(1, round(days / 91)))
 
 
+def nominal_fiscal_year(end: date, fiscal_year_end: str = "") -> int | None:
+    """Find the nominal closing year within a week of the actual close."""
+    if not fiscal_year_end:
+        return end.year
+    if len(fiscal_year_end) != 4 or not fiscal_year_end.isascii() or not fiscal_year_end.isdecimal():
+        return None
+    month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    for year in (end.year - 1, end.year, end.year + 1):
+        try:
+            close = date(year, month, day)
+        except ValueError:
+            continue
+        if abs((end - close).days) <= 7:
+            return year
+    return None
+
+
 def fiscal_period(
-    row: dict, anchors: list[tuple[str, str]]
+    row: dict, anchors: list[tuple[str, str]], fiscal_year_end: str = ""
 ) -> tuple[int | None, int | None, str | None]:
     end = date.fromisoformat(row["end"])
     candidates = [
@@ -51,7 +68,8 @@ def fiscal_period(
     if candidates:
         start, finish = candidates[0]
         quarter = quarter_of((end - date.fromisoformat(start)).days + 1)
-        return date.fromisoformat(finish).year, quarter, finish
+        close = date.fromisoformat(finish)
+        return nominal_fiscal_year(close, fiscal_year_end), quarter, finish
     previous = [
         (start, finish)
         for start, finish in anchors
@@ -60,11 +78,13 @@ def fiscal_period(
     if previous:
         _, finish = max(previous, key=lambda anchor: anchor[1])
         elapsed = (end - date.fromisoformat(finish)).days
-        return date.fromisoformat(finish).year + 1, quarter_of(elapsed), None
+        close = date.fromisoformat(finish)
+        year = nominal_fiscal_year(close, fiscal_year_end)
+        return year + 1 if year is not None else None, quarter_of(elapsed), None
     return None, None, None
 
 
-def normalize(payload: dict) -> list[dict[str, Any]]:
+def normalize(payload: dict, fiscal_year_end: str = "") -> list[dict[str, Any]]:
     all_facts = payload.get("facts", {})
     anchor_counts: Counter[tuple[str, str]] = Counter()
     selected: list[dict] = []
@@ -120,7 +140,7 @@ def normalize(payload: dict) -> list[dict[str, Any]]:
     def add(row: dict) -> None:
         key = (row["metric"], row["unit"], row["start"], row["end"], row["period"])
         row = {k: v for k, v in row.items() if k not in {"rank", "kind"}}
-        year, quarter, year_end = fiscal_period(row, anchors)
+        year, quarter, year_end = fiscal_period(row, anchors, fiscal_year_end)
         row.update(
             fiscal_year=year,
             fiscal_quarter=quarter if row["period"] in {"quarter", "instant"} else None,

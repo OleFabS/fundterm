@@ -1,3 +1,6 @@
+from datetime import date, timedelta
+
+from fundterm.kpi.documents import fiscal_year_end_period
 from fundterm.providers.sec.normalize import normalize
 
 
@@ -132,3 +135,38 @@ def test_quarter_derivation_requires_same_tag_and_unit():
 
     for data in (different_tag, different_unit):
         assert not any(row["derived"] for row in normalize(data))
+
+
+def test_52_53_week_fiscal_year_matches_annual_filing():
+    revenues = [
+        fact("2023-12-31", "2024-12-28", 100),
+        fact("2024-12-29", "2025-03-29", 25),
+        fact("2025-03-30", "2025-06-28", 25),
+        fact("2025-06-29", "2025-09-27", 25),
+        fact("2025-09-28", "2026-01-02", 25),
+        fact("2024-12-29", "2026-01-02", 100),
+    ]
+    annual_dates = {"2024-12-28", "2026-01-02"}
+    assert fiscal_year_end_period("2024-12-28", "1231", annual_dates) == "2024-Q4"
+    for facts in (revenues, revenues[:-1]):
+        rows = normalize(payload({"Revenues": facts}), "1231")
+        assert {row["fiscal_year"] for row in rows if row["period"] == "annual"} == (
+            {2024, 2025} if facts is revenues else {2024}
+        )
+        assert {
+            f"{row['fiscal_year']}-Q{row['fiscal_quarter']}"
+            for row in rows
+            if row["period"] == "quarter"
+        } == {"2025-Q1", "2025-Q2", "2025-Q3", "2025-Q4"}
+    assert fiscal_year_end_period("2026-01-02", "1231", annual_dates) == "2025-Q4"
+
+
+
+def test_january_and_august_closes_keep_their_calendar_fiscal_years():
+    # WMT, NVDA and COST actual annual reporting dates.
+    for finish, nominal_close in (
+        ("2026-01-31", "0131"), ("2026-01-25", "0129"), ("2025-08-31", "0830")
+    ):
+        start = (date.fromisoformat(finish) - timedelta(weeks=52) + timedelta(days=1)).isoformat()
+        data = payload({"Revenues": [fact(start, finish, 100)]})
+        assert normalize(data, nominal_close) == normalize(data)

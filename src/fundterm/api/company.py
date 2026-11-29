@@ -65,7 +65,10 @@ async def company_financials(ticker: str, request: Request) -> dict:
             **freshness(result),
             "quarterly_note": "Yahoo-Quartalswerte nicht verfügbar.",
         }
-    return {**with_quarterly(sec, quarterly), **freshness(result)}
+    return {
+        **with_quarterly(sec, quarterly, result.get("fiscal_year_end") or ""),
+        **freshness(result),
+    }
 
 
 @router.get("/company/{ticker}/filings")

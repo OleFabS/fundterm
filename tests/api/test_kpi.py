@@ -479,7 +479,8 @@ def test_service_stores_percentages_as_fractions_for_both_statuses(tmp_path):
         repo.close()
 
 
-def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path):
+@pytest.mark.parametrize("conflict", [False, True])
+def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path, conflict):
     from fundterm.db.repo import Repository
     from fundterm.providers.sec.client import SecClient
 
@@ -490,6 +491,16 @@ def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path):
         "909832",
         {
             "fiscal_year_end": "0830",
+            "financials": {
+                "values": [
+                    {
+                        "period": "quarter",
+                        "fiscal_year": 2026 if conflict else 2025,
+                        "fiscal_quarter": 4,
+                        "end": "2025-08-31",
+                    }
+                ],
+            },
             "filings": [
                 {
                     "form": "10-K",
@@ -528,9 +539,16 @@ def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path):
     )
     asyncio.run(KpiService(repo, sec).run(job, model))
     rows = repo.kpi_values("909832")
-    assert len(rows) == 1
-    assert rows[0]["period"] == "2025-Q4"
-    assert rows[0]["status"] == "bestaetigt"
-    assert rows[0]["value"] == 0.057
+    if conflict:
+        assert rows == []
+        assert any(
+            "Dokument meldet 2025-Q4, Finanzdaten melden 2026-Q4" in error
+            for error in job.errors
+        )
+    else:
+        assert len(rows) == 1
+        assert rows[0]["period"] == "2025-Q4"
+        assert rows[0]["status"] == "bestaetigt"
+        assert rows[0]["value"] == 0.057
     asyncio.run(sec.close())
     repo.close()

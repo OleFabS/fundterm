@@ -136,9 +136,17 @@ class KpiService:
             if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
                 continue
             label, column, end = document_period(document)
-            if not label and filing.base_form in {"10-Q", "10-K"}:
+            if not end and filing.base_form in {"10-Q", "10-K"}:
                 end = filing.report_date
             period = fiscal_ends.get(end)
+            reported_period = fiscal_quarter(label) or label
+            explicit_label = reported_period and (not column or fiscal_quarter(column))
+            if explicit_label and period and reported_period != period:
+                job.errors.append(
+                    f"{filing.accession}: Dokument meldet {reported_period}, "
+                    f"Finanzdaten melden {period} für {end}."
+                )
+                continue
             if filing.base_form == "10-K":
                 period = fiscal_year_end_period(end, fiscal_year_end, annual_dates)
                 if not period:
@@ -151,10 +159,8 @@ class KpiService:
                     }
                     if len(years) == 1:
                         period = f"{years.pop()}-Q4"
-            elif label and end and not column:
-                period = label
             else:
-                period = period or fiscal_quarter(label) or label
+                period = period or reported_period
             if not period and filing.base_form == "10-Q" and end:
                 period = quarter_end_of(end)
             if not period or period in found or (requested and period not in requested):

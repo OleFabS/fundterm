@@ -20,7 +20,7 @@ from fundterm.services.news import news_providers
 
 COMPANY_TTL = 900
 FACTS_RETRY_TTL = 60
-FINANCIALS_VERSION = 3
+FINANCIALS_VERSION = 4
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
@@ -179,7 +179,9 @@ class CompanyService:
                 now = self.clock()
                 await asyncio.to_thread(self.repo.save_facts, cik, facts, now=now)
                 await asyncio.to_thread(self.repo.put, "companyfacts", cik, facts, "SEC", now=now)
-            normalized = await asyncio.to_thread(financials, facts, foreign)
+            normalized = await asyncio.to_thread(
+            financials, facts, foreign, submissions.get("fiscalYearEnd") or ""
+        )
         now = self.clock()
         result = {
             "cik": cik,

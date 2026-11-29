@@ -1,8 +1,8 @@
 from fundterm.providers.sec.normalize import fiscal_period, normalize
 
 
-def financials(payload: dict, foreign: bool) -> dict:
-    rows = normalize(payload)
+def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
+    rows = normalize(payload, fiscal_year_end)
     if foreign:
         annual_ends = {row["end"] for row in rows if row["period"] == "annual"}
         rows = [
@@ -22,7 +22,7 @@ def financials(payload: dict, foreign: bool) -> dict:
     }
 
 
-def with_quarterly(sec: dict, yahoo: dict) -> dict:
+def with_quarterly(sec: dict, yahoo: dict, fiscal_year_end: str = "") -> dict:
     anchors = sorted(
         {
             (row["start"], row["end"])
@@ -32,7 +32,7 @@ def with_quarterly(sec: dict, yahoo: dict) -> dict:
     )
     quarterly = []
     for row in yahoo["values"]:
-        year, quarter, year_end = fiscal_period(row, anchors)
+        year, quarter, year_end = fiscal_period(row, anchors, fiscal_year_end)
         quarterly.append(
             {
                 **row,

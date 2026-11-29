@@ -32,6 +32,7 @@ from fundterm.kpi.text import (
 )
 from fundterm.providers.sec.client import SecClient
 from fundterm.services.company import base_form
+from fundterm.providers.sec.normalize import nominal_fiscal_year
 
 RESULTS_FORMS = {"8-K"}
 PERIODIC_FORMS = {"10-Q", "10-K", "20-F"}
@@ -339,21 +340,14 @@ def fiscal_year_end_period(
     end: str, fiscal_year_end: str, annual_dates: set[str]
 ) -> str:
     """Match an annual filing date to the nominal fiscal close."""
-    if end not in annual_dates or not re.fullmatch(r"\d{4}", fiscal_year_end):
+    if end not in annual_dates:
         return ""
     try:
         day = date.fromisoformat(end)
     except ValueError:
         return ""
-    month, day_of_month = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
-    for year in (day.year - 1, day.year, day.year + 1):
-        try:
-            scheduled = date(year, month, day_of_month)
-        except ValueError:
-            continue
-        if abs((day - scheduled).days) <= 7:
-            return f"{year}-Q4"
-    return ""
+    year = nominal_fiscal_year(day, fiscal_year_end)
+    return f"{year}-Q4" if year is not None else ""
 
 
 YEAR = re.compile(r"(?:19|20)\d{2}")
