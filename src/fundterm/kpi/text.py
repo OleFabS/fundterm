@@ -69,6 +69,10 @@ CELL_SEPARATOR = " | "
 LABEL_FOOTNOTE = re.compile(r"\s*\(\d+\)\s*$")
 ORDINAL_QUARTERS = ("first", "second", "third", "fourth")
 ORDINAL_QUARTER = r"(?:first|second|third|fourth)[ -]quarter"
+WEEK_COUNT = r"\d+|four|five|twelve|sixteen|twenty[ -]four|thirty[ -]six|fifty[ -](?:two|three)"
+WEEK_DURATION = re.compile(rf"\b(?P<weeks>{WEEK_COUNT})[ -]weeks?\b", re.IGNORECASE)
+QUARTER_WEEKS = {"12", "16", "twelve", "sixteen"}
+WEEK_COLUMN = rf"(?:{WEEK_COUNT})[ -]weeks?(?: ended)?"
 PERIOD = re.compile(
     r"(?:"
     r"FY\s*\d{2,4}"
@@ -76,8 +80,9 @@ PERIOD = re.compile(
     rf"|{ORDINAL_QUARTER}\s+(?:19|20)\d{{2}}"
     r"|[1-4]Q\d{2}"
     r"|(?:19|20)\d{2}"
+    rf"|{WEEK_COLUMN}(?: .+)?"
     r"|(?:January|February|March|April|May|June|July|August|September|October|November|December)"
-    r"\s+\d{1,2},?"
+    r"\s+\d{1,2},?(?:\s*(?:19|20)\d{2})?"
     r")",
     re.IGNORECASE,
 )

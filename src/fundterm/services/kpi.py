@@ -20,6 +20,7 @@ from fundterm.kpi.documents import (
     earnings_filings,
     fetch_document,
     fiscal_quarter,
+    fiscal_year_end_period,
     quarter_end_of,
 )
 from fundterm.kpi.extract import PROMPT_VERSION, extract
@@ -104,8 +105,23 @@ class KpiService:
             and row.get("fiscal_year")
             and row.get("fiscal_quarter")
         }
+        annual_dates = {
+            row["reportDate"]
+            for row in company.get("filings", [])
+            if row.get("form") == "10-K" and row.get("reportDate")
+        }
+        fiscal_year_end = company.get("fiscal_year_end") or ""
         found: set[str] = set()
-        for filing in earnings_filings(company.get("filings", []), limit=count * 3):
+        filings = earnings_filings(company.get("filings", []), limit=count * 3)
+        # The Q4 release is usually filed before the corresponding annual report.
+        # Rank the 10-K by its reporting date so the quarterly exhibit wins.
+        filings.sort(
+            key=lambda filing: (
+                (filing.report_date or filing.filed) if filing.base_form == "10-K" else filing.filed
+            ),
+            reverse=True,
+        )
+        for filing in filings:
             try:
                 documents = await self.sec.filing_documents(job.cik, filing.accession)
                 source = choose_document(filing, documents)
@@ -119,9 +135,14 @@ class KpiService:
             if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
                 continue
             label, column, end = document_period(document)
-            period = fiscal_ends.get(end) or fiscal_quarter(label) or label
-            if not period and filing.base_form == "10-Q" and filing.report_date:
-                period = fiscal_ends.get(filing.report_date) or quarter_end_of(filing.report_date)
+            if not label and filing.base_form in {"10-Q", "10-K"}:
+                end = filing.report_date
+            period = fiscal_ends.get(end)
+            if not period and (filing.base_form == "10-K" or label.endswith("-Q4")):
+                period = fiscal_year_end_period(end, fiscal_year_end, annual_dates)
+            period = period or fiscal_quarter(label) or label
+            if not period and filing.base_form == "10-Q" and end:
+                period = quarter_end_of(end)
             if not period or period in found or (requested and period not in requested):
                 continue
             found.add(period)
@@ -224,6 +245,7 @@ class KpiService:
                 value=answer.value or 0.0,
                 period=period,
                 period_end=end,
+                require_quarterly_prose=source.form == "10-K",
                 column=answer.column or header_column,
                 xbrl_value=self._xbrl(job.cik, answer.name, period),
             )

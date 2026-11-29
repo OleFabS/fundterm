@@ -61,3 +61,15 @@ def test_cost_proposal_selects_quarterly_release_and_marks_retail_fallback():
 
 def test_default_template_contains_operating_metrics():
     assert ("Customers", "Anzahl") in template_for(None, "Unknown Company")
+
+
+def test_proposal_normalizes_model_units():
+    from fundterm.kpi.propose import normalize_unit
+
+    assert normalize_unit("USD billions") == "USD"
+    assert normalize_unit("USD trillion") == "USD"
+    assert normalize_unit("EUR (millions)") == "EUR"
+    assert normalize_unit("count") == "Anzahl"
+    assert normalize_unit("%") == "%"
+    assert normalize_unit("basis points") == "bps"
+    assert normalize_unit("barrels per day") is None

@@ -14,6 +14,8 @@ from fundterm.providers.sec.client import SecClient
 FIXTURES = Path(__file__).parents[1] / "tests" / "fixtures" / "filings"
 # Bind offline fixtures to their exact SEC accession and exhibit.
 FIXTURE_NAMES = {
+    ("0000909832-25-000093", "costex9918-k92525.htm"): "cost_q4_ex991.htm",
+    ("0000909832-26-000046", "costex9918-k52826.htm"): "cost_q3_ex991.htm",
     ("0001065280-26-000290", "ex991_q326.htm"): "nflx_ex991.htm",
     ("0001543151-26-000039", "uberq326earningspressrelea.htm"): "uber_ex991.htm",
     ("0001045810-26-000088", "q3fy27pr.htm"): "nvda_ex991.htm",

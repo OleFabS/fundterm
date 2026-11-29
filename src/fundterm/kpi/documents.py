@@ -22,6 +22,8 @@ from datetime import date
 from fundterm.kpi.text import (
     ORDINAL_QUARTER,
     ORDINAL_QUARTERS,
+    QUARTER_WEEKS,
+    WEEK_DURATION,
     Cell,
     Document,
     Row,
@@ -233,6 +235,12 @@ def period_label(document: Document) -> tuple[str, str]:
 
 def document_period(document: Document) -> tuple[str, str, str]:
     """Return the reported label, column and exact end date when printed."""
+    weekly_end = weekly_quarter_end(document)
+    weekly_title = WEEKLY_RESULTS.search(document.text[:800])
+    if weekly_end and weekly_title:
+        ordinal = re.split(r"[ -]", weekly_title["quarter"].casefold())[0]
+        quarter = ORDINAL_QUARTERS.index(ordinal) + 1
+        return f"{weekly_end[:4]}-Q{quarter}", "", weekly_end
     title = EARNINGS_TITLE.search(document.text[:500])
     if title:
         return fiscal_quarter(title[1]), "", ""
@@ -287,6 +295,52 @@ MONTHS = {
     )
 }
 PERIOD_END = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2}),?", re.IGNORECASE)
+
+
+DATED_END = re.compile(PERIOD_END.pattern + r"\s*((?:19|20)\d{2})", re.IGNORECASE)
+WEEKLY_RESULTS = re.compile(
+    rf"\breports? (?P<quarter>{ORDINAL_QUARTER})",
+    re.IGNORECASE,
+)
+
+
+def dated_end(label: str) -> str:
+    match = DATED_END.search(label)
+    if not match:
+        return ""
+    try:
+        return date(int(match[3]), MONTHS[match[1].title()], int(match[2])).isoformat()
+    except ValueError:
+        return ""
+
+
+def weekly_quarter_end(document: Document) -> str:
+    """Read the date from a quarterly release that reports in weeks."""
+    head = document.text[:800]
+    if not WEEKLY_RESULTS.search(head):
+        return ""
+    if not any(
+        match["weeks"].casefold() in QUARTER_WEEKS for match in WEEK_DURATION.finditer(head)
+    ):
+        return ""
+    _, marker, ending = head.casefold().partition(" ended ")
+    return dated_end(ending) if marker else ""
+
+
+def fiscal_year_end_period(end: str, fiscal_year_end: str, annual_dates: set[str]) -> str:
+    """Identify an annual close from filings, or the submissions month and day."""
+    if end in annual_dates:
+        return f"{end[:4]}-Q4"
+    if not end or not re.fullmatch(r"\d{4}", fiscal_year_end):
+        return ""
+    try:
+        day = date.fromisoformat(end)
+        scheduled = date(day.year, int(fiscal_year_end[:2]), int(fiscal_year_end[2:]))
+    except ValueError:
+        return ""
+    if abs((day - scheduled).days) <= 7:
+        return f"{day.year}-Q4"
+    return ""
 
 
 YEAR = re.compile(r"(?:19|20)\d{2}")

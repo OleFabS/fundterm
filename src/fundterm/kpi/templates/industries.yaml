@@ -47,9 +47,9 @@ pharma:
 energy:
   match: petroleum|crude oil|natural gas|oilfield|energy
   entries:
-    Oil and Gas Production: boe/d
-    Upstream Production: boe/d
-    Refinery Throughput: bbl/d
+    Oil and Gas Production (boe/d): Anzahl
+    Upstream Production (boe/d): Anzahl
+    Refinery Throughput (bbl/d): Anzahl
 industrial:
   match: industrial|machinery|manufacturing|aerospace
   entries:

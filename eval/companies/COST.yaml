@@ -1,0 +1,48 @@
+ticker: COST
+company: Costco Wholesale Corporation
+cik: '909832'
+status: geprüft
+periods:
+  - period: 2025-Q4
+    period_end: '2025-08-31'
+    accession: 0000909832-25-000093
+    document: costex9918-k92525.htm
+    source: https://www.sec.gov/Archives/edgar/data/909832/000090983225000093/costex9918-k92525.htm
+    targets:
+      - name: Comparable Sales Total Company
+        value: 0.057
+        unit: '%'
+        evidence: '16 Weeks | Total Company | 5.7%'
+      - name: Warehouses
+        value: 914
+        unit: Anzahl
+        evidence: Costco currently operates 914 warehouses
+    must_not_confirm:
+      - name: Comparable Sales Total Company
+        value: 0.059
+        why: 52 Wochen (Gesamtjahr)
+        evidence: '52 Weeks | Total Company | 5.9%'
+  - period: 2026-Q3
+    period_end: '2026-05-10'
+    accession: 0000909832-26-000046
+    document: costex9918-k52826.htm
+    source: https://www.sec.gov/Archives/edgar/data/909832/000090983226000046/costex9918-k52826.htm
+    targets:
+      - name: Comparable Sales Total Company
+        value: 0.098
+        unit: '%'
+        evidence: '12 Weeks | Total Company | 9.8%'
+      - name: Warehouses
+        value: 931
+        unit: Anzahl
+        evidence: Costco currently operates 931 warehouses
+    must_not_confirm:
+      - name: Comparable Sales Total Company
+        value: 0.079
+        why: 36 Wochen (seit Geschäftsjahresbeginn)
+        evidence: '36 Weeks | Total Company | 7.9%'
+      - name: Comparable Sales Total Company
+        value: 0.088
+        why: Separater Juni-Umsatzbericht (Retail Month)
+        evidence: '5 Weeks | Total Company | 8.8%'
+        source: https://www.sec.gov/Archives/edgar/data/909832/000090983226000060/costex9918-k7726.htm

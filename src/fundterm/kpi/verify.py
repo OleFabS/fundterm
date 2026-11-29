@@ -19,15 +19,24 @@ from dataclasses import dataclass, replace
 
 from rapidfuzz import fuzz, process
 
-from fundterm.kpi.documents import YEAR, quarter_end_of, quarterly_year_end
+from fundterm.kpi.documents import (
+    YEAR,
+    dated_end,
+    quarter_end_of,
+    quarterly_year_end,
+    weekly_quarter_end,
+)
 from fundterm.kpi.numbers import OIL_THOUSANDS, Number, matches, numbers
 from fundterm.kpi.text import (
     LABEL_FOOTNOTE,
     ORDINAL_QUARTER,
     ORDINAL_QUARTERS,
+    QUARTER_WEEKS,
+    WEEK_DURATION,
     Cell,
     Document,
     Row,
+    is_header_row,
     is_number_cell,
     normalize_whitespace,
 )
@@ -55,7 +64,8 @@ COMPARATIVE = re.compile(
 )
 FORECAST = re.compile(r"\b(?:expect(?:s|ed|ing)?|outlook|guidance|forecasts?)\b", re.IGNORECASE)
 NON_QUARTERLY = re.compile(
-    r"\b(?:full[ -]year|(?:fiscal )?year ended|(?:nine|twelve|9|12)[ -]months?)\b",
+    r"\b(?:full[ -]year|(?:fiscal )?year ended|(?:six|nine|twelve|6|9|12)[ -]months?"
+    r"|year[ -]to[ -]date|ytd|retail month)\b",
     re.IGNORECASE,
 )
 SENTENCE_BREAK = re.compile(r"[.!?]\s+")
@@ -139,12 +149,79 @@ def _figures(text: str, start: int, end: int, per_share: bool) -> list[Number]:
     return [_at_face_value(number) for number in found]
 
 
+def _weekly_columns(
+    document: Document, row: Row, matching_cells: list[int | None], column: str, period_end: str
+) -> bool | None:
+    """Check the duration and date covering each particular value cell."""
+    above = document.preceding_rows(row)[-40:]
+    for index in range(len(above) - 1, -1, -1):
+        header = above[index]
+        durations = [
+            (cell, match) for cell in header.cells if (match := WEEK_DURATION.search(cell.text))
+        ]
+        if not durations or not all(match.start() == 0 for _, match in durations):
+            continue
+        if not period_end or header.grid_width != row.grid_width:
+            return False
+        for cell_index in matching_cells:
+            if cell_index is None:
+                continue
+            value_cell = row.cells[cell_index]
+            covering = [(cell, match) for cell, match in durations if cell.overlaps(value_cell)]
+            if len(covering) != 1:
+                continue
+            duration, match = covering[0]
+            if match["weeks"].casefold() not in QUARTER_WEEKS:
+                continue
+            labels = [duration.text]
+            end = dated_end(duration.text)
+            for date_row in above[index + 1 :]:
+                if date_row.grid_width != row.grid_width:
+                    continue
+                dates = [
+                    cell
+                    for cell in date_row.cells
+                    if dated_end(cell.text) and cell.overlaps(value_cell)
+                ]
+                if not end and len(dates) == 1:
+                    labels.append(dates[0].text)
+                    end = dated_end(dates[0].text)
+                    break
+            if not end and "ended" not in duration.text.casefold():
+                # Costco's comparable-sales summary uses bare week counts.
+                # Its quarterly announcement supplies the exact reporting date.
+                labels.extend(
+                    cell.text
+                    for qualifier in above[index + 1 : index + 2]
+                    if qualifier.grid_width == row.grid_width and is_header_row(qualifier)
+                    for cell in qualifier.cells
+                    if cell.overlaps(value_cell)
+                )
+                end = weekly_quarter_end(document)
+            wanted = normalize_whitespace(column).casefold()
+            individual = {normalize_whitespace(label).casefold() for label in labels}
+            combined = " ".join(normalize_whitespace(label).casefold() for label in labels)
+            qualified = len(labels) > 1 and not dated_end(labels[-1])
+            column_matches = wanted == combined or (not qualified and wanted in individual)
+            if end == period_end and column_matches:
+                return True
+        return False
+    return None
+
+
 def _column_matches(
     row: Row, document: Document, column: str, period: str, matching: list[Number], period_end: str
 ) -> str:
     """Tie the evidence number to a data cell and its quarterly header."""
     if not column:
         return "Die Tabellenzeile nennt keine Spalte."
+    matching_cells = [row.column_of(number.start) for number in matching]
+    if len(set(matching_cells)) != len(matching_cells):
+        return "Der Wert ist in der Tabellenzelle nicht eindeutig."
+    weekly = _weekly_columns(document, row, matching_cells, column, period_end)
+    if weekly is not None:
+        return "" if weekly else "Der Wert steht nicht in der angeforderten Quartalsspalte."
+
     wanted = normalize_whitespace(column).casefold()
     region, separator, label_text = wanted.partition(" | ")
     if separator:
@@ -153,6 +230,8 @@ def _column_matches(
             return "Der regionale Spaltenkopf nennt keine weltweite Jahresspalte."
     else:
         region = ""
+    if re.fullmatch(r"fy\s*\d{2,4}", wanted):
+        return "Der Spaltenkopf bezeichnet ein Geschäftsjahr."
     if "forecast" in wanted or (
         not (period_end and YEAR.fullmatch(wanted)) and not header_names_period(column, period)
     ):
@@ -164,9 +243,6 @@ def _column_matches(
         for index, cell in enumerate(row.cells)
         if index and cell.text.strip() not in {"$", "%", "€", "£"}
     ]
-    matching_cells = [row.column_of(number.start) for number in matching]
-    if len(set(matching_cells)) != len(matching_cells):
-        return "Der Wert ist in der Tabellenzelle nicht eindeutig."
     for header in document.header_rows(row):
         labels = [cell for cell in header.cells if VALUE_COLUMN.fullmatch(cell.text)]
         years = [cell for cell in labels if YEAR.fullmatch(cell.text)]
@@ -197,8 +273,8 @@ def _column_matches(
 
 def _source_sentence(document: Document, start: int, end: int) -> tuple[int, int]:
     sentence_start = 0
-    for boundary in SENTENCE_BREAK.finditer(document.text, 0, start):
-        sentence_start = boundary.end()
+    for preceding_break in SENTENCE_BREAK.finditer(document.text, 0, start):
+        sentence_start = preceding_break.end()
     boundary = SENTENCE_BREAK.search(document.text, max(start, end - 1))
     sentence_end = boundary.start() if boundary else len(document.text)
     return sentence_start, sentence_end
@@ -214,7 +290,7 @@ def _comparative_quote(
     marker may follow the figure ("in the prior-year quarter") or precede it
     ("prior-year revenue of $11.5 billion"), so the text on both sides counts.
     """
-    found = numbers(document.text, start=start, end=end)
+    found = numbers(document.text, start=start, end=end, heading_start=start)
     for index, number in enumerate(found):
         if (unit == "%" and number.unit != "%") or not matches(value, number):
             continue
@@ -284,6 +360,7 @@ def verify(
     period_end: str = "",
     xbrl_value: float | None = None,
     unit: str | None = None,
+    require_quarterly_prose: bool = False,
 ) -> Evidence:
     located = locate_row(document, row_label) if row_label else None
     if located is not None:
@@ -305,8 +382,9 @@ def verify(
     ):
         return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
     label = _label_cell(row) if row is not None else None
+    sentence = _source_sentence(document, start, end) if row is None else (start, end)
     if label is None:
-        found = numbers(document.text, start=start, end=end)
+        found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:
         found = _figures(
             document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text))
@@ -353,17 +431,27 @@ def verify(
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
     else:
-        sentence = _source_sentence(document, start, end)
         # Also rejects actuals in sentences such as "above our guidance of $X".
         if FORECAST.search(document.text, *sentence):
             return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
-        if NON_QUARTERLY.search(document.text, *sentence):
+        if NON_QUARTERLY.search(document.text, *sentence) or any(
+            match["weeks"].casefold() not in QUARTER_WEEKS
+            for match in WEEK_DURATION.finditer(document.text, *sentence)
+        ):
             return Evidence(
                 UNCONFIRMED,
                 start,
                 end,
                 "Die Zahl steht in einem Jahres- oder Mehrquartalszeitraum.",
             )
+        if require_quarterly_prose and not (
+            re.search(
+                r"\b(?:fourth[ -]quarter|q4|(?:16|sixteen)[ -]weeks?)\b",
+                document.text[sentence[0] : sentence[1]],
+                re.IGNORECASE,
+            )
+        ):
+            return Evidence(UNCONFIRMED, start, end, "Im Jahresbericht fehlt der Quartalsbezug.")
         detail = _comparative_quote(document, *sentence, value, unit)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)

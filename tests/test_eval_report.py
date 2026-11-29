@@ -51,10 +51,12 @@ def html(ticker: str) -> str:
     return DOCUMENTS[ticker].read_text(encoding="utf-8")
 
 
-def test_reference_sets_exist_and_are_marked_unchecked():
+def test_reference_sets_record_review_status():
     references = load_references()
     assert {item.ticker for item in references} >= {"NFLX", "UBER", "NVDA", "ASML", "NBIS"}
-    assert all(item.status == "ungeprueft" for item in references)
+    assert all(
+        item.status == ("geprüft" if item.ticker == "COST" else "ungeprueft") for item in references
+    )
     assert all(item.source.startswith("https://www.sec.gov/") for item in references)
 
 
@@ -65,7 +67,8 @@ def test_every_reference_document_is_backed_by_a_real_fixture():
     periods = {}
     for reference in load_references():
         periods.setdefault(reference.ticker, set()).add(reference.period)
-    assert len(periods) == 10
+    assert len(periods) == 11
+    assert periods.pop("COST") == {"2025-Q4", "2026-Q3"}
     assert all(
         len(quarters) == (8 if ticker in {"NFLX", "UBER", "NVDA"} else 4)
         for ticker, quarters in periods.items()

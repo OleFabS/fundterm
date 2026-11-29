@@ -92,7 +92,7 @@ def parse_body(body: str) -> float:
     return float(body.replace(",", ""))
 
 
-def scale_from(text: str, start: int = 0) -> float:
+def scale_from(text: str, start: int = 0, *, heading_start: int = 0) -> float:
     """The scale for a number: its own suffix, else the nearest heading.
 
     "€11.7 billion" carries its scale in the same sentence, which beats any
@@ -103,7 +103,7 @@ def scale_from(text: str, start: int = 0) -> float:
     if match and match.start() - start <= 3:
         word = match.group(1).lower().removesuffix("s")
         return next(value for name, value in SCALES if name == word)
-    window = text[max(0, start - 600) : start]
+    window = text[max(heading_start, start - 600) : start]
     headings = list(SCALE_PATTERN.finditer(window))
     if not headings:
         return 1.0
@@ -111,7 +111,9 @@ def scale_from(text: str, start: int = 0) -> float:
     return next(value for name, value in SCALES if name == word)
 
 
-def numbers(text: str, *, start: int = 0, end: int | None = None) -> list[Number]:
+def numbers(
+    text: str, *, start: int = 0, end: int | None = None, heading_start: int = 0
+) -> list[Number]:
     """Every number in `text`, with its scale from the nearest heading.
 
     `start` and `end` bound the scan, which lets a caller read a quote from the
@@ -136,7 +138,7 @@ def numbers(text: str, *, start: int = 0, end: int | None = None) -> list[Number
                 value = value / 100
             elif match.group("sign"):
                 value = abs(value)
-        scale = scale_from(text, match.end())
+        scale = scale_from(text, match.end(), heading_start=heading_start)
         found.append(
             Number(
                 value=value,

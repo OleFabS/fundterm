@@ -17,6 +17,7 @@ from fundterm.kpi.templates import template_for
 from fundterm.llm.base import LlmError, LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
 
+PROMPT_VERSION = "kpi-propose-2"
 MAX_ENTRIES = 8
 MONTHLY_SALES = re.compile(
     r"\breports (?:fiscal )?(?:monthly|january|february|march|april|may|june|"
@@ -26,11 +27,16 @@ MONTHLY_SALES = re.compile(
 INSTRUCTIONS = f"""\
 Wähle die operativen Kennzahlen, die das Unternehmen selbst hervorhebt.
 - Verwende die Branchenvorlage als Orientierung. Du darfst sie vollständig ersetzen.
-- Nenne bis zu {MAX_ENTRIES} Kennzahlen, die der vorliegende Bericht tatsächlich ausweist.
+- Nenne bis zu {MAX_ENTRIES} Kennzahlen, für die der Bericht einen Wert für das einzelne
+  Berichtsquartal ausweist. Schließe TTM-Werte und Kennzahlen aus, die nur für das
+  bisherige Geschäftsjahr (YTD) oder das Gesamtjahr berichtet werden.
 - Lass allgemeine GAAP-Posten wie Gesamtumsatz, Nettogewinn und verwässertes EPS weg,
   wenn sie bereits über XBRL im Financials-Tab stehen. Nimm sie nur auf, wenn der
   Nutzer sie ausdrücklich wünscht.
-- Benenne jede Kennzahl so, wie sie im Bericht steht, und gib ihre Einheit an.
+- Verwende die Bezeichnungen des Berichts. Kennzeichne Wachstumsraten ausdrücklich,
+  etwa "Membership fee revenue growth".
+- Verwende ausschließlich USD, EUR, Anzahl, %, bps. Lass Million, Milliarde und andere
+  Skalierungen weg.
 """
 
 
@@ -46,6 +52,34 @@ class Proposal(BaseModel):
 class ProposalResult(Proposal):
     source: Literal["template", "model"]
     reason: str
+
+
+UNIT_ALIASES = {
+    "$": "USD",
+    "usd": "USD",
+    "us$": "USD",
+    "€": "EUR",
+    "eur": "EUR",
+    "anzahl": "Anzahl",
+    "count": "Anzahl",
+    "units": "Anzahl",
+    "%": "%",
+    "percent": "%",
+    "percentage": "%",
+    "bps": "bps",
+    "basis point": "bps",
+    "basis points": "bps",
+}
+CURRENCY_SCALE = re.compile(
+    r"\(?\b(?:thousands?|millions?|billions?|trillions?|tausend|millionen|milliarden|billionen)"
+    r"\b\)?",
+    re.IGNORECASE,
+)
+
+
+def normalize_unit(unit: str) -> str | None:
+    folded = unit.strip().casefold()
+    return UNIT_ALIASES.get(folded) or UNIT_ALIASES.get(CURRENCY_SCALE.sub("", folded).strip())
 
 
 async def propose(
@@ -99,7 +133,11 @@ async def propose(
             )
         except LlmError:
             return fallback("Das Sprachmodell konnte den Ergebnisbericht nicht auswerten.")
-        entries = [entry for entry in answer.entries if entry.name.strip()][:MAX_ENTRIES]
+        entries = [
+            Entry(name=entry.name.strip(), unit=unit)
+            for entry in answer.entries
+            if entry.name.strip() and (unit := normalize_unit(entry.unit)) is not None
+        ][:MAX_ENTRIES]
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
         return ProposalResult(
