@@ -1,29 +1,30 @@
 company: Uber Technologies
 ticker: UBER
-cik: "0001543151"
+cik: '0001543151'
 status: ungeprueft
-document: uberq326earningspressrelea.htm
-accession: 0001543151-26-000039
-source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000039/uberq326earningspressrelea.htm
-period: "2026-Q3"
-targets:
+periods:
+- period: 2026-Q3
+  accession: 0001543151-26-000039
+  document: uberq326earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000039/uberq326earningspressrelea.htm
+  targets:
   - name: Gross Bookings
-    period: "2026-Q3"
     value: 59819000000
     unit: USD
+    evidence: Gross Bookings | $ | 49,740 | $ | 59,819 | 20 | % | 20 | %
   - name: Trips
-    period: "2026-Q3"
     value: 4061000000
     unit: Anzahl
+    evidence: Trips | 3,512 | 4,061 | 16 | %
   - name: MAPCs
-    period: "2026-Q3"
     value: 215000000
     unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 189 | 215 | 14 | %
   - name: Revenue
-    period: "2026-Q3"
     value: 14766000000
     unit: USD
-must_not_confirm:
+    evidence: Revenue | $ | 13,467 | $ | 14,766 | 10 | % | 10 | %
+  must_not_confirm:
   - name: Gross Bookings
     value: 49740000000
     why: prior-year column of the same row
@@ -33,3 +34,344 @@ must_not_confirm:
   - name: Revenue
     value: 13467000000
     why: prior-year column of the same row
+  - name: MAPCs
+    value: 189000000
+    why: Vorjahr
+  - name: Gross Bookings
+    value: 63250000000
+    why: Prognose
+    evidence: Gross Bookings of $63.25 billion to $65.25 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+  - name: Gross Bookings
+    value: 65250000000
+    why: Prognose
+    evidence: Gross Bookings of $63.25 billion to $65.25 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+  period_end: '2026-09-30'
+- period: 2026-Q2
+  period_end: '2026-06-30'
+  accession: 0001543151-26-000027
+  document: uberq226earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000027/uberq226earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 208000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 180 | 208 | 16 | %
+  - name: Trips
+    value: 3867000000.0
+    unit: Anzahl
+    evidence: Trips | 3,268 | 3,867 | 18 | %
+  - name: Gross Bookings
+    value: 58022000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 46,756 | $ | 58,022 | 24 | % | 22 | %
+  - name: Revenue
+    value: 14191000000.0
+    unit: USD
+    evidence: Revenue | $ | 12,651 | $ | 14,191 | 12 | % | 11 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 180000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 180 | 208 | 16 | %
+  - name: Trips
+    value: 3268000000.0
+    why: Vorjahr
+    evidence: Trips | 3,268 | 3,867 | 18 | %
+  - name: Gross Bookings
+    value: 46756000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 46,756 | $ | 58,022 | 24 | % | 22 | %
+  - name: Revenue
+    value: 12651000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 12,651 | $ | 14,191 | 12 | % | 11 | %
+  - name: Gross Bookings
+    value: 58250000000
+    why: Prognose
+    evidence: Gross Bookings of $58.25 billion to $60.25 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+  - name: Gross Bookings
+    value: 60250000000
+    why: Prognose
+    evidence: Gross Bookings of $58.25 billion to $60.25 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+- period: 2026-Q1
+  period_end: '2026-03-31'
+  accession: 0001543151-26-000019
+  document: uberq126earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000019/uberq126earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 199000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 170 | 199 | 17 | %
+  - name: Trips
+    value: 3643000000.0
+    unit: Anzahl
+    evidence: Trips | 3,036 | 3,643 | 20 | %
+  - name: Gross Bookings
+    value: 53720000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 42,818 | $ | 53,720 | 25 | % | 21 | %
+  - name: Revenue
+    value: 13203000000.0
+    unit: USD
+    evidence: Revenue | $ | 11,533 | $ | 13,203 | 14 | % | 10 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 170000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 170 | 199 | 17 | %
+  - name: Trips
+    value: 3036000000.0
+    why: Vorjahr
+    evidence: Trips | 3,036 | 3,643 | 20 | %
+  - name: Gross Bookings
+    value: 42818000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 42,818 | $ | 53,720 | 25 | % | 21 | %
+  - name: Revenue
+    value: 11533000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 11,533 | $ | 13,203 | 14 | % | 10 | %
+  - name: Gross Bookings
+    value: 56250000000
+    why: Prognose
+    evidence: Gross Bookings of $56.25 billion to $57.75 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+  - name: Gross Bookings
+    value: 57750000000
+    why: Prognose
+    evidence: Gross Bookings of $56.25 billion to $57.75 billion, representing growth of 18% to 22% YoY on a constant-currency basis.
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0001543151-26-000011
+  document: uberq425earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315126000011/uberq425earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 202000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 171 | 202 | 18 | %
+  - name: Trips
+    value: 3751000000.0
+    unit: Anzahl
+    evidence: Trips | 3,068 | 3,751 | 22 | %
+  - name: Gross Bookings
+    value: 54140000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 44,197 | $ | 54,140 | 22 | % | 22 | %
+  - name: Revenue
+    value: 14366000000.0
+    unit: USD
+    evidence: Revenue | $ | 11,959 | $ | 14,366 | 20 | % | 19 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 171000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 171 | 202 | 18 | %
+  - name: Trips
+    value: 3068000000.0
+    why: Vorjahr
+    evidence: Trips | 3,068 | 3,751 | 22 | %
+  - name: Gross Bookings
+    value: 44197000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 44,197 | $ | 54,140 | 22 | % | 22 | %
+  - name: Revenue
+    value: 11959000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 11,959 | $ | 14,366 | 20 | % | 19 | %
+  - name: Gross Bookings
+    value: 52000000000
+    why: Prognose
+    evidence: Gross Bookings of $52.0 billion to $53.5 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+  - name: Gross Bookings
+    value: 53500000000
+    why: Prognose
+    evidence: Gross Bookings of $52.0 billion to $53.5 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+- period: 2025-Q3
+  period_end: '2025-09-30'
+  accession: 0001543151-25-000030
+  document: uberq325earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315125000030/uberq325earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 189000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 161 | 189 | 17 | %
+  - name: Trips
+    value: 3512000000.0
+    unit: Anzahl
+    evidence: Trips | 2,868 | 3,512 | 22 | %
+  - name: Gross Bookings
+    value: 49740000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 40,973 | $ | 49,740 | 21 | % | 21 | %
+  - name: Revenue
+    value: 13467000000.0
+    unit: USD
+    evidence: Revenue | $ | 11,188 | $ | 13,467 | 20 | % | 19 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 161000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 161 | 189 | 17 | %
+  - name: Trips
+    value: 2868000000.0
+    why: Vorjahr
+    evidence: Trips | 2,868 | 3,512 | 22 | %
+  - name: Gross Bookings
+    value: 40973000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 40,973 | $ | 49,740 | 21 | % | 21 | %
+  - name: Revenue
+    value: 11188000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 11,188 | $ | 13,467 | 20 | % | 19 | %
+  - name: Gross Bookings
+    value: 52250000000
+    why: Prognose
+    evidence: Gross Bookings of $52.25 billion to $53.75 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+  - name: Gross Bookings
+    value: 53750000000
+    why: Prognose
+    evidence: Gross Bookings of $52.25 billion to $53.75 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+- period: 2025-Q2
+  period_end: '2025-06-30'
+  accession: 0001543151-25-000020
+  document: uberq225earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315125000020/uberq225earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 180000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 156 | 180 | 15 | %
+  - name: Trips
+    value: 3268000000.0
+    unit: Anzahl
+    evidence: Trips | 2,765 | 3,268 | 18 | %
+  - name: Gross Bookings
+    value: 46756000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 39,952 | $ | 46,756 | 17 | % | 18 | %
+  - name: Revenue
+    value: 12651000000.0
+    unit: USD
+    evidence: Revenue | $ | 10,700 | $ | 12,651 | 18 | % | 18 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 156000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 156 | 180 | 15 | %
+  - name: Trips
+    value: 2765000000.0
+    why: Vorjahr
+    evidence: Trips | 2,765 | 3,268 | 18 | %
+  - name: Gross Bookings
+    value: 39952000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 39,952 | $ | 46,756 | 17 | % | 18 | %
+  - name: Revenue
+    value: 10700000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 10,700 | $ | 12,651 | 18 | % | 18 | %
+  - name: Gross Bookings
+    value: 48250000000
+    why: Prognose
+    evidence: Gross Bookings of $48.25 billion to $49.75 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+  - name: Gross Bookings
+    value: 49750000000
+    why: Prognose
+    evidence: Gross Bookings of $48.25 billion to $49.75 billion, representing growth of 17% to 21% YoY on a constant currency basis.
+- period: 2025-Q1
+  period_end: '2025-03-31'
+  accession: 0001543151-25-000012
+  document: uberq125earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315125000012/uberq125earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 170000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 149 | 170 | 14 | %
+  - name: Trips
+    value: 3036000000.0
+    unit: Anzahl
+    evidence: Trips | 2,572 | 3,036 | 18 | %
+  - name: Gross Bookings
+    value: 42818000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 37,651 | $ | 42,818 | 14 | % | 18 | %
+  - name: Revenue
+    value: 11533000000.0
+    unit: USD
+    evidence: Revenue | $ | 10,131 | $ | 11,533 | 14 | % | 17 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 149000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 149 | 170 | 14 | %
+  - name: Trips
+    value: 2572000000.0
+    why: Vorjahr
+    evidence: Trips | 2,572 | 3,036 | 18 | %
+  - name: Gross Bookings
+    value: 37651000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 37,651 | $ | 42,818 | 14 | % | 18 | %
+  - name: Revenue
+    value: 10131000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 10,131 | $ | 11,533 | 14 | % | 17 | %
+  - name: Gross Bookings
+    value: 45750000000
+    why: Prognose
+    evidence: Gross Bookings of $45.75 billion to $47.25 billion, representing growth of 16% to 20% YoY on a constant currency basis.
+  - name: Gross Bookings
+    value: 47250000000
+    why: Prognose
+    evidence: Gross Bookings of $45.75 billion to $47.25 billion, representing growth of 16% to 20% YoY on a constant currency basis.
+- period: 2024-Q4
+  period_end: '2024-12-31'
+  accession: 0001543151-25-000004
+  document: uberq424earningspressrelea.htm
+  source: https://www.sec.gov/Archives/edgar/data/1543151/000154315125000004/uberq424earningspressrelea.htm
+  targets:
+  - name: MAPCs
+    value: 171000000.0
+    unit: Anzahl
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 150 | 171 | 14 | %
+  - name: Trips
+    value: 3068000000.0
+    unit: Anzahl
+    evidence: Trips | 2,601 | 3,068 | 18 | %
+  - name: Gross Bookings
+    value: 44197000000.0
+    unit: USD
+    evidence: Gross Bookings | $ | 37,575 | $ | 44,197 | 18 | % | 21 | %
+  - name: Revenue
+    value: 11959000000.0
+    unit: USD
+    evidence: Revenue | $ | 9,936 | $ | 11,959 | 20 | % | 21 | %
+  must_not_confirm:
+  - name: MAPCs
+    value: 150000000.0
+    why: Vorjahr
+    evidence: Monthly Active Platform Consumers ("MAPCs") | 150 | 171 | 14 | %
+  - name: Trips
+    value: 2601000000.0
+    why: Vorjahr
+    evidence: Trips | 2,601 | 3,068 | 18 | %
+  - name: Gross Bookings
+    value: 37575000000.0
+    why: Vorjahr
+    evidence: Gross Bookings | $ | 37,575 | $ | 44,197 | 18 | % | 21 | %
+  - name: Revenue
+    value: 9936000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 9,936 | $ | 11,959 | 20 | % | 21 | %
+  - name: Gross Bookings
+    value: 42000000000
+    why: Prognose
+    evidence: Gross Bookings of $42.0 billion to $43.5 billion as our outlook assumes a roughly 5.
+  - name: Gross Bookings
+    value: 43500000000
+    why: Prognose
+    evidence: Gross Bookings of $42.0 billion to $43.5 billion as our outlook assumes a roughly 5.

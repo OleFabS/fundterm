@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
 
+from documents import FIXTURE_NAMES, FIXTURES  # noqa: E402
 from harness import Outcome, Report, evaluate, judge, load_references  # noqa: E402
 
-FIXTURES = Path(__file__).parents[1] / "tests" / "fixtures" / "filings"
 DOCUMENTS = {
     "NFLX": FIXTURES / "nflx_ex991.htm",
     "UBER": FIXTURES / "uber_ex991.htm",
@@ -59,8 +59,17 @@ def test_reference_sets_exist_and_are_marked_unchecked():
 
 
 def test_every_reference_document_is_backed_by_a_real_fixture():
+    references = {(item.accession, item.document) for item in load_references()}
+    assert FIXTURE_NAMES.keys() <= references
+    assert all((FIXTURES / filename).is_file() for filename in FIXTURE_NAMES.values())
+    periods = {}
     for reference in load_references():
-        assert reference.ticker in DOCUMENTS
+        periods.setdefault(reference.ticker, set()).add(reference.period)
+    assert len(periods) == 10
+    assert all(
+        len(quarters) == (8 if ticker in {"NFLX", "UBER", "NVDA"} else 4)
+        for ticker, quarters in periods.items()
+    )
 
 
 def test_a_confirmed_value_that_differs_from_the_reference_is_a_false_confirmation():
@@ -132,7 +141,7 @@ def test_report_counts_per_company_and_gates_on_false_confirmation():
 
 def test_run_measures_only_the_selected_company():
     reference = [item for item in load_references() if item.ticker == "NBIS"][0]
-    report = asyncio.run(evaluate([reference], SilentModel(), {"NBIS": html("NBIS")}))
+    report = asyncio.run(evaluate([reference], SilentModel(), {reference.key: html("NBIS")}))
     assert {outcome.ticker for outcome in report.outcomes} == {"NBIS"}
     assert report.counts["fehlend"] == len(reference.targets)
 
@@ -145,7 +154,7 @@ def test_failed_calls_are_reported_with_reason():
             raise LlmError("Testfehler")
 
     reference = next(item for item in load_references() if item.ticker == "NBIS")
-    report = asyncio.run(evaluate([reference], FailingModel(), {"NBIS": html("NBIS")}))
+    report = asyncio.run(evaluate([reference], FailingModel(), {reference.key: html("NBIS")}))
     assert report.counts["fehlgeschlagen"] == len(reference.targets)
     assert report.counts["fehlend"] == report.counts["unbestaetigt"] == 0
     assert report.per_company()["NBIS"]["fehlgeschlagen"] == len(reference.targets)
@@ -162,7 +171,7 @@ def test_a_wrong_column_is_never_confirmed():
         evaluate(
             [reference],
             PriorColumnModel(document, "Revenue", 11_510_000_000),
-            {"NFLX": html("NFLX")},
+            {reference.key: html("NFLX")},
         )
     )
     revenue = next(outcome for outcome in report.outcomes if outcome.name == "Revenue")
@@ -199,3 +208,69 @@ def test_two_prompt_versions_render_separately(tmp_path):
         check=True,
     )
     assert "kpi-extract-1 -> kpi-extract-2" in result.stdout
+
+
+def test_evaluate_groups_multiple_periods_and_excludes_unreported_targets():
+    from dataclasses import replace
+
+    original = next(item for item in load_references() if item.ticker == "NFLX")
+    other = replace(
+        original,
+        period="Q2'26",
+        targets=[{"name": "Paid Memberships", "status": "nicht_berichtet"}],
+        must_not_confirm=[],
+    )
+    report = asyncio.run(
+        evaluate(
+            [original, other],
+            SilentModel(),
+            {original.key: html("NFLX"), other.key: html("NFLX")},
+        )
+    )
+    assert report.total == 4
+    assert report.per_company()["NFLX"]["fehlend"] == 4
+    assert report.per_period()["NFLX Q2'26"]["fehlend"] == 0
+    assert report.outcomes[-1].as_row()["outcome"] == "nicht_berichtet"
+
+
+def test_document_cache_uses_distinct_accessions(tmp_path):
+    from dataclasses import replace
+
+    from documents import documents_for
+
+    original = next(item for item in load_references() if item.ticker == "NFLX")
+    other = replace(original, period="Q2'26", accession="0001065280-26-000001")
+    path = tmp_path / other.ticker / other.accession / other.document
+    path.parent.mkdir(parents=True)
+    path.write_text("<html>Earlier quarter</html>")
+    documents = asyncio.run(documents_for([original, other], tmp_path))
+    assert documents[original.key] == html("NFLX")
+    assert documents[other.key] == "<html>Earlier quarter</html>"
+
+
+def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    import harness
+
+    reference = next(item for item in load_references() if item.ticker == "NFLX")
+    first = replace(reference, targets=[{"name": "Revenue", "value": 10}])
+    second = replace(first, period="Q2'26")
+    periods = []
+
+    async def extract(provider, document, names, period):
+        periods.append(period)
+        return [
+            SimpleNamespace(name="Revenue", found=True, value=1, row="Revenue", column="", error="")
+        ]
+
+    monkeypatch.setattr(harness, "extract", extract)
+    monkeypatch.setattr(
+        harness, "verify", lambda *args, **kwargs: SimpleNamespace(status="bestaetigt", reason="")
+    )
+    report = asyncio.run(evaluate([first, second], SilentModel(), {first.key: html("NFLX")}))
+    assert periods == [first.period]
+    assert report.references_evaluated == 1
+    assert report.counts["falsch bestaetigt"] == 1
+    assert not report.passes_release_gate

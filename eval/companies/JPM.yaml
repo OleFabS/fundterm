@@ -1,0 +1,49 @@
+company: JPMorgan Chase
+ticker: JPM
+cik: '19617'
+status: ungeprueft
+periods:
+- period: 2026-Q3
+  period_end: '2026-09-30'
+  accession: 0001628280-26-065582
+  document: a3q26erfexhibit991narrative.htm
+  source: https://www.sec.gov/Archives/edgar/data/19617/000162828026065582/a3q26erfexhibit991narrative.htm
+  targets:
+  - name: Net Interest Income
+    value: 27100000000
+    unit: USD
+    evidence: Net interest income was $27.1 billion, up 13%.
+  must_not_confirm: []
+- period: 2026-Q2
+  period_end: '2026-06-30'
+  accession: 0001628280-26-048078
+  document: a2q26erfexhibit991narrative.htm
+  source: https://www.sec.gov/Archives/edgar/data/19617/000162828026048078/a2q26erfexhibit991narrative.htm
+  targets:
+  - name: Net Interest Income
+    value: 25600000000
+    unit: USD
+    evidence: Net interest income was $25.6 billion, up 10%.
+  must_not_confirm: []
+- period: 2026-Q1
+  period_end: '2026-03-31'
+  accession: 0001628280-26-024990
+  document: a1q26erfexhibit991narrative.htm
+  source: https://www.sec.gov/Archives/edgar/data/19617/000162828026024990/a1q26erfexhibit991narrative.htm
+  targets:
+  - name: Net Interest Income
+    value: 25500000000
+    unit: USD
+    evidence: Net interest income was $25.5 billion, up 9%.
+  must_not_confirm: []
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0001628280-26-001902
+  document: a4q25erfexhibit991narrative.htm
+  source: https://www.sec.gov/Archives/edgar/data/19617/000162828026001902/a4q25erfexhibit991narrative.htm
+  targets:
+  - name: Net Interest Income
+    value: 25100000000
+    unit: USD
+    evidence: Net interest income was $25.1 billion, up 7%.
+  must_not_confirm: []

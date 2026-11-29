@@ -31,6 +31,11 @@ class Reference:
     period: str
     targets: list[dict]
     must_not_confirm: list[dict]
+    period_end: str = ""
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.ticker, self.period
 
 
 @dataclass
@@ -46,6 +51,8 @@ class Outcome:
     # Values the reference marks as wrong (prior-year column, forecast). They
     # have no `expected`, yet confirming one is still a false confirmation.
     forbidden: bool = False
+    period: str = ""
+    reference_absent: bool = False
 
     @property
     def correct(self) -> bool:
@@ -66,11 +73,12 @@ class Outcome:
     def as_row(self) -> dict:
         return {
             "ticker": self.ticker,
+            "period": self.period,
             "name": self.name,
             "expected": self.expected,
             "value": self.value,
             "status": self.status,
-            "outcome": judge(self),
+            "outcome": "nicht_berichtet" if self.status == "nicht_berichtet" else judge(self),
             "reason": self.reason,
         }
 
@@ -100,17 +108,21 @@ class Report:
     effort: str | None = None
     usage: dict[str, int] = field(default_factory=dict)
     elapsed_seconds: float | None = None
+    references_evaluated: int = 0
 
     @property
     def counts(self) -> dict[str, int]:
         counts = dict.fromkeys(OUTCOMES, 0)
         for outcome in self.outcomes:
-            counts[judge(outcome)] += 1
+            if outcome.status != "nicht_berichtet":
+                counts[judge(outcome)] += 1
         return counts
 
     @property
     def total(self) -> int:
-        return len(self.outcomes)
+        return sum(
+            not row.reference_absent and row.status != "nicht_berichtet" for row in self.outcomes
+        )
 
     @property
     def accuracy(self) -> float:
@@ -122,14 +134,28 @@ class Report:
         return self.counts["falsch bestaetigt"] == 0
 
     def per_company(self) -> dict[str, dict[str, int]]:
+        return self.group_counts(lambda row: row.ticker)
+
+    def per_period(self) -> dict[str, dict[str, int]]:
+        return self.group_counts(lambda row: f"{row.ticker} {row.period}".strip())
+
+    def group_counts(self, key) -> dict[str, dict[str, int]]:
         grouped: dict[str, dict[str, int]] = {}
-        for outcome in self.outcomes:
-            bucket = grouped.setdefault(
-                outcome.ticker,
-                dict.fromkeys(OUTCOMES, 0),
-            )
-            bucket[judge(outcome)] += 1
+        for row in self.outcomes:
+            bucket = grouped.setdefault(key(row), dict.fromkeys(OUTCOMES, 0))
+            if row.status != "nicht_berichtet":
+                bucket[judge(row)] += 1
         return grouped
+
+    def core_accuracy(self) -> float:
+        rows = [
+            row
+            for row in self.outcomes
+            if row.ticker in {"NFLX", "UBER", "NVDA"}
+            and not row.reference_absent
+            and row.status != "nicht_berichtet"
+        ]
+        return sum(judge(row) == "treffer" for row in rows) / len(rows) if rows else 0.0
 
     def render(self) -> str:
         counts = self.counts
@@ -149,21 +175,25 @@ class Report:
                     else ""
                 ),
                 "",
-                f"{'Firma':10} {'Treffer':>8} {'falsch bestätigt':>17} "
+                f"{'Firma / Quartal':20} {'Treffer':>8} {'falsch bestätigt':>17} "
                 f"{'unbestätigt':>12} {'fehlgeschlagen':>15} {'fehlend':>8}",
             ]
         )
-        for ticker, bucket in sorted(self.per_company().items()):
+        for ticker, bucket in [
+            *sorted(self.per_company().items()),
+            *sorted(self.per_period().items()),
+        ]:
             lines.append(
-                f"{ticker:10} {bucket['treffer']:>8} {bucket['falsch bestaetigt']:>17} "
+                f"{ticker:20} {bucket['treffer']:>8} {bucket['falsch bestaetigt']:>17} "
                 f"{bucket['unbestaetigt']:>12} {bucket['fehlgeschlagen']:>15} "
                 f"{bucket['fehlend']:>8}"
             )
         lines.append(
-            f"{'gesamt':10} {counts['treffer']:>8} {counts['falsch bestaetigt']:>17} "
+            f"{'gesamt':20} {counts['treffer']:>8} {counts['falsch bestaetigt']:>17} "
             f"{counts['unbestaetigt']:>12} {counts['fehlgeschlagen']:>15} {counts['fehlend']:>8}"
         )
         lines.append("")
+        lines.append(f"NFLX/UBER/NVDA: {self.core_accuracy():.1%} (Schwelle 95 %)")
         lines.append(f"Genauigkeit: {self.accuracy:.1%} von {self.total} Werten")
         lines.append(
             "Release-Bedingung (0 falsch bestätigte Werte): "
@@ -172,13 +202,16 @@ class Report:
         missed = [
             row
             for row in self.outcomes
-            if judge(row) in {"unbestaetigt", "fehlgeschlagen"} and row.reason
+            if judge(row) in {"unbestaetigt", "fehlgeschlagen", "falsch bestaetigt"}
         ]
         if missed:
             lines.append("")
-            lines.append("Unbestätigt oder fehlgeschlagen, mit Grund:")
+            lines.append("Unbestätigt, fehlgeschlagen oder falsch bestätigt:")
             for outcome in missed:
-                lines.append(f"  {outcome.ticker} · {outcome.name}: {outcome.reason}")
+                lines.append(
+                    f"  {outcome.ticker} {outcome.period} · {outcome.name}: "
+                    f"{outcome.reason or 'kein Grund angegeben'}"
+                )
         return "\n".join(lines)
 
 
@@ -186,34 +219,36 @@ def load_references(directory: Path = COMPANIES) -> list[Reference]:
     references = []
     for path in sorted(directory.glob("*.yaml")):
         data = yaml.safe_load(path.read_text())
-        references.append(
-            Reference(
+        for period in data.get("periods", [data]):
+            reference = Reference(
                 ticker=data["ticker"],
                 company=data["company"],
                 cik=data["cik"],
-                status=data.get("status", "ungeprueft"),
-                document=data["document"],
-                accession=data["accession"],
-                source=data["source"],
-                period=data["period"],
-                targets=data.get("targets", []),
-                must_not_confirm=data.get("must_not_confirm", []),
+                status=period.get("status", data.get("status", "ungeprueft")),
+                document=period["document"],
+                accession=period["accession"],
+                source=period["source"],
+                period=period["period"],
+                targets=period.get("targets", []),
+                must_not_confirm=period.get("must_not_confirm", []),
+                period_end=period.get("period_end", ""),
             )
-        )
+            if any(reference.key == item.key for item in references):
+                raise ValueError(f"Doppelter Sollwertsatz für {reference.key}")
+            references.append(reference)
     return references
 
 
 async def evaluate(
     references: list[Reference],
     provider: LlmProvider,
-    documents: dict[str, str],
+    documents: dict[tuple[str, str], str],
     model_name: str | None = None,
     prompt_version: str = PROMPT_VERSION,
 ) -> Report:
     """Run extraction and verification for every company and score it.
 
-    `documents` maps a ticker to the raw HTML of its reference document, so a
-    repeat run reads the same bytes and the comparison stays stable.
+    `documents` maps a (ticker, period) pair to its reference HTML.
     """
     report = Report(
         model=model_name or getattr(provider, "name", "unbekannt"),
@@ -221,25 +256,27 @@ async def evaluate(
         reference_status=_combined_status(references),
     )
     for reference in references:
-        document = parse(documents[reference.ticker])
-        names = [target["name"] for target in reference.targets]
-        answers = await extract(provider, document, names, reference.period)
-        by_name = {answer.name: answer for answer in answers}
+        report.references_evaluated += 1
+        document = parse(documents[reference.key])
         expected = {target["name"]: target for target in reference.targets}
+        answers = await extract(provider, document, list(expected), reference.period)
+        by_name = {answer.name: answer for answer in answers}
         for name, target in expected.items():
+            outcome = Outcome(reference.ticker, name, period=reference.period)
+            report.outcomes.append(outcome)
+            absent = target.get("status") == "nicht_berichtet"
+            outcome.reference_absent = absent
+            outcome.expected = None if absent else float(target["value"])
             answer = by_name.get(name)
-            error = answer.error if answer is not None else ""
-            if answer is None or error or not answer.found:
-                report.outcomes.append(
-                    Outcome(
-                        ticker=reference.ticker,
-                        name=name,
-                        expected=float(target["value"]),
-                        status="fehlgeschlagen" if error else "nicht_berichtet",
-                        reason=error,
-                    )
-                )
+            if answer is None or answer.error or not answer.found:
+                if absent:
+                    outcome.status = "nicht_berichtet"
+                    outcome.reason = target.get("reason", "")
+                elif answer is not None and answer.error:
+                    outcome.status = "fehlgeschlagen"
+                    outcome.reason = answer.error
                 continue
+            outcome.value = answer.value
             evidence = verify(
                 document,
                 row_label=answer.row or answer.name,
@@ -247,42 +284,19 @@ async def evaluate(
                 period=reference.period,
                 column=answer.column,
             )
-            report.outcomes.append(
-                Outcome(
-                    ticker=reference.ticker,
-                    name=name,
-                    value=answer.value,
-                    expected=float(target["value"]),
-                    status=evidence.status,
-                    reason=evidence.reason,
-                )
-            )
-        # A value the model reported and the check confirmed, which the
-        # reference says is wrong, is counted too: it is a false confirmation.
-        reported = {answer.name: answer for answer in answers if answer.found and not answer.error}
-        for wrong in reference.must_not_confirm:
-            answer = reported.get(wrong["name"])
-            if answer is None or answer.value != wrong["value"]:
-                continue
-            evidence = verify(
-                document,
-                row_label=answer.row or answer.name,
-                value=answer.value or 0.0,
-                period=reference.period,
-                column=answer.column,
-            )
-            if evidence.status == "bestaetigt":
-                report.outcomes.append(
-                    Outcome(
-                        ticker=reference.ticker,
-                        name=f"{wrong['name']} ({wrong['why']})",
-                        value=answer.value,
-                        expected=None,
-                        status="bestaetigt",
-                        reason=wrong["why"],
-                        forbidden=True,
-                    )
-                )
+            outcome.status = evidence.status
+            outcome.reason = evidence.reason
+            for wrong in reference.must_not_confirm:
+                if wrong["name"] == name and wrong["value"] == answer.value:
+                    outcome.forbidden = True
+                    outcome.reason = f"{outcome.reason} · {wrong['why']}".strip(" ·")
+                    break
+            if absent:
+                outcome.forbidden = True
+                if evidence.status != "bestaetigt":
+                    outcome.status = "nicht_berichtet"
+        if not report.passes_release_gate:
+            break
     return report
 
 

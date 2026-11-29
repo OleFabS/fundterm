@@ -19,19 +19,8 @@ from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from documents import documents_for  # noqa: E402
 from harness import evaluate, load_references  # noqa: E402
-
-ROOT = Path(__file__).parents[1]
-FIXTURES = ROOT / "tests" / "fixtures" / "filings"
-# Company YAML points at the real SEC URL; the fixture of the same name is the
-# exact bytes taken from it, so a run is repeatable and needs no network.
-FIXTURE_NAMES = {
-    "NFLX": "nflx_ex991.htm",
-    "UBER": "uber_ex991.htm",
-    "NVDA": "nvda_ex991.htm",
-    "ASML": "asml_pr.htm",
-    "NBIS": "nbis_ex991.htm",
-}
 
 
 def provider_from_args(args):
@@ -58,22 +47,12 @@ def provider_from_args(args):
     )
 
 
-def documents_for(tickers: list[str], cache: Path | None) -> dict[str, str]:
-    documents = {}
-    for ticker in tickers:
-        if cache is not None and (cache / f"{ticker}.htm").exists():
-            documents[ticker] = (cache / f"{ticker}.htm").read_text(encoding="utf-8")
-            continue
-        name = FIXTURE_NAMES.get(ticker)
-        if name is None:
-            raise SystemExit(f"Kein Dokument für {ticker}. Lege {cache}/{ticker}.htm an.")
-        documents[ticker] = (FIXTURES / name).read_text(encoding="utf-8")
-    return documents
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="KPI-Genauigkeit messen")
     parser.add_argument("--companies", default="", help="Kommagetrennte Ticker, z. B. NFLX,UBER")
+    parser.add_argument(
+        "--periods", default="", help="Kommagetrennte Quartale wie in den YAML-Dateien"
+    )
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--provider", choices=["openai", "claude"], default="openai")
     parser.add_argument("--base-url", default=None)
@@ -83,11 +62,21 @@ def main() -> None:
     args = parser.parse_args()
 
     selected = [item for item in args.companies.split(",") if item]
-    references = [item for item in load_references() if not selected or item.ticker in selected]
+    periods = set(filter(None, args.periods.split(",")))
+    references = [
+        item
+        for item in load_references()
+        if (not selected or item.ticker in selected) and (not periods or item.period in periods)
+    ]
     if not references:
         raise SystemExit("Keine passenden Sollwerte gefunden.")
     provider = provider_from_args(args)
-    documents = documents_for([item.ticker for item in references], args.document_cache)
+    from fundterm.providers.sec.client import SecError
+
+    try:
+        documents = asyncio.run(documents_for(references, args.document_cache))
+    except (SecError, ValueError) as error:
+        parser.exit(2, f"{error}\n")
 
     from fundterm.kpi.extract import PROMPT_VERSION
 
@@ -119,6 +108,13 @@ def main() -> None:
                     "reference_status": report.reference_status,
                     "counts": report.counts,
                     "accuracy": report.accuracy,
+                    "total": report.total,
+                    "core_accuracy": report.core_accuracy(),
+                    "core_threshold": 0.95,
+                    "per_company": report.per_company(),
+                    "per_period": report.per_period(),
+                    "references_requested": len(references),
+                    "references_evaluated": report.references_evaluated,
                     "passes_release_gate": report.passes_release_gate,
                     "rows": [outcome.as_row() for outcome in report.outcomes],
                 },

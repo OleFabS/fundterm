@@ -19,7 +19,7 @@ def load(path: Path) -> dict:
 
 def table(report: dict) -> str:
     counts = report["counts"]
-    total = sum(counts.values())
+    total = report.get("total", sum(counts.values()))
     lines = [
         f"Modell: {report['model']} · Prompt {report['prompt_version']}",
         f"Sollwerte: {report['reference_status']}",
@@ -33,6 +33,28 @@ def table(report: dict) -> str:
         f"Genauigkeit: {report['accuracy']:.1%}",
         "Release-Bedingung: " + ("erfüllt" if report["passes_release_gate"] else "nicht erfüllt"),
     ]
+    if report.get("effort"):
+        lines.append(f"Effort: {report['effort']}")
+    if report.get("elapsed_seconds") is not None:
+        lines.append(f"Laufzeit: {report['elapsed_seconds']:.2f} s")
+    if report.get("usage"):
+        lines.append("Tokens: " + ", ".join(f"{k}={v}" for k, v in report["usage"].items()))
+    if "core_accuracy" in report:
+        lines.append(f"NFLX/UBER/NVDA: {report['core_accuracy']:.1%} (Schwelle 95 %)")
+    if "references_evaluated" in report:
+        lines.append(
+            f"Quartale: {report['references_evaluated']} / {report['references_requested']}"
+        )
+    for key in ("per_company", "per_period"):
+        for label, summary in sorted(report.get(key, {}).items()):
+            lines.append(f"{label} · " + " · ".join(f"{k}: {v}" for k, v in summary.items()))
+    for row in report.get("rows", []):
+        if row.get("outcome") in {"unbestaetigt", "fehlgeschlagen", "falsch bestaetigt"}:
+            lines.append(
+                f"{row['ticker']} {row.get('period', '')} · {row['name']} · "
+                f"{row['outcome']} · {row['value']} / {row['expected']} · "
+                f"{row['reason'] or 'kein Grund angegeben'}"
+            )
     return "\n".join(lines)
 
 
@@ -63,12 +85,6 @@ def main() -> None:
     if args.report is None:
         parser.error("Berichtsdatei oder --compare angeben")
     print(table(load(args.report)))
-    with_rows = load(args.report).get("rows", [])
-    wrong = [row for row in with_rows if row.get("outcome") == "falsch bestaetigt"]
-    if wrong:
-        print("\nFalsch bestätigt:")
-        for row in wrong:
-            print(f"  {row['ticker']} · {row['name']}: {row['value']} statt {row['expected']}")
     sys.exit(0)
 
 

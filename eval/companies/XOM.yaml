@@ -1,0 +1,52 @@
+company: ExxonMobil
+ticker: XOM
+cik: '34088'
+status: ungeprueft
+periods:
+- period: 2026-Q1
+  period_end: '2026-03-31'
+  accession: 0000034088-26-000065
+  document: livef8k1q26991.htm
+  source: https://www.sec.gov/Archives/edgar/data/34088/000003408826000065/livef8k1q26991.htm
+  targets:
+  - name: Oil-Equivalent Production
+    value: 4600000
+    unit: boe/day
+    evidence: Net production in the first quarter reached 4.6 million oil-equivalent barrels per day, with Guyana setting a new quarterly production record of more
+      than 900 thousand gross barrels of oil per day.
+  must_not_confirm: []
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0000034088-26-000033
+  document: livef8k4q25991.htm
+  source: https://www.sec.gov/Archives/edgar/data/34088/000003408826000033/livef8k4q25991.htm
+  targets:
+  - name: Oil-Equivalent Production
+    value: 5000000
+    unit: boe/day
+    evidence: Net production in the fourth quarter reached 5.0 million oil-equivalent barrels per day, with advantaged assets setting new quarterly production records,
+      including 1.
+  must_not_confirm: []
+- period: 2025-Q3
+  period_end: '2025-09-30'
+  accession: 0000034088-25-000059
+  document: livef8k3q25991.htm
+  source: https://www.sec.gov/Archives/edgar/data/34088/000003408825000059/livef8k3q25991.htm
+  targets:
+  - name: Oil-Equivalent Production
+    value: 4700000
+    unit: boe/day
+    evidence: net production was 4.7 million oil-equivalent barrels per day, highlighted by a new quarterly production record in both the Permian, with nearly 1.
+  must_not_confirm: []
+- period: 2025-Q2
+  period_end: '2025-06-30'
+  accession: 0000034088-25-000040
+  document: livef8k2q25991.htm
+  source: https://www.sec.gov/Archives/edgar/data/34088/000003408825000040/livef8k2q25991.htm
+  targets:
+  - name: Oil-Equivalent Production
+    value: 4600000
+    unit: boe/day
+    evidence: net production increased 13%, or 520,000 oil-equivalent barrels per day, to 4.6 million oil-equivalent barrels per day driven by the acquisition of
+      Pioneer, partly offset by non-core asset divestments.
+  must_not_confirm: []

@@ -1,20 +1,67 @@
 company: Nebius Group
 ticker: NBIS
-cik: "0001513845"
+cik: 0001513845
 status: ungeprueft
-document: nbis-ex99d1.htm
-accession: 0001104659-26-126238
-source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926126238/nbis-ex99d1.htm
-period: "2026-Q3"
-targets:
+periods:
+- period: 2026-Q3
+  accession: 0001104659-26-126238
+  document: nbis-ex99d1.htm
+  source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926126238/nbis-ex99d1.htm
+  targets:
   - name: Revenues
-    period: "2026-Q3"
     value: 980800000
     unit: USD
-must_not_confirm:
+    evidence: Revenues | 146.1 | | 980.8 | | 302.1 | | 1,962.1
+  must_not_confirm:
   - name: Revenues
     value: 146100000
     why: prior-year quarter column of the same row
   - name: Revenues
     value: 1962100000
     why: nine-month column of the same row
+  period_end: '2026-09-30'
+- period: 2026-Q2
+  period_end: '2026-06-30'
+  accession: 0001104659-26-094844
+  document: nbis-20260812xex99d1.htm
+  source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926094844/nbis-20260812xex99d1.htm
+  targets:
+  - name: Revenues
+    value: 582300000.0
+    unit: USD
+    evidence: Revenues | 105.1 | | 582.3 | | 156.0 | | 981.3
+  must_not_confirm:
+  - name: Revenues
+    value: 105100000.0
+    why: Vorjahr
+    evidence: Revenues | 105.1 | | 582.3 | | 156.0 | | 981.3
+- period: 2026-Q1
+  period_end: '2026-03-31'
+  accession: 0001104659-26-064092
+  document: nbis-20260331xex99d1.htm
+  source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926064092/nbis-20260331xex99d1.htm
+  targets:
+  - name: Revenues
+    value: 399000000.0
+    unit: USD
+    evidence: Revenues | | 50.9 | | 399.0
+  must_not_confirm:
+  - name: Revenues
+    value: 50900000.0
+    why: Vorjahr
+    evidence: Revenues | | 50.9 | | 399.0
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0001104659-26-013946
+  document: tm266173d1_ex99-1.htm
+  source: https://www.sec.gov/Archives/edgar/data/1513845/000110465926013946/tm266173d1_ex99-1.htm
+  targets:
+  - name: Revenues
+    value: 227700000.0
+    unit: USD
+    evidence: Revenues | | | 35.2 | | | | 227.7 | | | | 547 | % | | | 91.5 | | | | 529.8 | | | | 479 | %
+  must_not_confirm:
+  - name: Revenues
+    value: 35200000.0
+    why: Vorjahr
+    evidence: Revenues | | | 35.2 | | | | 227.7 | | | | 547 | % | | | 91.5 | | | | 529.8 | | | | 479 | %

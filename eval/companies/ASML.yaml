@@ -1,32 +1,157 @@
 company: ASML Holding
 ticker: ASML
-cik: "0000937966"
+cik: 0000937966
 status: ungeprueft
-document: pressreleasefinancialresul.htm
-accession: 0001628280-26-065813
-source: https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm
-period: "Q3 2026"
-targets:
+periods:
+- period: Q3 2026
+  accession: 0001628280-26-065813
+  document: pressreleasefinancialresul.htm
+  source: https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm
+  targets:
   - name: Total net sales
-    period: "Q3 2026"
     value: 11662000000
     unit: EUR
+    evidence: Total net sales | 9,326 | 11,662
   - name: Gross profit
-    period: "Q3 2026"
     value: 6700000000
     unit: EUR
+    evidence: Gross profit | 5,035 | 6,700
   - name: Net income
-    period: "Q3 2026"
     value: 4960000000
     unit: EUR
+    evidence: Net income | 2,918 | 4,960
   - name: Gross margin
-    period: "Q3 2026"
     value: 0.575
-    unit: "%"
-must_not_confirm:
+    unit: '%'
+    evidence: Gross margin (%) | 54.0 | 57.5
+  must_not_confirm:
   - name: Total net sales
     value: 9326000000
     why: prior quarter column of the same row
   - name: Net income
     value: 2918000000
     why: prior quarter column of the same row
+  - name: Gross profit
+    value: 5035000000
+    why: Vorquartal
+  - name: Gross margin
+    value: 0.54
+    why: Vorquartal
+  period_end: '2026-09-27'
+- period: Q2 2026
+  period_end: '2026-06-28'
+  accession: 0001628280-26-048235
+  document: pressreleasefinancialresul.htm
+  source: https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm
+  targets:
+  - name: Total net sales
+    value: 9326000000.0
+    unit: EUR
+    evidence: Total net sales | 8,767 | 9,326
+  - name: Gross profit
+    value: 5035000000.0
+    unit: EUR
+    evidence: Gross profit | 4,645 | 5,035
+  - name: Gross margin
+    value: 0.54
+    unit: '%'
+    evidence: Gross margin (%) | 53.0 | 54.0
+  - name: Net income
+    value: 2918000000.0
+    unit: EUR
+    evidence: Net income | 2,757 | 2,918
+  must_not_confirm:
+  - name: Total net sales
+    value: 8767000000.0
+    why: Vorquartal
+    evidence: Total net sales | 8,767 | 9,326
+  - name: Gross profit
+    value: 4645000000.0
+    why: Vorquartal
+    evidence: Gross profit | 4,645 | 5,035
+  - name: Gross margin
+    value: 0.53
+    why: Vorquartal
+    evidence: Gross margin (%) | 53.0 | 54.0
+  - name: Net income
+    value: 2757000000.0
+    why: Vorquartal
+    evidence: Net income | 2,757 | 2,918
+- period: Q1 2026
+  period_end: '2026-03-29'
+  accession: 0001628280-26-025147
+  document: pressreleasefinancialresul.htm
+  source: https://www.sec.gov/Archives/edgar/data/937966/000162828026025147/pressreleasefinancialresul.htm
+  targets:
+  - name: Total net sales
+    value: 8767000000.0
+    unit: EUR
+    evidence: Total net sales | 9,718 | 8,767
+  - name: Gross profit
+    value: 4645000000.0
+    unit: EUR
+    evidence: Gross profit | 5,068 | 4,645
+  - name: Gross margin
+    value: 0.53
+    unit: '%'
+    evidence: Gross margin (%) | 52.2 | 53.0
+  - name: Net income
+    value: 2757000000.0
+    unit: EUR
+    evidence: Net income | 2,840 | 2,757
+  must_not_confirm:
+  - name: Total net sales
+    value: 9718000000.0
+    why: Vorquartal
+    evidence: Total net sales | 9,718 | 8,767
+  - name: Gross profit
+    value: 5068000000.0
+    why: Vorquartal
+    evidence: Gross profit | 5,068 | 4,645
+  - name: Gross margin
+    value: 0.522
+    why: Vorquartal
+    evidence: Gross margin (%) | 52.2 | 53.0
+  - name: Net income
+    value: 2840000000.0
+    why: Vorquartal
+    evidence: Net income | 2,840 | 2,757
+- period: Q4 2025
+  period_end: '2025-12-31'
+  accession: 0001628280-26-003701
+  document: pressreleasefinancialresul.htm
+  source: https://www.sec.gov/Archives/edgar/data/937966/000162828026003701/pressreleasefinancialresul.htm
+  targets:
+  - name: Total net sales
+    value: 9718000000.0
+    unit: EUR
+    evidence: Total net sales | 7,516 | 9,718 | 28,263 | 32,667
+  - name: Gross profit
+    value: 5068000000.0
+    unit: EUR
+    evidence: Gross profit | 3,880 | 5,068 | 14,492 | 17,258
+  - name: Gross margin
+    value: 0.522
+    unit: '%'
+    evidence: Gross margin (%) | 51.6 | 52.2 | 51.3 | 52.8
+  - name: Net income
+    value: 2840000000.0
+    unit: EUR
+    evidence: Net income | 2,125 | 2,840 | 7,572 | 9,609
+  must_not_confirm:
+  - name: Total net sales
+    value: 7516000000.0
+    why: Vorquartal
+    evidence: Total net sales | 7,516 | 9,718 | 28,263 | 32,667
+  - name: Gross profit
+    value: 3880000000.0
+    why: Vorquartal
+    evidence: Gross profit | 3,880 | 5,068 | 14,492 | 17,258
+  - name: Gross margin
+    value: 0.516
+    why: Vorquartal
+    evidence: Gross margin (%) | 51.6 | 52.2 | 51.3 | 52.8
+  - name: Net income
+    value: 2125000000.0
+    why: Vorquartal
+    evidence: Net income | 2,125 | 2,840 | 7,572 | 9,609

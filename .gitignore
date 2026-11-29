@@ -13,3 +13,5 @@ src/fundterm/web/dist/
 .env
 .claude/
 .serena/
+
+/eval/cache/

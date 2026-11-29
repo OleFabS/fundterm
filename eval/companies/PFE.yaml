@@ -1,0 +1,65 @@
+company: Pfizer
+ticker: PFE
+cik: '78003'
+status: ungeprueft
+periods:
+- period: 2026-Q3
+  period_end: '2026-09-27'
+  accession: 0000078003-26-000125
+  document: pfe-9272026xex99.htm
+  source: https://www.sec.gov/Archives/edgar/data/78003/000007800326000125/pfe-9272026xex99.htm
+  targets:
+  - name: Eliquis Revenue
+    value: 2523000000.0
+    unit: USD
+    evidence: Eliquis(b) | 2,523 | 2,015 | 25% | 25% | 1,808 | 1,292 | 40% | 715 | 723 | (1%) | -
+  must_not_confirm:
+  - name: Eliquis Revenue
+    value: 2015000000.0
+    why: Vorjahr
+    evidence: Eliquis(b) | 2,523 | 2,015 | 25% | 25% | 1,808 | 1,292 | 40% | 715 | 723 | (1%) | -
+- period: 2026-Q2
+  period_end: '2026-06-28'
+  accession: 0000078003-26-000094
+  document: pfe-6282026xex99.htm
+  source: https://www.sec.gov/Archives/edgar/data/78003/000007800326000094/pfe-6282026xex99.htm
+  targets:
+  - name: Eliquis Revenue
+    value: 2425000000.0
+    unit: USD
+    evidence: Eliquis(b) | 2,425 | 2,003 | 21% | 19% | 1,651 | 1,322 | 25% | 773 | 681 | 14% | 8%
+  must_not_confirm:
+  - name: Eliquis Revenue
+    value: 2003000000.0
+    why: Vorjahr
+    evidence: Eliquis(b) | 2,425 | 2,003 | 21% | 19% | 1,651 | 1,322 | 25% | 773 | 681 | 14% | 8%
+- period: 2026-Q1
+  period_end: '2026-03-29'
+  accession: 0000078003-26-000053
+  document: pfe-3292026xex99.htm
+  source: https://www.sec.gov/Archives/edgar/data/78003/000007800326000053/pfe-3292026xex99.htm
+  targets:
+  - name: Eliquis Revenue
+    value: 2166000000.0
+    unit: USD
+    evidence: Eliquis(b) | 2,166 | 1,923 | 13% | 8% | 1,435 | 1,299 | 10% | 731 | 624 | 17% | 4%
+  must_not_confirm:
+  - name: Eliquis Revenue
+    value: 1923000000.0
+    why: Vorjahr
+    evidence: Eliquis(b) | 2,166 | 1,923 | 13% | 8% | 1,435 | 1,299 | 10% | 731 | 624 | 17% | 4%
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0000078003-26-000005
+  document: pfe-12312025xex99.htm
+  source: https://www.sec.gov/Archives/edgar/data/78003/000007800326000005/pfe-12312025xex99.htm
+  targets:
+  - name: Eliquis Revenue
+    value: 2020000000.0
+    unit: USD
+    evidence: Eliquis(b) | 2,020 | 1,832 | 10% | 8% | 1,235 | 1,126 | 10% | 785 | 705 | 11% | 4%
+  must_not_confirm:
+  - name: Eliquis Revenue
+    value: 1832000000.0
+    why: Vorjahr
+    evidence: Eliquis(b) | 2,020 | 1,832 | 10% | 8% | 1,235 | 1,126 | 10% | 785 | 705 | 11% | 4%

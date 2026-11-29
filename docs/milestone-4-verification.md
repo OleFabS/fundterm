@@ -135,3 +135,107 @@ settings produced the following counts.
 | xhigh | 91.44 | 22 | 174,826 | 190,929 | 10,969 |
 
 Token counts are summed from the CLI's `usage` fields across each run.
+
+## U13 · Dokumentnachweis
+
+Der SEC-Client lieferte je acht Ergebnis-Mitteilungen. Die Dokument-Pipeline erkannte jeweils das ausgewiesene Quartal.
+
+| Firma | Quartal im Dokument | Accession | Form / Dokumenttyp | Dokument |
+| --- | --- | --- | --- | --- |
+| NFLX | Q3'26 | 0001065280-26-000290 | 8-K / EX-99.1 | [ex991_q326.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm) |
+| NFLX | Q2'26 | 0001065280-26-000211 | 8-K / EX-99.1 | [ex991_q226.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm) |
+| NFLX | Q1'26 | 0001065280-26-000137 | 8-K / EX-99.1 | [ex991_q126.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000137/ex991_q126.htm) |
+| NFLX | Q4'25 | 0001065280-26-000033 | 8-K / EX-99.1 | [ex991_q425.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm) |
+| NFLX | Q3'25 | 0001065280-25-000404 | 8-K / EX-99.1 | [ex991_q325.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000404/ex991_q325.htm) |
+| NFLX | Q2'25 | 0001065280-25-000322 | 8-K / EX-99.1 | [ex991_q225.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000322/ex991_q225.htm) |
+| NFLX | Q1'25 | 0001065280-25-000175 | 8-K / EX-99.1 | [ex991_q125.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm) |
+| NFLX | Q4'24 | 0001065280-25-000033 | 8-K / EX-99.1 | [ex991_q424.htm](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000033/ex991_q424.htm) |
+| UBER | 2026-Q3 | 0001543151-26-000039 | 8-K / EX-99.1 | [uberq326earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315126000039/uberq326earningspressrelea.htm) |
+| UBER | 2026-Q2 | 0001543151-26-000027 | 8-K / EX-99.1 | [uberq226earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315126000027/uberq226earningspressrelea.htm) |
+| UBER | 2026-Q1 | 0001543151-26-000019 | 8-K / EX-99.1 | [uberq126earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315126000019/uberq126earningspressrelea.htm) |
+| UBER | 2025-Q4 | 0001543151-26-000011 | 8-K / EX-99.1 | [uberq425earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315126000011/uberq425earningspressrelea.htm) |
+| UBER | 2025-Q3 | 0001543151-25-000030 | 8-K / EX-99.1 | [uberq325earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315125000030/uberq325earningspressrelea.htm) |
+| UBER | 2025-Q2 | 0001543151-25-000020 | 8-K / EX-99.1 | [uberq225earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315125000020/uberq225earningspressrelea.htm) |
+| UBER | 2025-Q1 | 0001543151-25-000012 | 8-K / EX-99.1 | [uberq125earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315125000012/uberq125earningspressrelea.htm) |
+| UBER | 2024-Q4 | 0001543151-25-000004 | 8-K / EX-99.1 | [uberq424earningspressrelea.htm](https://www.sec.gov/Archives/edgar/data/1543151/000154315125000004/uberq424earningspressrelea.htm) |
+| NVDA | Q3 FY27 | 0001045810-26-000088 | 8-K / EX-99.1 | [q3fy27pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm) |
+| NVDA | Q2 FY27 | 0001045810-26-000073 | 8-K / EX-99.1 | [q2fy27pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm) |
+| NVDA | Q1 FY27 | 0001045810-26-000051 | 8-K / EX-99.1 | [q1fy27pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000051/q1fy27pr.htm) |
+| NVDA | Q4 FY26 | 0001045810-26-000019 | 8-K / EX-99.1 | [q4fy26pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000019/q4fy26pr.htm) |
+| NVDA | Q3 FY26 | 0001045810-25-000228 | 8-K / EX-99.1 | [q3fy26pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000228/q3fy26pr.htm) |
+| NVDA | Q2 FY26 | 0001045810-25-000207 | 8-K / EX-99.1 | [q2fy26pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000207/q2fy26pr.htm) |
+| NVDA | Q1 FY26 | 0001045810-25-000115 | 8-K / EX-99.1 | [q1fy26pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000115/q1fy26pr.htm) |
+| NVDA | Q4 FY25 | 0001045810-25-000021 | 8-K / EX-99.1 | [q4fy25pr.htm](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000021/q4fy25pr.htm) |
+
+## U15 · Sichtprüfung des KPI-Tabs
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+FUNDTERM_DEV=1 uv run fundterm
+```
+
+1. Im geöffneten Browser die SEC-Einrichtung prüfen und in den
+   LLM-Einstellungen Claude Code (Entwicklung) auswählen. Dann NFLX, UBER
+   und NVDA über die Firmensuche öffnen.
+2. Im KPI-Tab die vorhandene Branchenvorlage laden. Für NFLX Umsatz, operatives
+   Ergebnis und verwässertes EPS prüfen, für UBER Gross Bookings, Trips und
+   MAPCs, für NVDA Umsatz und verwässertes EPS. Die Prüfwerte für die
+   vorhandenen Dokumente stehen in [eval/review](../eval/review/).
+3. Die Extraktion starten und prüfen, ob Quartale eindeutig und chronologisch
+   erscheinen. Bei NVDA insbesondere auf das abweichende Geschäftsjahr
+   achten. Tabelle und Graph müssen Wert, Einheit und Periode gleich anzeigen.
+4. Eine bestätigte und, falls vorhanden, eine unbestätigte Zelle öffnen.
+   Fundstelle, markiertes Zitat, Quartalsspalte sowie Filing-Link mit der
+   Prüfliste abgleichen. Der Beleg erscheint als Text. Vorjahreswerte,
+   Guidance und Jahreswerte dürfen nicht als Ist-Wert des Quartals erscheinen.
+
+## Claude CLI · Stichprobe zum Grundverbrauch
+
+Ein kurzer JSON-Prompt mit Haiku und Effort `low`, ohne Filing oder
+personenbezogene Inhalte. Die beiden Varianten gaben den erwarteten
+JSON-Wert zurück.
+
+| CLI-Aufruf | Eingabe | Cache schreiben | Cache lesen | Ausgabe | Sekunden |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | — | — | — | — | 15,80 |
+| `--tools "" --strict-mcp-config` | 2 | 1.457 | 3.130 | 121 | 3,67 |
+| `--exclude-dynamic-system-prompt-sections` | 2 | 17.203 | 11.127 | 220 | 5,59 |
+
+Der Standardaufruf lieferte bei zwei Versuchen weder verwertbares JSON
+noch Tokenzahlen. Die Stichprobe belegt daher keine Einsparung gegenüber
+dem Standard und keine Gleichwertigkeit bei KPI-Extraktionen.
+`--bare` deaktiviert laut CLI-Hilfe OAuth und den Schlüsselbund und
+wurde mit dem Abo nicht gemessen. Der Adapter blieb bei diesen Messungen
+unverändert.
+
+## U16 · Erweitertes Referenzset
+
+52 Quartalsdokumente für zehn Firmen. NFLX, UBER und NVDA haben je acht
+Quartale. ASML, NBIS, JPM, WMT, PFE, CAT und XOM haben je vier. Für XOM
+deckt der Satz Q2 2025 bis Q1 2026 ab. Die anderen Firmen verwenden die
+jeweils im Referenzsatz angegebenen Fiskalperioden. Die Sollwerte bleiben
+bis zur Sichtprüfung `ungeprueft`.
+
+Der Abgleich mit den verfügbaren SEC-XBRL-Quartalswerten zeigt vier
+Abweichungen außerhalb der 0,5-%-Rundungstoleranz:
+
+| Firma | Quartal | KPI | Filing-Sollwert | SEC XBRL |
+| --- | --- | --- | ---: | ---: |
+| NFLX | Q1’25 | Diluted EPS | 6,61 USD | 0,66 USD |
+| NFLX | Q2’25 | Diluted EPS | 7,19 USD | 0,72 USD |
+| NFLX | Q3’25 | Diluted EPS | 5,87 USD | 0,59 USD |
+| JPM | Q1’26 | Net Interest Income | 25,5 Mrd. USD | 25,366 Mrd. USD |
+
+Bei NFLX verwenden die zeitgenössischen Filings den Stand vor dem
+10:1-Aktiensplit, die späteren Vergleichsangaben den angepassten Stand.
+Bei JPM vergleicht die Prüfliste die Zahl der Ergebnis-Mitteilung mit
+dem XBRL-Fakt des 10-Q. Der Sollwert bleibt bis zur Sichtprüfung beim
+Wert aus der gewählten Ergebnis-Mitteilung.
+
+Die [beiden Haiku-Messungen](../eval/results/haiku.md) ergaben je
+100 von 129 Treffern (77,52 %), 29 unbestätigte Werte und keine
+falschen Bestätigungen, fehlgeschlagenen oder fehlenden Werte. Die drei
+Kernfirmen erreichten je Lauf 88 von 89 (98,88 %). NFLX lag bei 32 von
+33, UBER bei 32 von 32 und NVDA bei 24 von 24. Die menschliche
+Sichtprüfung der Sollwerte und des KPI-Tabs steht aus.

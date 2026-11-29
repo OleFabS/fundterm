@@ -1,29 +1,33 @@
 company: Netflix
 ticker: NFLX
-cik: "0001065280"
+cik: 0001065280
 status: ungeprueft
-document: ex991_q326.htm
-accession: 0001065280-26-000290
-source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm
-period: "Q3'26"
-targets:
+periods:
+- period: Q3'26
+  accession: 0001065280-26-000290
+  document: ex991_q326.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm
+  targets:
   - name: Revenue
-    period: "Q3'26"
     value: 12874000000
     unit: USD
+    evidence: Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442
   - name: Operating Income
-    period: "Q3'26"
     value: 4459000000
     unit: USD
+    evidence: Operating Income | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,459 | $ | 3,500
   - name: Net Income
-    period: "Q3'26"
     value: 3664000000
     unit: USD
+    evidence: Net Income | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,664 | $ | 2,787
   - name: Diluted EPS
-    period: "Q3'26"
     value: 0.87
     unit: USD
-must_not_confirm:
+    evidence: Diluted EPS | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.87 | $ | 0.67
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Im Quartalsbericht nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
   - name: Revenue
     value: 11510000000
     why: prior-year column of the same row
@@ -36,3 +40,427 @@ must_not_confirm:
   - name: Net Income
     value: 2547000000
     why: prior-year column of the same row
+  - name: Operating Income
+    value: 3500000000
+    why: Prognose
+  - name: Net Income
+    value: 2787000000
+    why: Prognose
+  - name: Diluted EPS
+    value: 0.67
+    why: Prognose
+  - name: Diluted EPS
+    value: 0.59
+    why: Vorjahr
+  period_end: '2026-09-30'
+- period: Q2'26
+  period_end: '2026-06-30'
+  accession: 0001065280-26-000211
+  document: ex991_q226.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm
+  targets:
+  - name: Revenue
+    value: 12560000000.0
+    unit: USD
+    evidence: Revenue | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,860
+  - name: Operating Income
+    value: 4193000000.0
+    unit: USD
+    evidence: Operating Income | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,268
+  - name: Net Income
+    value: 3401000000.0
+    unit: USD
+    evidence: Net Income | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,452
+  - name: Diluted EPS
+    value: 0.8
+    unit: USD
+    evidence: Diluted EPS | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.82
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 11079000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,860
+  - name: Revenue
+    value: 12860000000.0
+    why: Prognose
+    evidence: Revenue | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,860
+  - name: Operating Income
+    value: 3775000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,268
+  - name: Operating Income
+    value: 4268000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,193 | $ | 4,268
+  - name: Net Income
+    value: 3125000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,452
+  - name: Net Income
+    value: 3452000000.0
+    why: Prognose
+    evidence: Net Income | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,401 | $ | 3,452
+  - name: Diluted EPS
+    value: 0.72
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.82
+  - name: Diluted EPS
+    value: 0.82
+    why: Prognose
+    evidence: Diluted EPS | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.80 | $ | 0.82
+- period: Q1'26
+  period_end: '2026-03-31'
+  accession: 0001065280-26-000137
+  document: ex991_q126.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000137/ex991_q126.htm
+  targets:
+  - name: Revenue
+    value: 12250000000.0
+    unit: USD
+    evidence: Revenue | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,574
+  - name: Operating Income
+    value: 3957000000.0
+    unit: USD
+    evidence: Operating Income | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,105
+  - name: Net Income
+    value: 5283000000.0
+    unit: USD
+    evidence: Net Income | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,327
+  - name: Diluted EPS
+    value: 1.23
+    unit: USD
+    evidence: Diluted EPS | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.78
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 10543000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,574
+  - name: Revenue
+    value: 12574000000.0
+    why: Prognose
+    evidence: Revenue | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,574
+  - name: Operating Income
+    value: 3347000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,105
+  - name: Operating Income
+    value: 4105000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,957 | $ | 4,105
+  - name: Net Income
+    value: 2890000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,327
+  - name: Net Income
+    value: 3327000000.0
+    why: Prognose
+    evidence: Net Income | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 5,283 | $ | 3,327
+  - name: Diluted EPS
+    value: 0.66
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.78
+  - name: Diluted EPS
+    value: 0.78
+    why: Prognose
+    evidence: Diluted EPS | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 1.23 | $ | 0.78
+- period: Q4'25
+  period_end: '2025-12-31'
+  accession: 0001065280-26-000033
+  document: ex991_q425.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm
+  targets:
+  - name: Revenue
+    value: 12051000000.0
+    unit: USD
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157
+  - name: Operating Income
+    value: 2957000000.0
+    unit: USD
+    evidence: Operating Income | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,906
+  - name: Net Income
+    value: 2419000000.0
+    unit: USD
+    evidence: Net Income | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 3,264
+  - name: Diluted EPS
+    value: 0.56
+    unit: USD
+    evidence: Diluted EPS | $ | 0.43 | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 0.76
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 10247000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157
+  - name: Revenue
+    value: 12157000000.0
+    why: Prognose
+    evidence: Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157
+  - name: Operating Income
+    value: 2273000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,906
+  - name: Operating Income
+    value: 3906000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,957 | $ | 3,906
+  - name: Net Income
+    value: 1869000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 3,264
+  - name: Net Income
+    value: 3264000000.0
+    why: Prognose
+    evidence: Net Income | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,419 | $ | 3,264
+  - name: Diluted EPS
+    value: 0.43
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 0.43 | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 0.76
+  - name: Diluted EPS
+    value: 0.76
+    why: Prognose
+    evidence: Diluted EPS | $ | 0.43 | $ | 0.66 | $ | 0.72 | $ | 0.59 | $ | 0.56 | $ | 0.76
+- period: Q3'25
+  period_end: '2025-09-30'
+  accession: 0001065280-25-000404
+  document: ex991_q325.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528025000404/ex991_q325.htm
+  targets:
+  - name: Revenue
+    value: 11510000000.0
+    unit: USD
+    evidence: Revenue | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 11,960
+  - name: Operating Income
+    value: 3248000000.0
+    unit: USD
+    evidence: Operating Income | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,860
+  - name: Net Income
+    value: 2547000000.0
+    unit: USD
+    evidence: Net Income | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,355
+  - name: Diluted EPS
+    value: 5.87
+    unit: USD
+    evidence: Diluted EPS | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 5.87 | $ | 5.45
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 9825000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 11,960
+  - name: Revenue
+    value: 11960000000.0
+    why: Prognose
+    evidence: Revenue | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 11,960
+  - name: Operating Income
+    value: 2909000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,860
+  - name: Operating Income
+    value: 2860000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,248 | $ | 2,860
+  - name: Net Income
+    value: 2364000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,355
+  - name: Net Income
+    value: 2355000000.0
+    why: Prognose
+    evidence: Net Income | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,547 | $ | 2,355
+  - name: Diluted EPS
+    value: 5.4
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 5.87 | $ | 5.45
+  - name: Diluted EPS
+    value: 5.45
+    why: Prognose
+    evidence: Diluted EPS | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 5.87 | $ | 5.45
+- period: Q2'25
+  period_end: '2025-06-30'
+  accession: 0001065280-25-000322
+  document: ex991_q225.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528025000322/ex991_q225.htm
+  targets:
+  - name: Revenue
+    value: 11079000000.0
+    unit: USD
+    evidence: Revenue | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,526
+  - name: Operating Income
+    value: 3775000000.0
+    unit: USD
+    evidence: Operating Income | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,625
+  - name: Net Income
+    value: 3125000000.0
+    unit: USD
+    evidence: Net Income | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,979
+  - name: Diluted EPS
+    value: 7.19
+    unit: USD
+    evidence: Diluted EPS | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 6.87
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 9559000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,526
+  - name: Revenue
+    value: 11526000000.0
+    why: Prognose
+    evidence: Revenue | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,526
+  - name: Operating Income
+    value: 2603000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,625
+  - name: Operating Income
+    value: 3625000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,775 | $ | 3,625
+  - name: Net Income
+    value: 2147000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,979
+  - name: Net Income
+    value: 2979000000.0
+    why: Prognose
+    evidence: Net Income | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,125 | $ | 2,979
+  - name: Diluted EPS
+    value: 4.88
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 6.87
+  - name: Diluted EPS
+    value: 6.87
+    why: Prognose
+    evidence: Diluted EPS | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.19 | $ | 6.87
+- period: Q1'25
+  period_end: '2025-03-31'
+  accession: 0001065280-25-000175
+  document: ex991_q125.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm
+  targets:
+  - name: Revenue
+    value: 10543000000.0
+    unit: USD
+    evidence: Revenue | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,035
+  - name: Operating Income
+    value: 3347000000.0
+    unit: USD
+    evidence: Operating Income | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,675
+  - name: Net Income
+    value: 2890000000.0
+    unit: USD
+    evidence: Net Income | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,055
+  - name: Diluted EPS
+    value: 6.61
+    unit: USD
+    evidence: Diluted EPS | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.03
+  - name: Paid Memberships
+    status: nicht_berichtet
+    reason: Nicht als reguläre Kennzahl ausgewiesen.
+  must_not_confirm:
+  - name: Revenue
+    value: 9370000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,035
+  - name: Revenue
+    value: 11035000000.0
+    why: Prognose
+    evidence: Revenue | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,035
+  - name: Operating Income
+    value: 2633000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,675
+  - name: Operating Income
+    value: 3675000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 3,347 | $ | 3,675
+  - name: Net Income
+    value: 2332000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,055
+  - name: Net Income
+    value: 3055000000.0
+    why: Prognose
+    evidence: Net Income | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,890 | $ | 3,055
+  - name: Diluted EPS
+    value: 5.28
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.03
+  - name: Diluted EPS
+    value: 7.03
+    why: Prognose
+    evidence: Diluted EPS | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 6.61 | $ | 7.03
+- period: Q4'24
+  period_end: '2024-12-31'
+  accession: 0001065280-25-000033
+  document: ex991_q424.htm
+  source: https://www.sec.gov/Archives/edgar/data/1065280/000106528025000033/ex991_q424.htm
+  targets:
+  - name: Revenue
+    value: 10247000000.0
+    unit: USD
+    evidence: Revenue | $ | 8,833 | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,416
+  - name: Operating Income
+    value: 2273000000.0
+    unit: USD
+    evidence: Operating Income | $ | 1,496 | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 2,940
+  - name: Net Income
+    value: 1869000000.0
+    unit: USD
+    evidence: Net Income | $ | 938 | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,440
+  - name: Diluted EPS
+    value: 4.27
+    unit: USD
+    evidence: Diluted EPS | $ | 2.11 | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 5.58
+  - name: Paid Memberships
+    value: 301630000
+    unit: Anzahl
+    evidence: Global Streaming Paid Memberships | 260.28 | 269.60 | 277.65 | 282.72 | 301.63
+  must_not_confirm:
+  - name: Revenue
+    value: 8833000000.0
+    why: Vorjahr
+    evidence: Revenue | $ | 8,833 | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,416
+  - name: Revenue
+    value: 10416000000.0
+    why: Prognose
+    evidence: Revenue | $ | 8,833 | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,416
+  - name: Operating Income
+    value: 1496000000.0
+    why: Vorjahr
+    evidence: Operating Income | $ | 1,496 | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 2,940
+  - name: Operating Income
+    value: 2940000000.0
+    why: Prognose
+    evidence: Operating Income | $ | 1,496 | $ | 2,633 | $ | 2,603 | $ | 2,909 | $ | 2,273 | $ | 2,940
+  - name: Net Income
+    value: 938000000.0
+    why: Vorjahr
+    evidence: Net Income | $ | 938 | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,440
+  - name: Net Income
+    value: 2440000000.0
+    why: Prognose
+    evidence: Net Income | $ | 938 | $ | 2,332 | $ | 2,147 | $ | 2,364 | $ | 1,869 | $ | 2,440
+  - name: Diluted EPS
+    value: 2.11
+    why: Vorjahr
+    evidence: Diluted EPS | $ | 2.11 | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 5.58
+  - name: Diluted EPS
+    value: 5.58
+    why: Prognose
+    evidence: Diluted EPS | $ | 2.11 | $ | 5.28 | $ | 4.88 | $ | 5.40 | $ | 4.27 | $ | 5.58
+  - name: Paid Memberships
+    value: 260280000
+    why: Vorjahr
+    evidence: Global Streaming Paid Memberships | 260.28 | 269.60 | 277.65 | 282.72 | 301.63

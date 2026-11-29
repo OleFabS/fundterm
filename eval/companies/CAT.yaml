@@ -1,0 +1,65 @@
+company: Caterpillar
+ticker: CAT
+cik: '18230'
+status: ungeprueft
+periods:
+- period: 2026-Q3
+  period_end: '2026-09-30'
+  accession: 0000018230-26-000052
+  document: ex991toformcat3q2026earnin.htm
+  source: https://www.sec.gov/Archives/edgar/data/18230/000001823026000052/ex991toformcat3q2026earnin.htm
+  targets:
+  - name: Construction Industries Segment Sales
+    value: 7983000000
+    unit: USD
+    evidence: Construction Industries | 6,760 | 874 | 349 | 2 | (2) | 7,983 | 1,223 | 18%
+  must_not_confirm:
+  - name: Construction Industries Segment Sales
+    value: 6760000000
+    why: Vorjahr
+    evidence: Construction Industries | 6,760 | 874 | 349 | 2 | (2) | 7,983 | 1,223 | 18%
+- period: 2026-Q2
+  period_end: '2026-06-30'
+  accession: 0000018230-26-000040
+  document: ex991toformcat2q2026earnin.htm
+  source: https://www.sec.gov/Archives/edgar/data/18230/000001823026000040/ex991toformcat2q2026earnin.htm
+  targets:
+  - name: Construction Industries Segment Sales
+    value: 8346000000
+    unit: USD
+    evidence: Construction Industries | 6,190 | 1,755 | 309 | 74 | 18 | 8,346 | 2,156 | 35%
+  must_not_confirm:
+  - name: Construction Industries Segment Sales
+    value: 6190000000
+    why: Vorjahr
+    evidence: Construction Industries | 6,190 | 1,755 | 309 | 74 | 18 | 8,346 | 2,156 | 35%
+- period: 2026-Q1
+  period_end: '2026-03-31'
+  accession: 0000018230-26-000017
+  document: ex991toformcat1q2026earnin.htm
+  source: https://www.sec.gov/Archives/edgar/data/18230/000001823026000017/ex991toformcat1q2026earnin.htm
+  targets:
+  - name: Construction Industries Segment Sales
+    value: 7161000000
+    unit: USD
+    evidence: Construction Industries | 5,184 | 1,459 | 356 | 143 | 19 | 7,161 | 1,977 | 38%
+  must_not_confirm:
+  - name: Construction Industries Segment Sales
+    value: 5184000000
+    why: Vorjahr
+    evidence: Construction Industries | 5,184 | 1,459 | 356 | 143 | 19 | 7,161 | 1,977 | 38%
+- period: 2025-Q4
+  period_end: '2025-12-31'
+  accession: 0000018230-26-000003
+  document: cat_exx991x4qx2025xearning.htm
+  source: https://www.sec.gov/Archives/edgar/data/18230/000001823026000003/cat_exx991x4qx2025xearning.htm
+  targets:
+  - name: Construction Industries Segment Sales
+    value: 6926000000
+    unit: USD
+    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 | 15%
+  must_not_confirm:
+  - name: Construction Industries Segment Sales
+    value: 6003000000
+    why: Vorjahr
+    evidence: Construction Industries | $ | 6,003 | $ | 903 | $ | (60) | $ | 44 | $ | 36 | $ | 6,926 | $ | 923 | 15%
