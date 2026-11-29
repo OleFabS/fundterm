@@ -28,7 +28,10 @@ uv run mypy src
 FUNDTERM_BUILD_FRONTEND=1 uv build
 ```
 
-The build hook is opt-in. After a frontend build, Python-only development needs no Node.
+Run `npm --prefix frontend run build` after changing frontend code and before starting
+`uv run fundterm` for a visual check. The Python server serves the generated files in
+`src/fundterm/web/dist`. The build hook is opt-in. After a frontend build, Python-only
+development needs no Node. See the [U15 visual check](docs/milestone-4-verification.md#u15--sichtprüfung-des-kpi-tabs) for model setup.
 Distribution builds require the frontend assets and a lockfile; the wheel metadata pins the
 entire runtime graph. Refresh the lockfile when changing runtime dependencies.
 

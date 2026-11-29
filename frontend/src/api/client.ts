@@ -159,5 +159,5 @@ export const api = {
       signal,
     ),
   llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
-  saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
+  saveLlm: (body: LlmUpdate) => request<Omit<LlmSettings, "choices">>("/llm", undefined, "POST", body),
 };

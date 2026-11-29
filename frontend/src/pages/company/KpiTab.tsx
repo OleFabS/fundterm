@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type KpiEntry, type KpiJob, type KpiValue } from "../../api/client";
 import { SourceViewer } from "../../components/kpi/SourceViewer";
@@ -52,16 +52,16 @@ export function KpiTab({ ticker }: { ticker: string }) {
   const entries = draft ?? data.entries;
   const grid = kpiGrid(entries, data.values);
   const active = grid.rows.find(row => row.entry.name === selected) ?? grid.rows[0];
-  const points = useMemo(() => active
+  const points = active
     ? grid.periods.map(period => ({ date: period, value: cellValue(active.cells.get(period)) }))
-    : [], [active, grid.periods]);
+    : [];
 
   if (!data.llm_configured) {
     return <section className="kpi-setup">
       <h2>Kein Sprachmodell eingerichtet</h2>
       <p className="description">
-        Für die KPI-Extraktion wird ein Sprachmodell gebraucht. Richte zuerst ein lokales
-        Modell über Ollama oder einen OpenAI-kompatiblen Endpunkt ein.
+        Richte für die KPI-Extraktion ein Modell über die OpenAI-API oder einen
+        anderen OpenAI-kompatiblen Endpunkt ein.
       </p>
       <Link className="control" to="/settings">Modell einrichten</Link>
     </section>;

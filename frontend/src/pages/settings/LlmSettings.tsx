@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { api } from "../../api/client";
+import { api, type LlmSettings as LlmSettingsData } from "../../api/client";
 import { Button } from "../../components/ui/button";
 
 export function LlmSettings() {
@@ -10,7 +10,9 @@ export function LlmSettings() {
   const save = useMutation({
     mutationFn: (body: Parameters<typeof api.saveLlm>[0]) => api.saveLlm(body),
     onSuccess: (data) => {
-      cache.setQueryData(["llm"], data);
+      cache.setQueryData<LlmSettingsData>(["llm"], previous =>
+        previous && { ...previous, ...data });
+      void cache.invalidateQueries({ queryKey: ["kpis"] });
       setSaved("Gespeichert.");
     },
   });
@@ -35,9 +37,8 @@ export function LlmSettings() {
     <p className="eyebrow">KPI-EXTRAKTION</p>
     <h1 id="llm-title">Sprachmodell einrichten</h1>
     <p className="description">
-      fundterm ruft ein Sprachmodell über einen OpenAI-kompatiblen Endpunkt auf. Für ein lokales
-      Modell genügt eine laufende Ollama- oder llama-server-Instanz. Alternativ trägst du die
-      Adresse und einen API-Key eines Anbieters wie OpenRouter ein.
+      Für ein ChatGPT-Modell über die OpenAI-API oder einen anderen OpenAI-kompatiblen
+      Endpunkt brauchst du die Basis-URL, den Modellnamen und gegebenenfalls einen API-Key.
     </p>
     <form onSubmit={submit}>
       <label htmlFor="provider">Anbieter</label>
@@ -46,14 +47,17 @@ export function LlmSettings() {
         {data.choices.map((choice) =>
           <option key={choice.key} value={choice.key}>{choice.label}</option>)}
       </select>
+      {data.choices.some(choice => choice.key === "claude") && <p className="description">
+        Für Claude Code (nur Entwicklung) genügt eine angemeldete Claude CLI.
+      </p>}
       <label htmlFor="base_url">Basis-URL</label>
       <input id="base_url" name="base_url" defaultValue={data.base_url ?? ""}
-        placeholder="http://127.0.0.1:11434/v1" />
+        placeholder="https://api.openai.com/v1" />
       <label htmlFor="model">Modellname</label>
-      <input id="model" name="model" defaultValue={data.model ?? ""} placeholder="qwen3.5:9b" />
+      <input id="model" name="model" defaultValue={data.model ?? ""} placeholder="gpt-4.1-mini" />
       <label htmlFor="api_key">API-Key (optional)</label>
       <input id="api_key" name="api_key" type="password" autoComplete="off"
-        placeholder={data.has_api_key ? "Ein Key ist gespeichert. Leer lassen, um ihn zu behalten." : "Für lokale Modelle nicht nötig"} />
+        placeholder={data.has_api_key ? "Ein Key ist gespeichert. Leer lassen, um ihn zu behalten." : "Falls vom Anbieter verlangt"} />
       <p className="description">Der Key wird nur lokal gespeichert und nie an die Oberfläche zurückgegeben.</p>
       {save.isError && <p role="alert">{save.error.message}</p>}
       {saved && <p role="status">{saved}</p>}

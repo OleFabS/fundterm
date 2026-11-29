@@ -13,7 +13,7 @@ class Choice:
 
 
 CHOICES = (
-    Choice("openai", "OpenAI-kompatibler Endpunkt (Ollama, llama.cpp, OpenRouter)"),
+    Choice("openai", "OpenAI-kompatibler Endpunkt"),
     Choice("claude", "Claude Code (nur Entwicklung)", requires_dev=True),
 )
 

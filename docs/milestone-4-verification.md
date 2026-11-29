@@ -174,9 +174,14 @@ npm --prefix frontend run build
 FUNDTERM_DEV=1 uv run fundterm
 ```
 
-1. Im geöffneten Browser die SEC-Einrichtung prüfen und in den
-   LLM-Einstellungen Claude Code (Entwicklung) auswählen. Dann NFLX, UBER
-   und NVDA über die Firmensuche öffnen.
+Die Befehle im Repository ausführen und eine bereits laufende fundterm-Instanz vorher beenden. `fundterm` öffnet die lokale Adresse im Browser. Beim ersten Start Name und E-Mail für SEC EDGAR speichern.
+
+Oben rechts **Modell** öffnen (`/settings`), einen Anbieter wählen und **Lokal speichern** anklicken.
+
+- **Claude Code (nur Entwicklung)** setzt eine installierte, angemeldete Claude CLI voraus. `command -v claude` muss im selben Terminal einen Pfad anzeigen. Bei Bedarf `claude` starten, dort mit `/login` anmelden und die CLI wieder beenden. Der Start mit `FUNDTERM_DEV=1` schaltet den Anbieter im Quellcheckout frei. Basis-URL, Modellname und API-Key können für Claude leer bleiben. Standard sind `haiku` und Effort `low`. Für andere Werte vor dem Start `FUNDTERM_CLAUDE_MODEL` bzw. `FUNDTERM_CLAUDE_EFFORT` setzen.
+- **OpenAI-kompatibler Endpunkt** funktioniert mit `uv run fundterm`. Für ein ChatGPT-Modell über die OpenAI-API `https://api.openai.com/v1` und einen für den API-Zugang freigeschalteten Modellnamen eintragen, beispielsweise `gpt-4.1-mini`. Das OpenAI-API-Konto muss API-Nutzung erlauben. Für andere Endpunkte die Basis-URL und Modell-ID des Anbieters verwenden. Das Modell muss strukturierte JSON-Schema-Antworten über Chat Completions unterstützen. Den API-Key ausschließlich im Passwortfeld der Einstellungen eingeben.
+
+1. Nach **Gespeichert.** NFLX, UBER und NVDA über die Firmensuche öffnen und zum Tab **KPIs** wechseln.
 2. Im KPI-Tab die vorhandene Branchenvorlage laden. Für NFLX Umsatz, operatives
    Ergebnis und verwässertes EPS prüfen, für UBER Gross Bookings, Trips und
    MAPCs, für NVDA Umsatz und verwässertes EPS. Die Prüfwerte für die

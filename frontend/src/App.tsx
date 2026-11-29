@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api/client";
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { CompanySearch } from "./components/search/CompanySearch";
 import { Watchlist } from "./components/watchlist/Watchlist";
 import { CompanyPage } from "./pages/company/CompanyPage";
@@ -10,6 +11,7 @@ import { Setup } from "./pages/setup/Setup";
 
 export function App() {
   const cache = useQueryClient();
+  const location = useLocation();
   const settings = useQuery({
     queryKey: ["settings"], queryFn: ({ signal }) => api.settings(signal), staleTime: Infinity,
   });
@@ -39,15 +41,17 @@ export function App() {
       settings.data.configured ? <div className="workspace">
         <Watchlist />
         <main className="content">
-          <Routes>
-            <Route path="/" element={<section className="welcome">
-              <p className="eyebrow">SEC EDGAR</p><h1>Unternehmen finden</h1>
-              <p className="description">Suche nach einem Firmennamen oder Ticker, um SEC-Finanzdaten zu öffnen.</p>
-            </section>} />
-            <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
-            <Route path="/settings" element={<LlmSettings />} />
-            <Route path="*" element={<h1>Seite nicht gefunden</h1>} />
-          </Routes>
+          <RouteErrorBoundary locationKey={location.key}>
+            <Routes>
+              <Route path="/" element={<section className="welcome">
+                <p className="eyebrow">SEC EDGAR</p><h1>Unternehmen finden</h1>
+                <p className="description">Suche nach einem Firmennamen oder Ticker, um SEC-Finanzdaten zu öffnen.</p>
+              </section>} />
+              <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
+              <Route path="/settings" element={<LlmSettings />} />
+              <Route path="*" element={<h1>Seite nicht gefunden</h1>} />
+            </Routes>
+          </RouteErrorBoundary>
         </main>
       </div> :
       <main><Setup onSave={async (name, email) => {
