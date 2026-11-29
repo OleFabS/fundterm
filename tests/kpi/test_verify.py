@@ -150,6 +150,29 @@ def test_a_prior_year_figure_first_in_prose_is_not_confirmed():
     )
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "We expect revenue of $13.4 billion in Q4.",
+        "Our Q4 outlook calls for revenue of $13.4 billion.",
+        "Q4 revenue guidance is $13.4 billion.",
+        "Revenue of $13.4 billion is our forecast for Q4.",
+    ],
+)
+def test_a_forecast_figure_in_prose_is_not_confirmed(sentence):
+    document_ = parse(f"<p>{sentence}</p>")
+    evidence = verify(document_, quote="$13.4 billion", value=13_400_000_000, period="2026-Q4")
+    assert evidence.status == "unbestaetigt"
+    assert "Prognose" in evidence.reason
+
+
+def test_reported_sentence_ending_at_quote_period_ignores_following_forecast():
+    quote = "Revenue was $12.9 billion."
+    document = parse(f"<p>{quote} We expect Q4 revenue of $13 billion.</p>")
+    evidence = verify(document, quote=quote, value=12_900_000_000, period="2026-Q3")
+    assert evidence.status == "bestaetigt"
+
+
 def test_quote_not_in_the_document_is_rejected(nflx):
     evidence = verify(
         nflx, quote="Revenue grew to 99,999 million", value=99_999_000_000, period="2026-Q3"

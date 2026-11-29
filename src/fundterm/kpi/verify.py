@@ -49,6 +49,8 @@ COMPARATIVE = re.compile(
     r"a year earlier|earlier quarter)\b",
     re.IGNORECASE,
 )
+FORECAST = re.compile(r"\b(?:expect(?:s|ed|ing)?|outlook|guidance|forecasts?)\b", re.IGNORECASE)
+SENTENCE_BREAK = re.compile(r"[.!?]\s+")
 PER_SHARE = re.compile(r"\b(per share|eps|earnings per share)\b", re.IGNORECASE)
 
 
@@ -165,6 +167,20 @@ def _column_matches(
     return f"Der Wert steht nicht unter „{column}“ in der Periode {period}."
 
 
+def _forecast_quote(document: Document, start: int, end: int) -> bool:
+    """Check the source sentence even when the quote omits the forecast marker.
+
+    A same-sentence comparison such as "above our guidance of $X" also
+    rejects the reported value. This can lose a hit but cannot confirm a forecast.
+    """
+    sentence_start = 0
+    for boundary in SENTENCE_BREAK.finditer(document.text, 0, start):
+        sentence_start = boundary.end()
+    boundary = SENTENCE_BREAK.search(document.text, max(start, end - 1))
+    sentence_end = boundary.start() if boundary else len(document.text)
+    return FORECAST.search(document.text, sentence_start, sentence_end) is not None
+
+
 def _comparative_quote(document: Document, start: int, end: int, value: float) -> str:
     """The reason a prose figure is another period's, or an empty string.
 
@@ -268,6 +284,8 @@ def verify(
         detail = _column_matches(row, document, column, period, matching, period_end)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
+    elif _forecast_quote(document, start, end):
+        return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
     elif len(found) > 1:
         # Prose with two figures ("$12.9 billion, compared to $11.5 billion"):
         # there is no column to name, so the sentence itself must separate the
