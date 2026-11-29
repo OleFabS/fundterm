@@ -285,6 +285,12 @@ periods:
     value: 1872000000
     unit: USD
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 18
+    unit: "%"
+    row: ""
+    evidence: Q4 revenue grew 18% year over year (+17% on foreign exchange (F/X) neutral basis)
+    why: 18 % ist das berichtete Wachstum vor Währungsbereinigung
   - name: "UCAN: Revenue"
     value: 12051000000
     unit: USD

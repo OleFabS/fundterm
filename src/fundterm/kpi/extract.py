@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-8"
+PROMPT_VERSION = "kpi-extract-9"
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000

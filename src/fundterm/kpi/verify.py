@@ -234,7 +234,20 @@ def _column_matches(
 ) -> str:
     """Tie the evidence number to a data cell and its quarterly header."""
     if not column:
-        return "Die Tabellenzeile nennt keine Spalte."
+        candidates = [
+            cell.text
+            for header in document.header_rows(row)
+            for cell in header.cells
+            if VALUE_COLUMN.fullmatch(cell.text)
+            and (
+                (end == period_end if period_end else quarter_end_of(end) == period)
+                if (end := dated_end(cell.text))
+                else header_names_period(cell.text, period)
+            )
+        ]
+        if len(candidates) != 1:
+            return "Die Tabellenzeile nennt keine Spalte."
+        column = candidates[0]
     matching_cells = [row.column_of(number.start) for number in matching]
     if len(set(matching_cells)) != len(matching_cells):
         return "Der Wert ist in der Tabellenzelle nicht eindeutig."
@@ -386,13 +399,133 @@ def locate_row(document: Document, label: str) -> Row | None:
     return candidates[0] if candidates else None
 
 
-def _metric_words(text: str) -> set[str]:
+def _metric_tokens(text: str) -> list[str]:
     text = re.sub(r"\beps\b", "earnings per share", text.casefold())
-    text = re.sub(r"\bmonthly active platform consumers\b", "mapcs", text)
-    return set(re.findall(r"[^\W_]+", text)) - {"a", "an", "the", "of", "and"}
+    text = re.sub(r"\b(?:y\s*/\s*y|yoy|year[ -]+over[ -]+year)\b", "yoy", text)
+    text = re.sub(r"\b(?:f\s*/\s*x|fx|foreign[ -]+exchange)\b", "fx", text)
+    text = re.sub(r"\b(?:fx(?:\s*\(fx\))?[ -]+neutral|constant currency)\b", "fxneutral", text)
+    text = re.sub(r"\bgrew\b", "growth", text)
+    return re.findall(r"[^\W_]+", text)
 
 
-def _row_context(document: Document, row: Row, label: Cell) -> set[str]:
+def _metric_words(text: str, acronym: str = "") -> set[str]:
+    tokens = _metric_tokens(text)
+    words = set(tokens) - {"a", "an", "the", "of", "and"}
+    initials = acronym.removesuffix("s") if acronym.endswith("s") and len(acronym) > 3 else acronym
+    for spelling in {acronym, initials} - {""}:
+        for index in range(len(tokens) - len(spelling) + 1):
+            phrase = tokens[index : index + len(spelling)]
+            if "".join(word[0] for word in phrase) == spelling:
+                words.add(acronym)
+                return words
+    return words
+
+
+def _section_columns(
+    document: Document, row: Row, column: str, period: str, metric: str
+) -> list[Cell]:
+    """Find the named metric column under the requested quarter."""
+    wanted = normalize_whitespace(column).casefold()
+    if not wanted:
+        return []
+    headers = document.header_rows(row)
+    metric_words = _metric_words(metric)
+    comparison = metric_words == {"fxneutral", "yoy", "growth"}
+    if comparison:
+        metric_words = {"fxneutral", "change"}
+    prior_period = ""
+    if comparison:
+        quarter = PERIOD.fullmatch(period)
+        printed = re.fullmatch(r"Q([1-4])'(\d{2})", period, re.IGNORECASE)
+        if quarter:
+            prior_period = f"{int(quarter['year']) - 1}-Q{quarter['quarter']}"
+        elif printed:
+            prior_period = f"{1999 + int(printed[2])}-Q{printed[1]}"
+        else:
+            return []
+    result = []
+    for index, header in enumerate(headers):
+        if header.grid_width != row.grid_width:
+            continue
+        for cell in header.cells:
+            if normalize_whitespace(cell.text).casefold() != wanted:
+                continue
+            if metric_words != _metric_words(cell.text):
+                continue
+            if not comparison and header_names_period(cell.text, period):
+                result.append(cell)
+                continue
+            for parent in headers[:index]:
+                if parent.grid_width != row.grid_width:
+                    continue
+                for group in parent.cells:
+                    if not group.overlaps(cell):
+                        continue
+                    current, separator, prior = group.text.partition(" vs. ")
+                    if comparison:
+                        if (
+                            separator
+                            and header_names_period(current, period)
+                            and header_names_period(prior, prior_period)
+                        ):
+                            result.append(cell)
+                    elif not separator and header_names_period(current, period):
+                        result.append(cell)
+    return result
+
+
+PROSE_CLAUSE = re.compile(r";|,(?!\d)|\b(?:and|but|while|whereas)\b", re.IGNORECASE)
+PERCENT_FIGURE = re.compile(r"\d\s*%")
+
+
+def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
+    """Keep percentage qualifiers within the clause or parenthesis of the figure."""
+    words = _metric_words(text, acronym) - {"fxneutral", "fx", "yoy"}
+    openings: list[int] = []
+    groups = []
+    for index, char in enumerate(text):
+        if char == "(":
+            openings.append(index)
+        elif char == ")" and openings:
+            left = openings.pop()
+            if PERCENT_FIGURE.search(text, left, index):
+                groups.append((left, index))
+
+    # Hide each percentage-bearing aside while reading the containing clause.
+    # A qualifier-only parenthesis such as "(F/X)" stays with its clause.
+    scopes = [(left + 1, right) for left, right in groups if left < offset < right]
+    scopes.append((0, len(text)))
+    for index, (left, right) in enumerate(scopes):
+        masked = list(text[left:right])
+        for opening, closing in groups:
+            if left <= opening < closing < right:
+                masked[opening - left : closing - left + 1] = " " * (closing - opening + 1)
+        clause = "".join(masked)
+        relative = offset - left
+        start, end = 0, len(clause)
+        for separator in PROSE_CLAUSE.finditer(clause):
+            if separator.end() <= relative:
+                start = separator.end()
+            elif separator.start() > relative:
+                end = separator.start()
+                break
+        clause = clause[start:end]
+        if len(PERCENT_FIGURE.findall(clause)) > 1:
+            break
+        qualifiers = _metric_words(clause)
+        if index == 0:
+            words.update(qualifiers & {"fxneutral", "fx", "yoy"})
+            if "fxneutral" not in words:
+                break
+        elif "yoy" in qualifiers:
+            # The adjusted figure can share the comparison interval of the
+            # reported figure it qualifies, while keeping its own F/X basis.
+            words.add("yoy")
+            break
+    return words
+
+
+def _row_context(document: Document, row: Row, label: Cell, acronym: str) -> set[str]:
     above = document.preceding_rows(row)
     section = next((item.text for item in reversed(above) if len(item.cells) == 1), "")
     headers = [*takewhile(is_header_row, above), *document.header_rows(row)]
@@ -407,8 +540,8 @@ def _row_context(document: Document, row: Row, label: Cell) -> set[str]:
         ):
             heading = preceding
     return _metric_words(
-        " ".join([label.text, section, heading, *(h.text for h in headers if len(h.cells) > 1)])
-    )
+        " ".join([label.text, section, heading, *(h.text for h in headers if len(h.cells) > 1)]),
+    ) | _metric_words(label.text, acronym)
 
 
 def verify(
@@ -425,11 +558,33 @@ def verify(
     unit: str | None = None,
     require_quarterly_prose: bool = False,
 ) -> Evidence:
-    section, separator, _ = kpi_name.partition(":")
+    section, separator, metric = kpi_name.partition(":")
+    section_row = bool(separator and row_label.strip().casefold() == section.strip().casefold())
     lookup = row_label
-    if row_label and separator and ":" not in row_label:
-        lookup = f"{section}: {row_label}"
-    located = locate_row(document, lookup) if lookup else None
+    metric_columns: list[Cell] = []
+    located: Row | None
+    if section_row:
+        scoped_rows = []
+        for candidate in document.rows:
+            if (
+                not candidate.cells
+                or normalize_whitespace(_label_cell(candidate).text).casefold()
+                != section.strip().casefold()
+            ):
+                continue
+            columns = _section_columns(document, candidate, column, period, metric)
+            if len(columns) == 1:
+                scoped_rows.append((candidate, columns))
+        if len(scoped_rows) != 1:
+            return Evidence(
+                UNCONFIRMED,
+                reason="Der Abschnitt und seine KPI-Spalte sind nicht eindeutig belegt.",
+            )
+        located, metric_columns = scoped_rows[0]
+    else:
+        if row_label and separator and ":" not in row_label:
+            lookup = f"{section}: {row_label}"
+        located = locate_row(document, lookup) if lookup else None
     if located is not None:
         start, end = located.start, located.end
     elif ":" in lookup:
@@ -455,8 +610,13 @@ def verify(
     label = _label_cell(row) if row is not None else None
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
     required = _metric_words(kpi_name)
-    if located is not None and label is not None and required:
-        missing = required - _row_context(document, located, label)
+    acronym = (
+        kpi_name.casefold()
+        if re.fullmatch(r"[A-Z]{3,}s?", kpi_name) and kpi_name.casefold() in required
+        else ""
+    )
+    if located is not None and label is not None and required and not section_row:
+        missing = required - _row_context(document, located, label, acronym)
         if missing:
             words = ", ".join(sorted(missing))
             return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
@@ -533,13 +693,29 @@ def verify(
                 if row is None
                 else (start, end)
             )
-            contexts.append(_metric_words(document.text[left:right]))
+            text = document.text[left:right]
+            context = (
+                _prose_metric_words(text, number.start - left, acronym)
+                if row is None and required & {"fxneutral", "fx", "yoy"}
+                else _metric_words(text, acronym)
+            )
+            contexts.append(context)
         missing = min((required - context for context in contexts), key=len)
         if missing:
             words = ", ".join(sorted(missing))
             return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
     if row is not None:
-        detail = _column_matches(row, document, column, period, matching, period_end)
+        if section_row:
+            cells = [row.column_of(number.start) for number in matching]
+            detail = (
+                ""
+                if len(cells) == 1
+                and cells[0] is not None
+                and metric_columns[0].overlaps(row.cells[cells[0]])
+                else "Der Wert steht nicht unter dem angeforderten KPI-Spaltenkopf."
+            )
+        else:
+            detail = _column_matches(row, document, column, period, matching, period_end)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
     else:

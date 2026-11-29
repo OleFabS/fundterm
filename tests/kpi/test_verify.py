@@ -78,7 +78,7 @@ def test_prior_year_value_without_a_column_is_rejected(nflx):
     row = next(row for row in nflx.rows if row.text.startswith("Revenue | $"))
     evidence = verify(nflx, quote=row.text, value=11_510_000_000, period="2026-Q3")
     assert evidence.status == "unbestaetigt"
-    assert "keine Spalte" in evidence.reason
+    assert "nicht unter" in evidence.reason
 
 
 def test_claiming_the_prior_year_column_for_the_current_period_is_rejected(nflx):
@@ -707,3 +707,79 @@ def test_quote_qualifier_must_be_in_the_sentence_with_the_value():
     )
     assert evidence.status == UNCONFIRMED
     assert "ucan" in evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "row", "column", "value", "unit", "status"),
+    [
+        ("APAC: Revenue", "Revenue", "", 1_421_000_000, "USD", CONFIRMED),
+        ("APAC: Revenue", "Revenue", "", 1_212_000_000, "USD", UNCONFIRMED),
+        ("APAC: F/X Neutral Y/Y Growth", "F/X Neutral Y/Y Growth", "", 19, "%", CONFIRMED),
+        ("LATAM: F/X Neutral Y/Y Growth", "LATAM", "Constant Currency Change", 20, "%", CONFIRMED),
+        ("LATAM: F/X Neutral Y/Y Growth", "LATAM", "Reported Change", 15, "%", UNCONFIRMED),
+        (
+            "LATAM: F/X Neutral Y/Y Growth",
+            "LATAM",
+            "Constant Currency Change",
+            15,
+            "%",
+            UNCONFIRMED,
+        ),
+    ],
+)
+def test_netflix_q425_column_evidence(name, row, column, value, unit, status):
+    evidence = verify(
+        document("nflx_ex991_q425_excerpt.htm"),
+        kpi_name=name,
+        row_label=row,
+        column=column,
+        value=value,
+        unit=unit,
+        period="Q4'25",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "status"),
+    [
+        ("F/X Neutral Y/Y Growth", 17, CONFIRMED),
+        ("F/X Neutral Y/Y Growth", 18, UNCONFIRMED),
+        ("Y/Y Growth", 18, CONFIRMED),
+    ],
+)
+def test_netflix_q425_prose_growth_basis(name, value, status):
+    evidence = verify(
+        document("nflx_ex991_q425_excerpt.htm"),
+        kpi_name=name,
+        quote="Q4 revenue grew 18% year over year (+17% on foreign exchange (F/X) neutral basis)",
+        value=value,
+        unit="%",
+        period="Q4'25",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+def test_acronym_matches_initials_in_the_row_label():
+    source = parse(
+        "<table><tr><td>In millions</td><td>Q4'25</td></tr>"
+        "<tr><td>Monthly Active Platform Consumers</td><td>202</td></tr>"
+        "<tr><td>Daily Active Users</td><td>123</td></tr></table>"
+    )
+    for acronym, label, value in [
+        ("MAPCs", "Monthly Active Platform Consumers", 202_000_000),
+        ("DAU", "Daily Active Users", 123_000_000),
+    ]:
+        evidence = verify(source, kpi_name=acronym, row_label=label, value=value, period="Q4'25")
+        assert evidence.status == CONFIRMED, evidence.reason
+
+
+@pytest.mark.parametrize("headers", [("Q3'25", "Q4'24"), ("Q4'25", "Q4'25")])
+def test_missing_column_requires_one_period_header(headers):
+    source = parse(
+        f"<table><tr><td>Metric</td><td>{headers[0]}</td><td>{headers[1]}</td></tr>"
+        "<tr><td>Revenue</td><td>10</td><td>20</td></tr></table>"
+    )
+    evidence = verify(source, row_label="Revenue", value=10, period="Q4'25")
+    assert evidence.status == UNCONFIRMED
+    assert "keine Spalte" in evidence.reason
