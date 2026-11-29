@@ -4,10 +4,16 @@ semiconductor equipment:
     Bookings: EUR
     Installed Base Management Sales: EUR
 streaming:
-  match: streaming|entertainment
+  match: streaming|entertainment|video tape rental
   entries:
-    Paid Memberships: Anzahl
-    ARPU: USD
+    UCAN Revenue: USD
+    EMEA Revenue: USD
+    LATAM Revenue: USD
+    APAC Revenue: USD
+    UCAN F/X Neutral Y/Y Growth: '%'
+    EMEA F/X Neutral Y/Y Growth: '%'
+    LATAM F/X Neutral Y/Y Growth: '%'
+    APAC F/X Neutral Y/Y Growth: '%'
 mobility:
   match: mobility|ride.hailing|transportation network
   entries:

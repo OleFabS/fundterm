@@ -17,8 +17,24 @@ from fundterm.kpi.templates import template_for
 from fundterm.llm.base import LlmError, LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
 
-PROMPT_VERSION = "kpi-propose-2"
+PROMPT_VERSION = "kpi-propose-3"
 MAX_ENTRIES = 8
+DERIVED_METRIC = re.compile(
+    r"\b(?:margins?|free cash flow|fcf|revenue growth)\b"
+    r"|\b(?:y\s*[/.-]\s*y|yoy|year[ -]over[ -]year)\s+(?:%\s*)?growth\b"
+    r"|\bgrowth\s*\(?\s*(?:y\s*[/.-]\s*y|yoy|year[ -]over[ -]year)\b",
+    re.IGNORECASE,
+)
+ADJUSTED_GROWTH = re.compile(
+    r"\b(?:f\s*/?\s*x[ -]+neutral|constant[ -]currency|organic)\b", re.IGNORECASE
+)
+SEGMENT_OR_REGION = re.compile(
+    r"\b(?:segments?|regions?|regional|geographic|ucan|emea|latam|apac|"
+    r"united states|u\.s\.|canada|europe|middle east|africa|"
+    r"(?:north|south|latin) america|asia(?:[ -]pacific)?|"
+    r"international|domestic|americas|greater china|china|japan)\b",
+    re.IGNORECASE,
+)
 MONTHLY_SALES = re.compile(
     r"\breports (?:fiscal )?(?:monthly|january|february|march|april|may|june|"
     r"july|august|september|october|november|december) sales\b",
@@ -30,9 +46,14 @@ Wähle die operativen Kennzahlen, die das Unternehmen selbst hervorhebt.
 - Nenne bis zu {MAX_ENTRIES} Kennzahlen, für die der Bericht einen Wert für das einzelne
   Berichtsquartal ausweist. Schließe TTM-Werte und Kennzahlen aus, die nur für das
   bisherige Geschäftsjahr (YTD) oder das Gesamtjahr berichtet werden.
-- Lass allgemeine GAAP-Posten wie Gesamtumsatz, Nettogewinn und verwässertes EPS weg,
-  wenn sie bereits über XBRL im Financials-Tab stehen. Nimm sie nur auf, wenn der
-  Nutzer sie ausdrücklich wünscht.
+- Schlage nur Ist-Kennzahlen vor, die der neueste Ergebnisbericht ausweist.
+  Schließe Guidance und eingestellte Kennzahlen aus, auch wenn die Vorlage sie nennt.
+- Schließe GAAP-Posten aus dem Financials-Tab und daraus berechenbare Kennzahlen aus,
+  etwa Margen, Wachstum berichteter Posten, Free Cash Flow (CFO minus Capex) und
+  EBITDA, soweit es aus den GAAP-Posten ableitbar ist.
+- Wähle zusätzliche Angaben aus dem Bericht, etwa operative Größen, Segment- oder
+  Regionswerte und währungsbereinigte oder organische Wachstumsraten.
+  Führe getrennt ausgewiesene Segmente oder Regionen einzeln im Namen auf.
 - Verwende die Bezeichnungen des Berichts. Kennzeichne Wachstumsraten ausdrücklich,
   etwa "Membership fee revenue growth".
 - Verwende ausschließlich USD, EUR, Anzahl, %, bps. Lass Million, Milliarde und andere
@@ -92,9 +113,26 @@ async def propose(
     sic_description: str | None = None,
 ) -> ProposalResult:
     base = [Entry(name=item, unit=unit) for item, unit in template_for(sic_description, name)]
+    excluded: list[str] = []
+
+    def eligible(entry: Entry) -> bool:
+        metric = DERIVED_METRIC.search(entry.name)
+        if not metric or SEGMENT_OR_REGION.search(entry.name):
+            return True
+        if "growth" in metric[0].casefold() and ADJUSTED_GROWTH.search(entry.name):
+            return True
+        excluded.append(entry.name.strip())
+        return False
+
+    base = [entry for entry in base if eligible(entry)]
+
+    def with_exclusions(reason: str) -> str:
+        if excluded:
+            reason += " Aus GAAP-Posten im Financials-Tab ableitbar: " + ", ".join(excluded) + "."
+        return reason
 
     def fallback(reason: str) -> ProposalResult:
-        return ProposalResult(entries=base, source="template", reason=reason)
+        return ProposalResult(entries=base, source="template", reason=with_exclusions(reason))
 
     candidates = earnings_filings(filings, limit=len(filings))
     # A quarterly release is usually more focused than the periodic filing
@@ -136,13 +174,17 @@ async def propose(
         entries = [
             Entry(name=entry.name.strip(), unit=unit)
             for entry in answer.entries
-            if entry.name.strip() and (unit := normalize_unit(entry.unit)) is not None
+            if entry.name.strip()
+            and eligible(entry)
+            and (unit := normalize_unit(entry.unit)) is not None
         ][:MAX_ENTRIES]
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
         return ProposalResult(
             entries=entries,
             source="model",
-            reason=f"Aus dem Ergebnisbericht ({filing.form}, {filing.filed}) ausgewählt.",
+            reason=with_exclusions(
+                f"Aus dem Ergebnisbericht ({filing.form}, {filing.filed}) ausgewählt."
+            ),
         )
     return fallback("Kein Ergebnisbericht gefunden.")

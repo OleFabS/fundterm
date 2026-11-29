@@ -73,3 +73,65 @@ def test_proposal_normalizes_model_units():
     assert normalize_unit("%") == "%"
     assert normalize_unit("basis points") == "bps"
     assert normalize_unit("barrels per day") is None
+
+
+def test_nflx_proposal_keeps_reported_regional_metrics():
+    from httpx import Response
+
+    from fundterm.kpi.propose import Entry, Proposal
+
+    regional = [
+        Entry(name=f"{region} {metric}", unit=unit)
+        for region in ("UCAN", "EMEA", "LATAM", "APAC")
+        for metric, unit in (("Revenue", "USD"), ("F/X Neutral Y/Y Growth", "%"))
+    ]
+    rejected = [
+        Entry(name="Free Cash Flow", unit="USD"),
+        Entry(name="Operating Margin", unit="%"),
+        Entry(name="Revenue Y/Y Growth", unit="%"),
+        Entry(name="Revenue Y/Y % Growth", unit="%"),
+    ]
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            assert accession == "0001065280-26-000290"
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/ex991_q326.htm"}]
+
+        async def get(self, url):
+            return Response(200, text=FIXTURE.with_name("nflx_ex991.htm").read_text("utf-8"))
+
+    class Model:
+        async def complete(self, **kwargs):
+            report = kwargs["text"]
+            instructions = kwargs["instructions"]
+            assert "Paid Memberships" not in instructions
+            assert "ARPU" not in instructions
+            for entry in regional:
+                assert f"- {entry.name} ({entry.unit})" in instructions
+            start = report.index("Regional Breakdown")
+            for region in ("UCAN", "EMEA", "LATAM", "APAC"):
+                start = report.index(f"{region}: Revenue", start)
+                start = report.index("F/X Neutral Y/Y % Growth", start)
+            return Proposal(entries=rejected + regional)
+
+    result = asyncio.run(
+        propose(
+            Model(),
+            Sec(),
+            "1065280",
+            "Netflix",
+            [
+                {
+                    "form": "8-K",
+                    "accessionNumber": "0001065280-26-000290",
+                    "filingDate": "2026-10-20",
+                    "items": "2.02,9.01",
+                }
+            ],
+            sic_description="Services-Video Tape Rental",
+        )
+    )
+
+    assert result.source == "model"
+    assert result.entries == regional
+    assert all(entry.name in result.reason for entry in rejected)
