@@ -56,12 +56,14 @@ def test_q4_exact_date_does_not_make_annual_column_quarterly():
     ("filing", "quote", "value", "unit", "status"),
     [
         ("q4", "914 warehouses", 914, "Anzahl", CONFIRMED),
+        ("q4", "$84.4 billion", 84.4e9, "USD", CONFIRMED),
         ("q3", "$6.23 billion", 6.23e9, "USD", UNCONFIRMED),
         ("month", "$29.24 billion", 29.24e9, "USD", UNCONFIRMED),
     ],
 )
 def test_prose_in_sec_exhibits(filing, quote, value, unit, status):
-    evidence = verify(cost_document(filing), quote=quote, value=value, unit=unit, period="2026-Q3")
+    period = {"q4": "2025-Q4", "q3": "2026-Q3", "month": "2026-Q4"}[filing]
+    evidence = verify(cost_document(filing), quote=quote, value=value, unit=unit, period=period)
     assert evidence.status == status, evidence.reason
     if status == UNCONFIRMED:
         assert "Mehrquartalszeitraum" in evidence.reason
@@ -89,6 +91,18 @@ def test_comp_sales_prose_with_costco_reporting_durations(duration, value, statu
         verify(document, quote=quote, value=float(value), unit="%", period="2025-Q4").status
         == status
     )
+
+
+def test_cost_q3_ytd_comp_sales_prose_in_10q():
+    # SEC 0000909832-26-000051, MD&A, Net Sales.
+    document = parse(
+        "<p>The improvement was primarily attributable to an increase in comparable "
+        "sales of $6,055 or 10% and $14,553 or 8% during the third quarter and "
+        "thirty-six weeks of 2026.</p>"
+    )
+    evidence = verify(document, quote="$14,553 or 8%", value=8, unit="%", period="2026-Q3")
+    assert evidence.status == UNCONFIRMED
+    assert "Mehrquartalszeitraum" in evidence.reason
 
 
 def test_compact_dated_week_headers():
