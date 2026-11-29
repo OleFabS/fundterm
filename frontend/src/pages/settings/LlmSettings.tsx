@@ -30,6 +30,7 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   const missingChoice = data.provider && !data.choices.some(choice => choice.key === data.provider);
   const selectedUnavailable = Boolean(missingChoice && provider === data.provider);
   const orphanedModel = !provider && !data.provider && data.model;
+  const devMissing = !missingChoice && !data.choices.some(choice => choice.key === "claude");
   const cannotSave = busy || selectedUnavailable || Boolean(orphanedModel);
   const payload: LlmUpdate = {
     provider,
@@ -61,7 +62,12 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
         {data.choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
       </select>
       {selectedUnavailable && <p role="alert">{data.reason}</p>}
-      {orphanedModel && <p role="alert">Für „{orphanedModel}“ ist kein Anbieter gespeichert.</p>}
+      {devMissing && <p className="description">
+        Claude Code ist nur mit <code>uv run fundterm --dev</code> verfügbar.
+      </p>}
+      {orphanedModel && <p role="alert">
+        Für „{orphanedModel}“ ist kein Anbieter gespeichert. Wähle einen Anbieter und speichere.
+      </p>}
       {provider === "claude" && <p>Modell {data.claude_model} · Aufwand {data.claude_effort}</p>}
       {provider === "openai" && <>
         <label htmlFor="base_url">Basis-URL</label>

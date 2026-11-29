@@ -100,3 +100,21 @@ it("replaces the model text field with the endpoint's model list", async () => {
     expect(select.value).toBe("second");
   });
 });
+
+it("explains how to enable Claude Code and how to resolve an orphaned model", async () => {
+  await withSettings({ ...settings, model: "Haiku 5.5 low" }, async container => {
+    expect(container.textContent).toContain("Claude Code ist nur mit uv run fundterm --dev verfügbar.");
+    expect(container.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Für „Haiku 5.5 low“ ist kein Anbieter gespeichert. Wähle einen Anbieter und speichere.",
+    );
+  });
+});
+
+it("hides the dev hint when Claude Code is offered", async () => {
+  const choices: LlmSettingsData["choices"] = [
+    ...settings.choices, { key: "claude", label: "Claude Code (nur Entwicklung)" },
+  ];
+  await withSettings({ ...settings, choices }, async container => {
+    expect(container.textContent).not.toContain("--dev");
+  });
+});
