@@ -56,8 +56,7 @@ adapter. Prompt version `kpi-extract-1`. Reference sets are still marked
 | NBIS | 0 | 0 | 1 | 0 |
 | **gesamt** | **6** | **0** | **10** | **0** |
 
-Accuracy 37.5 % of 16 values. **Zero false confirmations**, so the release
-condition holds. Every unconfirmed value has a stated reason:
+Accuracy 37.5 % of 16 values. **Zero false confirmations** in this run. Every unconfirmed value has a stated reason:
 
 - NFLX Net Income and EPS: the model returned the table figure without the
   "in millions" scale (3664 instead of 3,664,000,000).
@@ -239,3 +238,42 @@ falschen Bestätigungen, fehlgeschlagenen oder fehlenden Werte. Die drei
 Kernfirmen erreichten je Lauf 88 von 89 (98,88 %). NFLX lag bei 32 von
 33, UBER bei 32 von 32 und NVDA bei 24 von 24. Die menschliche
 Sichtprüfung der Sollwerte und des KPI-Tabs steht aus.
+
+## Maßgebliche Messung für M4 · Haiku low, Prompt v5
+
+Der v5-Review ist angenommen. Die Kernfirmen NFLX, UBER und NVDA erreichen
+88/89 Treffer (98,88 %) bei einer Schwelle von 95 %. Insgesamt sind es
+144/157 Treffer und 13 Ablehnungen bei null falschen Bestätigungen. Gegenüber
+v4 änderten sich Prompt und Harness. Die Belegprüfung in `verify.py` und
+`text.py` blieb unverändert. Das Prompt-Beispiel verwendet `Worldwide | 2019`.
+Die Zahlen stammen aus der [bestehenden v5-Messung](../eval/results/haiku-low-v5.md).
+
+### Offene M4-Punkte
+
+- **Sollwerte vom Nutzer prüfen.** Die Prüflisten für [NFLX](../eval/review/NFLX.md),
+  [UBER](../eval/review/UBER.md) und [NVDA](../eval/review/NVDA.md) mit den
+  verlinkten Filings abgleichen und die geprüften Sollwerte als solche markieren.
+  Bis zur Prüfung bleibt das Release-Gate geschlossen.
+- **U15-Sichtprüfung.** Eine der drei Kernfirmen im KPI-Tab öffnen und Werte,
+  Status und Fundstellen anhand der Filings prüfen.
+
+### Zurückgestellt · Ablehnungen aus v5
+
+Die folgenden 13 Zellen bleiben im Backlog außerhalb von M4. Die letzte Spalte
+nennt die Abnahmebedingung und das Gegenbeispiel für eine spätere Änderung.
+
+| Zelle | Ursache | Abnahmebedingung |
+| --- | --- | --- |
+| NBIS 2026-Q3 · Revenues | `Three months ended September 30, 2026` wird nicht als Quartalskopf erkannt. | Den Kopf Q3 2026 zuordnen. Ein Neunmonatswert zum selben Stichtag bleibt abgelehnt. |
+| NBIS 2026-Q2 · Adjusted EBITDA | `Three months ended June 30, 2026` wird nicht als Quartalskopf erkannt. | Den Kopf Q2 2026 zuordnen. Ein Halbjahreswert zum selben Stichtag bleibt abgelehnt. |
+| NBIS 2025-Q4 · Adjusted EBITDA | In `Three months ended December 31 \| 2025` wird die Zellgrenze als Regionstrenner gelesen. | Tabellenzellgrenzen und Regionsangaben eindeutig kodieren und Datum und Jahr derselben Quartalsspalte zuordnen. Die Vorjahresspalte und eine regionale Spalte für einen Gesamtwert bleiben abgelehnt. |
+| PFE 2026-Q3 · Vyndaqel Family Worldwide Revenue | Die Buchstabenfußnote `(g)` verhindert den Zugriff auf die Skala im Tabellenkopf. | Die Zeile trotz Fußnote eindeutig finden und die Millionenskala des Tabellenkopfs anwenden. Der US-Wert bleibt als weltweiter Wert abgelehnt. |
+| PFE 2026-Q2 · Vyndaqel Family Worldwide Revenue | Die Buchstabenfußnote `(g)` verhindert den Zugriff auf die Skala im Tabellenkopf. | Die Zeile trotz Fußnote eindeutig finden und die Millionenskala des Tabellenkopfs anwenden. Die Vorjahresspalte bleibt für das aktuelle Quartal abgelehnt. |
+| PFE 2026-Q1 · Vyndaqel Family Worldwide Revenue | Die Buchstabenfußnote `(g)` verhindert den Zugriff auf die Skala im Tabellenkopf. | Die Zeile trotz Fußnote eindeutig finden und die Millionenskala des Tabellenkopfs anwenden. Der internationale Teilwert bleibt als weltweiter Wert abgelehnt. |
+| PFE 2025-Q4 · Vyndaqel Family Worldwide Revenue | Die Buchstabenfußnote `(e)` verhindert den Zugriff auf die Skala im Tabellenkopf. | Die Zeile trotz Fußnote eindeutig finden und die Millionenskala des Tabellenkopfs anwenden. Die Bestätigung ohne belegte Skala bleibt ausgeschlossen. |
+| WMT Q3 FY27 · Global eCommerce Sales Growth | Der Fließtext steht in einer Layout-Tabellenzelle. | 17 % aus dem Satz der weltweiten Kennzahl zuordnen. Ein regionaler Prozentsatz bleibt abgelehnt. |
+| WMT Q2 FY27 · Global eCommerce Sales Growth | Der Fließtext steht in einer Layout-Tabellenzelle. | 23 % aus dem Satz der weltweiten Kennzahl zuordnen. Ein regionaler Prozentsatz bleibt abgelehnt. |
+| WMT Q1 FY27 · Global eCommerce Sales Growth | Der Fließtext steht in einer Layout-Tabellenzelle. | 26 % aus dem Satz der weltweiten Kennzahl zuordnen. Ein regionaler Prozentsatz bleibt abgelehnt. |
+| WMT Q4 FY26 · Global eCommerce Sales Growth | Der Fließtext steht in einer Layout-Tabellenzelle. | 24 % aus dem Satz der weltweiten Kennzahl zuordnen. Ein regionaler Prozentsatz bleibt abgelehnt. |
+| NFLX Q4’24 · Paid Memberships | Für `Global Streaming Paid Memberships` fehlt die erkannte Millionenskala. | Die für Mitgliederzahlen belegte Millionenskala anwenden. Ein unskalierter Tabellenwert und eine nur für USD geltende Skala bleiben abgelehnt. |
+| CAT 2026-Q3 · Construction Industries Segment Sales | Mehrere Zeilen heißen `Total Sales`. Die Ablehnung ist korrekt. | Für eine Bestätigung muss der Beleg die Zeile eindeutig dem Segment Construction Industries zuordnen. `Total Sales` allein bleibt abgelehnt. |
