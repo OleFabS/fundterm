@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from fundterm.api.company import service
 from fundterm.kpi.extract import PROMPT_VERSION
 from fundterm.kpi.propose import ProposalResult, propose
-from fundterm.llm.registry import build
+from fundterm.llm.registry import build, unavailable_reason
 from fundterm.services.company import CompanyService
 from fundterm.services.kpi import DEFAULT_QUARTERS, Job, KpiService
 
@@ -45,13 +45,16 @@ async def kpi_view(ticker: str, request: Request) -> dict:
     cik = issuer["cik"]
     stored = await _read(company, cik)
     job = kpi_service(request).jobs.get(ticker)
+    settings = request.app.state.config.read_llm()
+    reason = unavailable_reason(settings)
     return {
         "ticker": issuer["ticker"],
         "cik": cik,
         "entries": (await _read_kpi_list(company, cik)) or [],
         "values": stored,
         "job": job.status() if job else None,
-        "llm_configured": build(request.app.state.config.read_llm()) is not None,
+        "llm_configured": reason is None,
+        "llm_unavailable_reason": reason if settings.provider else None,
     }
 
 

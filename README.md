@@ -21,6 +21,8 @@ uv sync --locked
 npm --prefix frontend install
 npm --prefix frontend run build
 uv run fundterm
+# Or enable the development-only Claude Code provider
+uv run fundterm --dev
 uv run pytest
 uv run ruff check
 uv run ruff format --check

@@ -87,6 +87,7 @@ export type KpiView = {
   values: KpiValue[];
   job: KpiJob | null;
   llm_configured: boolean;
+  llm_unavailable_reason: string | null;
 };
 export type KpiSource = { text: string };
 
@@ -97,6 +98,10 @@ export type LlmSettings = {
   model: string | null;
   has_api_key: boolean;
   choices: LlmChoice[];
+  available: boolean;
+  reason: string | null;
+  claude_model: string;
+  claude_effort: string;
 };
 export type LlmUpdate = {
   provider: "openai" | "claude" | null;
@@ -159,5 +164,8 @@ export const api = {
       signal,
     ),
   llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
-  saveLlm: (body: LlmUpdate) => request<Omit<LlmSettings, "choices">>("/llm", undefined, "POST", body),
+  saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
+  llmModels: (baseUrl: string) =>
+    request<{ models: string[] }>(`/llm/models?${new URLSearchParams({ base_url: baseUrl })}`),
+  testLlm: (body: LlmUpdate) => request<{ ok: boolean }>("/llm/test", undefined, "POST", body),
 };

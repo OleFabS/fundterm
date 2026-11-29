@@ -28,7 +28,7 @@ it("renders the KPI tab when a pending query resolves", async () => {
     await act(async () => {
       resolveResponse({
         ticker: "NFLX", cik: "1065280", entries: [{ name: "Revenue", unit: "USD" }],
-        values: [], job: null, llm_configured: true,
+        values: [], job: null, llm_configured: true, llm_unavailable_reason: null,
       });
       await response;
     });

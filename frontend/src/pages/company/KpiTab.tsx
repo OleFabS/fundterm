@@ -59,12 +59,12 @@ export function KpiTab({ ticker }: { ticker: string }) {
 
   if (!data.llm_configured) {
     return <section className="kpi-setup">
-      <h2>Kein Sprachmodell eingerichtet</h2>
-      <p className="description">
-        Richte für die KPI-Extraktion ein Modell über die OpenAI-API oder einen
-        anderen OpenAI-kompatiblen Endpunkt ein.
-      </p>
-      <Link className="control" to="/settings">Modell einrichten</Link>
+      <h2>{data.llm_unavailable_reason
+        ? "Sprachmodell eingerichtet, aber nicht verfügbar"
+        : "Kein Sprachmodell eingerichtet"}</h2>
+      <p className="description">{data.llm_unavailable_reason ??
+        "Richte für die KPI-Extraktion ein Modell über einen OpenAI-kompatiblen Endpunkt ein."}</p>
+      <Link className="control" to="/settings">Sprachmodell-Einstellungen</Link>
     </section>;
   }
 
