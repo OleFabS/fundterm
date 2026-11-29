@@ -97,9 +97,10 @@ class KpiService:
         if not count:
             return
         job.total = count * len(job.kpis)
+        financial_rows = company.get("financials", {}).get("values", [])
         fiscal_ends = {
             row["end"]: f"{row['fiscal_year']}-Q{row['fiscal_quarter']}"
-            for row in company.get("financials", {}).get("values", [])
+            for row in financial_rows
             if row.get("period") == "quarter"
             and row.get("end")
             and row.get("fiscal_year")
@@ -138,9 +139,22 @@ class KpiService:
             if not label and filing.base_form in {"10-Q", "10-K"}:
                 end = filing.report_date
             period = fiscal_ends.get(end)
-            if not period and (filing.base_form == "10-K" or label.endswith("-Q4")):
+            if filing.base_form == "10-K":
                 period = fiscal_year_end_period(end, fiscal_year_end, annual_dates)
-            period = period or fiscal_quarter(label) or label
+                if not period:
+                    years = {
+                        row["fiscal_year"]
+                        for row in financial_rows
+                        if row.get("end") == end
+                        and (row.get("period") == "annual" or row.get("fiscal_quarter") == 4)
+                        and row.get("fiscal_year")
+                    }
+                    if len(years) == 1:
+                        period = f"{years.pop()}-Q4"
+            elif label and end and not column:
+                period = label
+            else:
+                period = period or fiscal_quarter(label) or label
             if not period and filing.base_form == "10-Q" and end:
                 period = quarter_end_of(end)
             if not period or period in found or (requested and period not in requested):

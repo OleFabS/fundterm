@@ -132,5 +132,29 @@ def test_compact_dated_week_headers():
 
 def test_cost_fiscal_close_prefers_the_actual_annual_filing_date():
     assert fiscal_year_end_period("2025-08-31", "0830", {"2025-08-31"}) == "2025-Q4"
-    assert fiscal_year_end_period("2025-08-31", "0830", set()) == "2025-Q4"
+    assert fiscal_year_end_period("2025-08-31", "0830", set()) == ""
     assert fiscal_year_end_period("2026-05-10", "0830", {"2025-08-31"}) == ""
+
+
+def test_cost_q3_reads_fiscal_year_from_exhibit_title():
+    assert document_period(cost_document("q3")) == ("2026-Q3", "", "2026-05-10")
+
+
+@pytest.mark.parametrize(
+    ("title_year", "expected"),
+    [(" FISCAL YEAR 2026", "2026-Q1"), (" FISCAL 2026", "2026-Q1"), ("", "")],
+)
+def test_cost_q1_fiscal_year_comes_from_title(title_year, expected):
+    document = parse(
+        f"<h1>COSTCO REPORTS FIRST QUARTER{title_year} OPERATING RESULTS</h1>"
+        "<p>Costco announced results for the 12 weeks of fiscal 2026 "
+        "ended November 23, 2025.</p>"
+    )
+    assert document_period(document) == (expected, "", "2025-11-23")
+
+
+def test_annual_filing_near_new_year_uses_the_nominal_fiscal_close():
+    annual_dates = {"2026-01-02"}
+    assert fiscal_year_end_period("2026-01-02", "1231", annual_dates) == "2025-Q4"
+    assert fiscal_year_end_period("2026-01-02", "", annual_dates) == ""
+    assert fiscal_year_end_period("2026-01-02", "0830", annual_dates) == ""

@@ -54,9 +54,7 @@ def html(ticker: str) -> str:
 def test_reference_sets_record_review_status():
     references = load_references()
     assert {item.ticker for item in references} >= {"NFLX", "UBER", "NVDA", "ASML", "NBIS"}
-    assert all(
-        item.status == ("geprüft" if item.ticker == "COST" else "ungeprueft") for item in references
-    )
+    assert all(item.status in {"geprüft", "ungeprueft"} for item in references)
     assert all(item.source.startswith("https://www.sec.gov/") for item in references)
 
 

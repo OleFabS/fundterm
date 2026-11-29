@@ -240,7 +240,9 @@ def document_period(document: Document) -> tuple[str, str, str]:
     if weekly_end and weekly_title:
         ordinal = re.split(r"[ -]", weekly_title["quarter"].casefold())[0]
         quarter = ORDINAL_QUARTERS.index(ordinal) + 1
-        return f"{weekly_end[:4]}-Q{quarter}", "", weekly_end
+        fiscal_year = WEEKLY_FISCAL_YEAR.match(document.text, weekly_title.end())
+        label = f"{fiscal_year['year']}-Q{quarter}" if fiscal_year else ""
+        return label, "", weekly_end
     title = EARNINGS_TITLE.search(document.text[:500])
     if title:
         return fiscal_quarter(title[1]), "", ""
@@ -303,6 +305,12 @@ WEEKLY_RESULTS = re.compile(
     re.IGNORECASE,
 )
 
+WEEKLY_FISCAL_YEAR = re.compile(
+    r"\s+(?:(?:and|year-to-date|operating|results|of|for|the)\s+)*"
+    r"fiscal\s+(?:year\s+)?(?P<year>(?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+
 
 def dated_end(label: str) -> str:
     match = DATED_END.search(label)
@@ -327,19 +335,24 @@ def weekly_quarter_end(document: Document) -> str:
     return dated_end(ending) if marker else ""
 
 
-def fiscal_year_end_period(end: str, fiscal_year_end: str, annual_dates: set[str]) -> str:
-    """Identify an annual close from filings, or the submissions month and day."""
-    if end in annual_dates:
-        return f"{end[:4]}-Q4"
-    if not end or not re.fullmatch(r"\d{4}", fiscal_year_end):
+def fiscal_year_end_period(
+    end: str, fiscal_year_end: str, annual_dates: set[str]
+) -> str:
+    """Match an annual filing date to the nominal fiscal close."""
+    if end not in annual_dates or not re.fullmatch(r"\d{4}", fiscal_year_end):
         return ""
     try:
         day = date.fromisoformat(end)
-        scheduled = date(day.year, int(fiscal_year_end[:2]), int(fiscal_year_end[2:]))
     except ValueError:
         return ""
-    if abs((day - scheduled).days) <= 7:
-        return f"{day.year}-Q4"
+    month, day_of_month = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    for year in (day.year - 1, day.year, day.year + 1):
+        try:
+            scheduled = date(year, month, day_of_month)
+        except ValueError:
+            continue
+        if abs((day - scheduled).days) <= 7:
+            return f"{year}-Q4"
     return ""
 
 

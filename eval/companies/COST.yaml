@@ -1,7 +1,7 @@
 ticker: COST
 company: Costco Wholesale Corporation
 cik: '909832'
-status: geprüft
+status: ungeprueft
 periods:
   - period: 2025-Q4
     period_end: '2025-08-31'
