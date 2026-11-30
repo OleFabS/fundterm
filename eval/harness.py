@@ -299,7 +299,9 @@ async def evaluate(
                 quote=wrong.get("evidence", ""),
                 unit=wrong.get("unit"),
                 # verify() takes the printed figure: 0.261 as a fraction is 26.1 %.
-                value=round(wrong["value"] * 100, 6) if wrong.get("unit") == "%" else wrong["value"],
+                value=(
+                    round(wrong["value"] * 100, 6) if wrong.get("unit") == "%" else wrong["value"]
+                ),
                 period=reference.period,
                 period_end=reference.period_end,
                 column=wrong.get("column", ""),

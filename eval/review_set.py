@@ -116,7 +116,7 @@ def main():
             )
             for target in reference.targets:
                 value = (
-                    shown(target['value'], target['unit'])
+                    shown(target["value"], target["unit"])
                     if "value" in target
                     else "nicht_berichtet"
                 )
@@ -141,8 +141,8 @@ def main():
                 )
                 lines.extend(
                     [
-                        f"- [ ] **{wrong['name']} · {shown(wrong['value'], wrong.get('unit', ''))} · "
-                        f"{wrong['why']}**",
+                        f"- [ ] **{wrong['name']} · "
+                        f"{shown(wrong['value'], wrong.get('unit', ''))} · {wrong['why']}**",
                         f"  > {evidence or 'Fundstelle ausstehend'}",
                         f"  [Filing]({wrong.get('source', reference.source)})",
                         "",

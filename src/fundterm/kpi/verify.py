@@ -405,6 +405,8 @@ def _metric_tokens(text: str) -> list[str]:
     text = re.sub(r"\b(?:f\s*/\s*x|fx|foreign[ -]+exchange)\b", "fx", text)
     text = re.sub(r"\b(?:fx(?:\s*\(fx\))?[ -]+neutral|constant currency)\b", "fxneutral", text)
     text = re.sub(r"\bgrew\b", "growth", text)
+    # A footnote marker glued to a word ("ratio3") is not part of the word.
+    text = re.sub(r"\b([^\W\d_]{4,})\d+\b", r"\1", text)
     return re.findall(r"[^\W_]+", text)
 
 
@@ -419,6 +421,78 @@ def _metric_words(text: str, acronym: str = "") -> set[str]:
                 words.add(acronym)
                 return words
     return words
+
+
+# Words that change what a figure measures. They must stand at the evidence.
+QUALIFIERS = frozenset({"fxneutral", "fx", "yoy"})
+# Words that name the kind of figure but not which one. A printed label may
+# leave them out ("Prevnar family" for "Prevnar Family Worldwide Revenue").
+GENERIC_WORDS = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "of",
+        "and",
+        "in",
+        "on",
+        "for",
+        "to",
+        "by",
+        "per",
+        "revenue",
+        "revenues",
+        "sales",
+        "net",
+        "total",
+        "worldwide",
+        "gaap",
+        "reported",
+        "growth",
+        "change",
+        "amount",
+        "segment",
+        "segments",
+    }
+)
+
+
+def _covers(printed: str, wanted: str) -> bool:
+    """A printed word stands for a wanted word, also as an abbreviation.
+
+    "comp" covers "comparable" and "ex" covers "excluding"; one-letter words
+    such as the "u" and "s" of "U.S." must match exactly.
+    """
+    if printed == wanted:
+        return True
+    if len(printed) >= 2 and wanted.startswith(printed):
+        return True
+    return len(wanted) >= 3 and printed.startswith(wanted)
+
+
+def _uncovered(wanted: set[str], printed: set[str]) -> set[str]:
+    return {word for word in wanted if not any(_covers(item, word) for item in printed)}
+
+
+def _required_words(kpi_name: str, label: str | None) -> set[str]:
+    """The words of a KPI name that the evidence itself must carry.
+
+    A section ("UCAN: Revenue") and a qualifier (F/X neutral, Y/Y) always do.
+    Other words only when the printed label is a shortened form of the name:
+    then the missing words must come from the section, heading or column
+    header ("Revenue" under "Data Center" for "Data Center Revenue").
+    """
+    section, separator, metric = kpi_name.partition(":")
+    words = _metric_words(kpi_name)
+    required = (words & QUALIFIERS) | (_metric_words(section) if separator else set())
+    if label is None:
+        return required
+    distinct = _metric_words(metric if separator else kpi_name) - GENERIC_WORDS - QUALIFIERS
+    printed = _metric_words(label) - GENERIC_WORDS
+    if not _uncovered(printed, distinct) or not printed:
+        # Every printed word belongs to the name: the label is a short form.
+        required |= _uncovered(distinct, printed)
+    return required
 
 
 def _section_columns(
@@ -585,6 +659,35 @@ def verify(
         if row_label and separator and ":" not in row_label:
             lookup = f"{section}: {row_label}"
         located = locate_row(document, lookup) if lookup else None
+    if located is None and not separator and ":" in lookup:
+        # The model wrote "Section: Row" for a KPI without a section. Read the
+        # row alone or the section as a row; the KPI words still have to stand
+        # in the row's context below.
+        named_section, _, item = lookup.partition(":")
+        for fallback_label, under_section in ((item.strip(), True), (named_section.strip(), False)):
+            row_found = locate_row(document, fallback_label) if fallback_label else None
+            if row_found is None:
+                continue
+            printed_section = next(
+                (
+                    previous.text
+                    for previous in reversed(document.preceding_rows(row_found))
+                    if len(previous.cells) == 1
+                ),
+                "",
+            )
+            if (
+                under_section
+                and printed_section
+                and _uncovered(_metric_words(named_section), _metric_words(printed_section))
+            ):
+                continue  # the row stands under another section
+            if not _uncovered(
+                _required_words(kpi_name, _label_cell(row_found).text),
+                _row_context(document, row_found, _label_cell(row_found), ""),
+            ):
+                located, lookup = row_found, fallback_label
+                break
     if located is not None:
         start, end = located.start, located.end
     elif ":" in lookup:
@@ -609,14 +712,18 @@ def verify(
         return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
     label = _label_cell(row) if row is not None else None
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
-    required = _metric_words(kpi_name)
     acronym = (
         kpi_name.casefold()
-        if re.fullmatch(r"[A-Z]{3,}s?", kpi_name) and kpi_name.casefold() in required
+        if re.fullmatch(r"[A-Z]{3,}s?", kpi_name) and kpi_name.casefold() in _metric_words(kpi_name)
         else ""
     )
+    required = _required_words(
+        kpi_name, label.text if located is not None and label is not None else None
+    )
+    if acronym:
+        required.add(acronym)
     if located is not None and label is not None and required and not section_row:
-        missing = required - _row_context(document, located, label, acronym)
+        missing = _uncovered(required, _row_context(document, located, label, acronym))
         if missing:
             words = ", ".join(sorted(missing))
             return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
@@ -700,7 +807,7 @@ def verify(
                 else _metric_words(text, acronym)
             )
             contexts.append(context)
-        missing = min((required - context for context in contexts), key=len)
+        missing = min((_uncovered(required, context) for context in contexts), key=len)
         if missing:
             words = ", ".join(sorted(missing))
             return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")

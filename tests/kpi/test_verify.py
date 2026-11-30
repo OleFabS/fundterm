@@ -783,3 +783,77 @@ def test_missing_column_requires_one_period_header(headers):
     evidence = verify(source, row_label="Revenue", value=10, period="Q4'25")
     assert evidence.status == UNCONFIRMED
     assert "keine Spalte" in evidence.reason
+
+
+def test_short_label_may_omit_generic_words_but_not_the_segment():
+    document = parse(
+        "<table><tr><td>(in millions)</td><td>Q3 2026</td></tr>"
+        "<tr><td>Prevnar family(c)</td><td>1,564</td></tr>"
+        "<tr><td>Revenue</td><td>17,000</td></tr></table>"
+        "<table><tr><td>(in millions)</td><td>Q3 2026</td></tr>"
+        "<tr><td>Data Center</td></tr><tr><td>Revenue</td><td>9,000</td></tr></table>"
+    )
+    options = {"column": "Q3 2026", "period": "2026-Q3"}
+    assert (
+        verify(
+            document,
+            kpi_name="Prevnar Family Worldwide Revenue",
+            row_label="Prevnar family(c)",
+            value=1564e6,
+            **options,
+        ).status
+        == CONFIRMED
+    )
+    consolidated = verify(
+        document, kpi_name="Data Center Revenue", row_label="Revenue", value=17e9, **options
+    )
+    assert consolidated.status == UNCONFIRMED
+
+
+def test_abbreviated_label_and_glued_footnote_cover_the_kpi_words():
+    document = parse(
+        "<table><tr><td></td><td>Q2 FY27</td></tr>"
+        "<tr><td>Comp sales (ex. fuel)2</td><td>2.6%</td></tr></table>"
+        "<p>Basel III common equity Tier 1 capital3 of $303 billion, "
+        "Standardized ratio3 of 14.1%.</p>"
+    )
+    assert (
+        verify(
+            document,
+            kpi_name="Comparable Sales Excluding Fuel",
+            row_label="Comp sales (ex. fuel)2",
+            value=2.6,
+            unit="%",
+            column="Q2 FY27",
+            period="Q2 FY27",
+        ).status
+        == CONFIRMED
+    )
+    assert (
+        verify(
+            document,
+            kpi_name="Standardized CET1 Capital Ratio",
+            quote="Standardized ratio3 of 14.1%",
+            value=14.1,
+            unit="%",
+            period="2026-Q2",
+        ).status
+        == CONFIRMED
+    )
+
+
+def test_section_prefixed_row_for_plain_kpi_must_not_take_another_sections_row():
+    document = parse(
+        "<table><tr><td>(in millions)</td><td>Second Quarter 2026</td></tr>"
+        "<tr><td>Segment Sales</td></tr><tr><td>Total Sales</td><td>8,238</td></tr></table>"
+        "<table><tr><td>(in millions)</td><td>Second Quarter 2026</td></tr>"
+        "<tr><td>Construction Industries</td><td>8,346</td></tr></table>"
+    )
+    options = {
+        "kpi_name": "Construction Industries Segment Sales",
+        "row_label": "Construction Industries: Total Sales",
+        "column": "Second Quarter 2026",
+        "period": "2026-Q2",
+    }
+    assert verify(document, value=8238e6, **options).status == UNCONFIRMED
+    assert verify(document, value=8346e6, **options).status == CONFIRMED
