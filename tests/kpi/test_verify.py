@@ -857,3 +857,32 @@ def test_section_prefixed_row_for_plain_kpi_must_not_take_another_sections_row()
     }
     assert verify(document, value=8238e6, **options).status == UNCONFIRMED
     assert verify(document, value=8346e6, **options).status == CONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("kpi_name", "label", "value", "status"),
+    [
+        ("Network Revenue", "Net revenue", 17e9, UNCONFIRMED),
+        ("Database Revenue", "Data", 17e9, UNCONFIRMED),
+        ("Computing Sales", "Comp sales", 17e9, UNCONFIRMED),
+        ("International Revenue", "U.S. revenue", 17e9, UNCONFIRMED),
+        ("Adjusted Revenue", "Ad revenue", 17e9, UNCONFIRMED),
+        ("Advertising Revenue", "Ad revenue", 17e9, CONFIRMED),
+        ("Net Revenue", "Net revenue", 17e9, CONFIRMED),
+        ("Paid Membership", "Paid memberships", 17e9, CONFIRMED),
+    ],
+)
+def test_word_coverage_allows_listed_abbreviations_only(kpi_name, label, value, status):
+    document = parse(
+        "<table><tr><td>(in millions)</td><td>Q3 2026</td></tr>"
+        f"<tr><td>{label}</td><td>17,000</td></tr></table>"
+    )
+    result = verify(
+        document,
+        kpi_name=kpi_name,
+        row_label=label,
+        value=value,
+        column="Q3 2026",
+        period="2026-Q3",
+    )
+    assert result.status == status

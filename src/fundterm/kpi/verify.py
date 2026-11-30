@@ -407,6 +407,7 @@ def _metric_tokens(text: str) -> list[str]:
     text = re.sub(r"\bgrew\b", "growth", text)
     # A footnote marker glued to a word ("ratio3") is not part of the word.
     text = re.sub(r"\b([^\W\d_]{4,})\d+\b", r"\1", text)
+    text = re.sub(r"\(\s*[a-z]\s*\)", " ", text)  # footnote "(c)"
     return re.findall(r"[^\W_]+", text)
 
 
@@ -457,42 +458,49 @@ GENERIC_WORDS = frozenset(
 )
 
 
-def _covers(printed: str, wanted: str) -> bool:
-    """A printed word stands for a wanted word, also as an abbreviation.
+# Printed abbreviations and the word they stand for. Only these: a general
+# prefix rule lets "net" cover "network" and "ad" cover "adjusted".
+ABBREVIATIONS = {
+    "comp": "comparable",
+    "comps": "comparable",
+    "ex": "excluding",
+    "excl": "excluding",
+    "incl": "including",
+    "intl": "international",
+    "ad": "advertising",
+    "ads": "advertising",
+    "rev": "revenue",
+    "avg": "average",
+    "approx": "approximately",
+}
 
-    "comp" covers "comparable" and "ex" covers "excluding"; one-letter words
-    such as the "u" and "s" of "U.S." must match exactly.
-    """
-    if printed == wanted:
+
+def _covers(printed: str, wanted: str) -> bool:
+    """A printed word stands for a wanted word: same word, plural or abbreviation."""
+    if printed == wanted or ABBREVIATIONS.get(printed) == wanted:
         return True
-    if len(printed) >= 2 and wanted.startswith(printed):
-        return True
-    return len(wanted) >= 3 and printed.startswith(wanted)
+    return any(printed == wanted + end or wanted == printed + end for end in ("s", "es"))
 
 
 def _uncovered(wanted: set[str], printed: set[str]) -> set[str]:
     return {word for word in wanted if not any(_covers(item, word) for item in printed)}
 
 
-def _required_words(kpi_name: str, label: str | None) -> set[str]:
+def _required_words(kpi_name: str) -> set[str]:
     """The words of a KPI name that the evidence itself must carry.
 
-    A section ("UCAN: Revenue") and a qualifier (F/X neutral, Y/Y) always do.
-    Other words only when the printed label is a shortened form of the name:
-    then the missing words must come from the section, heading or column
-    header ("Revenue" under "Data Center" for "Data Center Revenue").
+    Generic words may be left out ("Prevnar family" for "Prevnar Family
+    Worldwide Revenue"). Every other word, the section ("UCAN: Revenue") and
+    any qualifier (F/X neutral, Y/Y) must stand in the label, its section,
+    heading or column header, or the quoted sentence.
     """
-    section, separator, metric = kpi_name.partition(":")
-    words = _metric_words(kpi_name)
-    required = (words & QUALIFIERS) | (_metric_words(section) if separator else set())
-    if label is None:
-        return required
-    distinct = _metric_words(metric if separator else kpi_name) - GENERIC_WORDS - QUALIFIERS
-    printed = _metric_words(label) - GENERIC_WORDS
-    if not _uncovered(printed, distinct) or not printed:
-        # Every printed word belongs to the name: the label is a short form.
-        required |= _uncovered(distinct, printed)
-    return required
+    return _metric_words(kpi_name) - (GENERIC_WORDS - QUALIFIERS)
+
+
+def _kpi_acronym(kpi_name: str) -> str:
+    """An acronym in the KPI name ("CET1", "MAPCs") may be spelled out in the filing."""
+    match = re.search(r"\b[A-Z][A-Z0-9]{2,}s?\b", kpi_name)
+    return match.group(0).casefold() if match else ""
 
 
 def _section_columns(
@@ -683,8 +691,8 @@ def verify(
             ):
                 continue  # the row stands under another section
             if not _uncovered(
-                _required_words(kpi_name, _label_cell(row_found).text),
-                _row_context(document, row_found, _label_cell(row_found), ""),
+                _required_words(kpi_name),
+                _row_context(document, row_found, _label_cell(row_found), _kpi_acronym(kpi_name)),
             ):
                 located, lookup = row_found, fallback_label
                 break
@@ -712,16 +720,8 @@ def verify(
         return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
     label = _label_cell(row) if row is not None else None
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
-    acronym = (
-        kpi_name.casefold()
-        if re.fullmatch(r"[A-Z]{3,}s?", kpi_name) and kpi_name.casefold() in _metric_words(kpi_name)
-        else ""
-    )
-    required = _required_words(
-        kpi_name, label.text if located is not None and label is not None else None
-    )
-    if acronym:
-        required.add(acronym)
+    acronym = _kpi_acronym(kpi_name)
+    required = _required_words(kpi_name)
     if located is not None and label is not None and required and not section_row:
         missing = _uncovered(required, _row_context(document, located, label, acronym))
         if missing:
