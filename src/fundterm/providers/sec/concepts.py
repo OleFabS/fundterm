@@ -21,7 +21,7 @@ CONCEPTS = (
             "SalesRevenueNet",
             "RevenueFromContractWithCustomerIncludingAssessedTax",
         ),
-        ("Revenue",),
+        ("Revenue", "RevenueFromContractsWithCustomers"),
     ),
     Concept(
         "cost_of_revenue",

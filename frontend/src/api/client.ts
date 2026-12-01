@@ -11,7 +11,7 @@ export type Statement = "income" | "balance" | "cashflow";
 export type FinancialValue = {
   metric: string;
   statement: Statement;
-  period: "annual" | "quarter" | "instant";
+  period: "annual" | "quarter" | "instant" | "ltm";
   fiscal_year: number | null;
   fiscal_quarter: number | null;
   fiscal_year_end: string | null;
@@ -25,10 +25,11 @@ export type FinancialValue = {
   source: string;
   accessions: string[];
   derived: boolean;
-  derivation: { operation: "subtract"; periods: [string, string][]; tags: string[] } | null;
+  derivation: { operation: "subtract" | "ltm"; formula?: string; periods: [string | null, string][]; tags: string[] } | null;
 };
 export type Financials = Freshness & {
   values: FinancialValue[];
+  ltm?: { end: string; values: FinancialValue[] } | null;
   source: string;
   foreign_issuer: boolean;
   quarterly_note: string | null;

@@ -1,6 +1,8 @@
 import asyncio
 import time
 from collections.abc import Callable
+from copy import deepcopy
+from xml.etree.ElementTree import ParseError
 
 from fundterm.db.cache import SingleFlight
 from fundterm.db.repo import Cached, Repository
@@ -11,7 +13,13 @@ from fundterm.providers.base import (
     PricesProvider,
 )
 from fundterm.providers.sec.client import SecClient, SecError
-from fundterm.providers.sec.filings import expand_filings
+from fundterm.providers.sec.filings import archive_dir, expand_filings
+from fundterm.providers.sec.instances import (
+    instance_name,
+    merge_instance,
+    missing_filings,
+    parse_instance,
+)
 from fundterm.providers.sec.tickers import normalize_ticker, parse_tickers, search
 from fundterm.providers.yahoo import YahooProvider
 from fundterm.services.financials import financials
@@ -20,7 +28,7 @@ from fundterm.services.news import news_providers
 
 COMPANY_TTL = 900
 FACTS_RETRY_TTL = 60
-FINANCIALS_VERSION = 5
+FINANCIALS_VERSION = 6
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
@@ -145,7 +153,17 @@ class CompanyService:
         if cached is not None and stored and cached.value["foreign_issuer"] == foreign:
             normalized = cached.value["financials"]
         else:
-            facts = await self._facts(cik, stored=stored)
+            raw_facts = await self._facts(cik, stored=stored)
+            missing = missing_filings(raw_facts, filings)
+            facts = raw_facts
+            recovered = set()
+            if missing:
+                facts = deepcopy(facts)
+                for filing in missing:
+                    instance = await self._instance(cik, filing)
+                    if instance:
+                        recovered.add(filing["accessionNumber"])
+                        merge_instance(facts, instance)
             if not stored:
                 known = set(cached.value.get("filing_accessions", [])) if cached else set()
                 expected = next(
@@ -160,9 +178,10 @@ class CompanyService:
                 if (
                     cached is not None
                     and expected
+                    and expected not in recovered
                     and not any(
                         fact.get("accn") == expected
-                        for taxonomy in facts.get("facts", {}).values()
+                        for taxonomy in raw_facts.get("facts", {}).values()
                         for concept in taxonomy.values()
                         for values in concept.get("units", {}).values()
                         for fact in values
@@ -173,11 +192,13 @@ class CompanyService:
                     )
                     return served(cached, stale=True)
                 now = self.clock()
-                await asyncio.to_thread(self.repo.save_facts, cik, facts, now=now)
-                await asyncio.to_thread(self.repo.put, "companyfacts", cik, facts, "SEC", now=now)
+                await asyncio.to_thread(self.repo.save_facts, cik, raw_facts, now=now)
+                await asyncio.to_thread(
+                    self.repo.put, "companyfacts", cik, raw_facts, "SEC", now=now
+                )
             normalized = await asyncio.to_thread(
-            financials, facts, foreign, submissions.get("fiscalYearEnd") or ""
-        )
+                financials, facts, foreign, fiscal_year_end=submissions.get("fiscalYearEnd") or ""
+            )
         now = self.clock()
         result = {
             "cik": cik,
@@ -209,6 +230,39 @@ class CompanyService:
             self.repo.put, "submission_page", name, page, "SEC", now=self.clock()
         )
         return page
+
+    async def _instance(self, cik: str, filing: dict) -> dict:
+        accession = filing["accessionNumber"]
+        directory = archive_dir(cik, accession)
+        try:
+            index_url = f"{directory}/index.json"
+            cached = await asyncio.to_thread(self.repo.get, "filing_index", index_url)
+            if cached is None:
+                index = await self.sec.json(index_url)
+                await asyncio.to_thread(
+                    self.repo.put, "filing_index", index_url, index, "SEC", now=self.clock()
+                )
+            else:
+                index = cached.value
+            name = instance_name(index, filing.get("primaryDocument", ""), filing["form"])
+            if name is None:
+                return {}
+            xml_url = f"{directory}/{name}"
+            cached = await asyncio.to_thread(self.repo.get, "xbrl_instance", xml_url)
+            if cached is not None:
+                return await asyncio.to_thread(parse_instance, cached.value, filing)
+            xml = (await self.sec.get(xml_url)).text
+            instance = await asyncio.to_thread(parse_instance, xml, filing)
+            await asyncio.to_thread(
+                self.repo.put, "xbrl_instance", xml_url, xml, "SEC", now=self.clock()
+            )
+            return instance
+        except SecError as error:
+            if error.status != 404:
+                raise
+            return {}
+        except ParseError as error:
+            raise SecError("Ungültige XBRL-Instanz von SEC.") from error
 
     async def _facts(self, cik: str, *, stored: bool) -> dict:
         if stored:

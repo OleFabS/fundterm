@@ -10,7 +10,7 @@ from fundterm.config import Identity
 from fundterm.db.repo import Repository
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import RateGate, SecClient
-from fundterm.services.company import CompanyService
+from fundterm.services.company import FINANCIALS_VERSION, CompanyService
 
 NFLX, NBIS, NEWCO = "1065280", "1513845", "1700000"
 COMPANIES = {NFLX: "Netflix", NBIS: "Nebius", NEWCO: "Newco"}
@@ -156,7 +156,7 @@ def test_financials_refresh_a_fresh_cache_with_old_fiscal_labels(fixture_client)
     assert response.status_code == 200
     assert count(calls, "/companyfacts/") == 2
     assert {row["fiscal_year"] for row in response.json()["values"]} == {2025}
-    assert repo.get("company", cik).value["financials_version"] == 5
+    assert repo.get("company", cik).value["financials_version"] == FINANCIALS_VERSION
 
 
 def test_company_refreshes_facts_only_after_new_financial_filing(fixture_client):

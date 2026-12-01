@@ -9,10 +9,10 @@ export function FinancialsTab({ data }: { data: Financials }) {
   const [statement, setStatement] = useState<Statement>("income");
   const [cadence, setCadence] = useState<"annual" | "quarter">("annual");
   const [selected, setSelected] = useState("");
-  const grid = useMemo(() => financialGrid(data.values, statement, cadence), [data.values, statement, cadence]);
+  const grid = useMemo(() => financialGrid(data.values, statement, cadence, data.ltm), [data.values, data.ltm, statement, cadence]);
   const active = grid.rows.find(([key]) => key === selected) ?? grid.rows[0];
   const points = useMemo(() => [...grid.columns].reverse().map(column => ({
-    date: column.end,
+    date: column.period === "ltm" ? `LTM · ${column.end}` : column.end,
     value: active?.[1].cells.get(column.end)?.value ?? null,
   })), [grid.columns, active]);
   const note = cadence === "quarter" ? data.quarterly_note : null;

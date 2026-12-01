@@ -1,0 +1,108 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:ifrs-full="https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217">
+  <context id="Duration_10_1_2024_To_3_31_2025_ifrs-full_ComponentsOfEquityAxis_ifrs-full_RetainedEarningsMember_fLBW3iHcTEGHki2tnMrvdw">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="ifrs-full:ComponentsOfEquityAxis">ifrs-full:RetainedEarningsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-10-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="As_Of_3_31_2025_BtXtoskDLE69euztXARMfw">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+    </entity>
+    <period>
+      <instant>2026-03-31</instant>
+    </period>
+  </context>
+  <context id="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+    </entity>
+    <period>
+      <instant>2025-09-30</instant>
+    </period>
+  </context>
+  <context id="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+    </entity>
+    <period>
+      <startDate>2024-10-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001859690</identifier>
+    </entity>
+    <period>
+      <startDate>2025-10-01</startDate>
+      <endDate>2026-03-31</endDate>
+    </period>
+  </context>
+  <unit id="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">
+    <measure>iso4217:USD</measure>
+  </unit>
+  <unit id="Unit_Divide_USD_shares_54VwOtVh0U6oS_KFapgD4w">
+    <divide>
+      <unitNumerator>
+        <measure>iso4217:USD</measure>
+      </unitNumerator>
+      <unitDenominator>
+        <measure>shares</measure>
+      </unitDenominator>
+    </divide>
+  </unit>
+  <ifrs-full:RevenueFromContractsWithCustomers contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_0Y4YEF7JIUm99G13_sfLAg_8_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">623000</ifrs-full:RevenueFromContractsWithCustomers>
+  <ifrs-full:RevenueFromContractsWithCustomers contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_-idchC9wSEa3E-15ESKSyA_8_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">67000</ifrs-full:RevenueFromContractsWithCustomers>
+  <ifrs-full:ProfitLossFromOperatingActivities contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_aBZopHgx1Uimx8KgICxtzA_12_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-33681000</ifrs-full:ProfitLossFromOperatingActivities>
+  <ifrs-full:ProfitLossFromOperatingActivities contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_M-RNS3Zj4U-tIwviSNW2ag_12_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-20046000</ifrs-full:ProfitLossFromOperatingActivities>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_XrXYOi9L2UeQ6q2sDxlS3A_21_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-33032000</ifrs-full:ProfitLoss>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_3-6aXOaQNEyUs9KAjsZTVg_21_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-19417000</ifrs-full:ProfitLoss>
+  <ifrs-full:BasicEarningsLossPerShare contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="5" id="Tc_E-UZXbTyx0SB9YCusvP3Fw_39_4" unitRef="Unit_Divide_USD_shares_54VwOtVh0U6oS_KFapgD4w">-1.99195</ifrs-full:BasicEarningsLossPerShare>
+  <ifrs-full:BasicEarningsLossPerShare contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="5" id="Tc_Ho0PzS-l2UyLTOGSzNNTng_39_6" unitRef="Unit_Divide_USD_shares_54VwOtVh0U6oS_KFapgD4w">-1.52188</ifrs-full:BasicEarningsLossPerShare>
+  <ifrs-full:DilutedEarningsLossPerShare contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="5" id="Tc_99XuCbJjbkC9kEA4RuYBow_40_4" unitRef="Unit_Divide_USD_shares_54VwOtVh0U6oS_KFapgD4w">-1.99195</ifrs-full:DilutedEarningsLossPerShare>
+  <ifrs-full:DilutedEarningsLossPerShare contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="5" id="Tc_Rdd_4M3RJ0GsgJXnxplY-A_40_6" unitRef="Unit_Divide_USD_shares_54VwOtVh0U6oS_KFapgD4w">-1.52188</ifrs-full:DilutedEarningsLossPerShare>
+  <ifrs-full:CashAndCashEquivalents contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_sF3K84vqXk2KDiAX3SXRvA_14_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">28860000</ifrs-full:CashAndCashEquivalents>
+  <ifrs-full:CashAndCashEquivalents contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_g-hfGonTZUWlVQUC0cYNKw_14_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">36978000</ifrs-full:CashAndCashEquivalents>
+  <ifrs-full:CurrentAssets contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_-kVb8ouIq0qjH2q8AOP0-g_15_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">32162000</ifrs-full:CurrentAssets>
+  <ifrs-full:CurrentAssets contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_a3zsuwk1VUe0ITWGJLoV_A_15_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">40019000</ifrs-full:CurrentAssets>
+  <ifrs-full:Assets contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc__Gi42mmRsEWSKv_XpE5rGQ_16_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">36236000</ifrs-full:Assets>
+  <ifrs-full:Assets contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_D2quFMN0gE6SWpumC2UXjQ_16_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">42851000</ifrs-full:Assets>
+  <ifrs-full:CurrentLiabilities contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_sRy-R5Eznkaimkz-uLnm7g_23_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">6591000</ifrs-full:CurrentLiabilities>
+  <ifrs-full:CurrentLiabilities contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_w0mxDL2urUyr9ShMWzjuEA_23_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">14900000</ifrs-full:CurrentLiabilities>
+  <ifrs-full:Liabilities contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_kEDyI7ZrQUWH7boJR_apwg_29_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">7731000</ifrs-full:Liabilities>
+  <ifrs-full:Liabilities contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_znTCRTa53UeuFjQktRl3Sw_29_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">15615000</ifrs-full:Liabilities>
+  <ifrs-full:Equity contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_hYarrnVVHE2NtbM-aMAPQA_39_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">28505000</ifrs-full:Equity>
+  <ifrs-full:Equity contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_pjk-UT2JI0ukE04tXtE6hg_39_6" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">27236000</ifrs-full:Equity>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2024_To_3_31_2025_ifrs-full_ComponentsOfEquityAxis_ifrs-full_RetainedEarningsMember_fLBW3iHcTEGHki2tnMrvdw" decimals="-3" id="Tc_loytfzWCb0SrCkkkZR1HjQ_6_12" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-19417000</ifrs-full:ProfitLoss>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_PnXTMk_BM0merUqSPXjMRw_6_14" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-19417000</ifrs-full:ProfitLoss>
+  <ifrs-full:Equity contextRef="As_Of_3_31_2025_BtXtoskDLE69euztXARMfw" decimals="-3" id="Tc_fFIB8Hi2r0aDKPBCV-RDJQ_13_14" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">15978000</ifrs-full:Equity>
+  <ifrs-full:Equity contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_3pD2OydF1E-vB5kBaiWbog_15_14" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">27236000</ifrs-full:Equity>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_s7vDZBV7l0m1tkUXiCGnyg_16_14" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-33032000</ifrs-full:ProfitLoss>
+  <ifrs-full:Equity contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_9f5ZJ4-P7E-ha9O8Oxgiaw_23_14" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">28505000</ifrs-full:Equity>
+  <ifrs-full:CashFlowsFromUsedInOperatingActivities contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_aF_zAOe4AEKEX2NAFIDZ2A_10_2" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-25668000</ifrs-full:CashFlowsFromUsedInOperatingActivities>
+  <ifrs-full:CashFlowsFromUsedInOperatingActivities contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_v9dTsxew50KUn9aDBlT5lw_10_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-12476000</ifrs-full:CashFlowsFromUsedInOperatingActivities>
+  <ifrs-full:CashFlowsFromUsedInInvestingActivities contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_rH-cKopUmkKiuUgfWj754w_17_2" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">379000</ifrs-full:CashFlowsFromUsedInInvestingActivities>
+  <ifrs-full:CashFlowsFromUsedInInvestingActivities contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_yXZa3EWiJkONt5Ba2ccfpw_17_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">313000</ifrs-full:CashFlowsFromUsedInInvestingActivities>
+  <ifrs-full:CashFlowsFromUsedInFinancingActivities contextRef="Duration_10_1_2025_To_3_31_2026_SFco-Wpnv0eqd24vJO6AJA" decimals="-3" id="Tc_KJWRAJi0P0yJGEKZnevTEA_26_2" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">17395000</ifrs-full:CashFlowsFromUsedInFinancingActivities>
+  <ifrs-full:CashFlowsFromUsedInFinancingActivities contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_6AtOm-7uWk6YfZCte3IxMg_26_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">18217000</ifrs-full:CashFlowsFromUsedInFinancingActivities>
+  <ifrs-full:CashAndCashEquivalents contextRef="As_Of_9_30_2025_ekBr34oX_UeZ8FvXK5zHYw" decimals="-3" id="Tc_C5iQXo6wx0W7CdDMhAyefg_29_2" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">36978000</ifrs-full:CashAndCashEquivalents>
+  <ifrs-full:CashAndCashEquivalents contextRef="As_Of_3_31_2026_4UGqwlIwPEawaVZc_Un_Pw" decimals="-3" id="Tc_NjNb1JAbUEicdzUF-Lb46w_32_2" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">28860000</ifrs-full:CashAndCashEquivalents>
+  <ifrs-full:CashAndCashEquivalents contextRef="As_Of_3_31_2025_BtXtoskDLE69euztXARMfw" decimals="-3" id="Tc_YcgSnkI3ak6Wr_PYbSjtrw_32_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">24781000</ifrs-full:CashAndCashEquivalents>
+  <ifrs-full:ProfitLoss contextRef="Duration_10_1_2024_To_3_31_2025_ksi0MqHKdkCpERyEF3hlAQ" decimals="-3" id="Tc_-L0P250SsUqQDzeNcke6zg_12_4" unitRef="Unit_Standard_USD_NkjAT_QaTUespAFUliUwpA">-19417000</ifrs-full:ProfitLoss>
+</xbrl>

@@ -1,4 +1,4 @@
-import type { FinancialValue, Statement } from "../../api/client";
+import type { Financials, FinancialValue, Statement } from "../../api/client";
 
 export const statements: Record<Statement, string> = {
   income: "Gewinn- und Verlustrechnung",
@@ -33,15 +33,16 @@ const number = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 17 });
 const metricOrder = Object.keys(labels);
 export const formatValue = (value: number) => number.format(value);
 
-export function financialGrid(values: FinancialValue[], statement: Statement, cadence: "annual" | "quarter") {
+export function financialGrid(values: FinancialValue[], statement: Statement, cadence: "annual" | "quarter", ltm?: Financials["ltm"]) {
   const series = new Map<string, { metric: string; unit: string; cells: Map<string, FinancialValue> }>();
-  const periods = new Map<string, FinancialValue>();
-  for (const value of values) {
+  const periods = new Map<string, Pick<FinancialValue, "end" | "period" | "fiscal_year" | "fiscal_quarter">>();
+  const trailing = cadence === "annual" ? ltm : null;
+  for (const value of [...values, ...(trailing?.values ?? [])]) {
     if (value.statement !== statement) continue;
     const matching = value.period === "instant"
       ? cadence === "quarter" || value.end === value.fiscal_year_end
       : value.period === cadence;
-    if (!matching) continue;
+    if (!matching && !(trailing && value.period === "ltm")) continue;
 
     const key = seriesKey(value);
     const row = series.get(key) ?? { metric: value.metric, unit: value.unit, cells: new Map() };
@@ -54,6 +55,7 @@ export function financialGrid(values: FinancialValue[], statement: Statement, ca
     if (!periods.has(value.end)) periods.set(value.end, value);
   }
 
+  if (trailing) periods.set(trailing.end, { end: trailing.end, period: "ltm", fiscal_year: null, fiscal_quarter: null });
   return {
     columns: [...periods.values()].sort((a, b) => b.end.localeCompare(a.end)),
     rows: [...series.entries()].sort(([, a], [, b]) => {
@@ -62,7 +64,8 @@ export function financialGrid(values: FinancialValue[], statement: Statement, ca
   };
 }
 
-export function periodLabel(value: FinancialValue, cadence: "annual" | "quarter") {
+export function periodLabel(value: Pick<FinancialValue, "end" | "period" | "fiscal_year" | "fiscal_quarter">, cadence: "annual" | "quarter") {
+  if (value.period === "ltm") return "LTM";
   if (value.fiscal_year === null) return value.end;
   if (cadence === "annual") return `GJ ${value.fiscal_year}`;
   return value.fiscal_quarter ? `Q${value.fiscal_quarter} ${value.fiscal_year}` : value.end;
@@ -77,7 +80,7 @@ export function provenance(value: FinancialValue) {
     `Quelle: ${value.source} · ${value.namespace}:${value.tag}`,
     value.accessions.filter(Boolean).length ? `Einreichung: ${value.accessions.filter(Boolean).join(", ")}` : "",
     value.filed ? `Eingereicht am ${value.filed}` : "",
-    derivation && method,
+    derivation && (derivation.formula ? `abgeleitet: ${derivation.formula}` : method),
     derivation && derivation.periods.map(([start, end], index) =>
       `${derivation.tags[index]} (${start} bis ${end})`).join(" − "),
   ].filter(Boolean).join("\n");

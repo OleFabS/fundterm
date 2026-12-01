@@ -92,7 +92,9 @@ def fiscal_period(
     return None, None, None
 
 
-def normalize(payload: dict, fiscal_year_end: str = "") -> list[dict[str, Any]]:
+def normalize(
+    payload: dict, fiscal_year_end: str = "", *, include_ytd: bool = False
+) -> list[dict[str, Any]]:
     all_facts = payload.get("facts", {})
     anchor_counts: Counter[tuple[str, str]] = Counter()
     selected: list[dict] = []
@@ -168,7 +170,9 @@ def normalize(payload: dict, fiscal_year_end: str = "") -> list[dict[str, Any]]:
         series.setdefault(series_key, []).append(candidate)
 
     for row in selected:
-        if row["period"] in {"instant", "quarter", "annual"}:
+        if row["period"] in {"instant", "quarter", "annual"} or (
+            include_ytd and row["period"] in {"half", "nine_months"}
+        ):
             add(row)
         if row["kind"] != "flow" or row["period"] not in {"half", "nine_months", "annual"}:
             continue

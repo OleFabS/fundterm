@@ -1,8 +1,89 @@
-from fundterm.providers.sec.normalize import fiscal_period, normalize
+from datetime import date, timedelta
+
+from fundterm.providers.sec.concepts import CONCEPTS
+from fundterm.providers.sec.normalize import duration, fiscal_period, normalize
+
+FLOW_METRICS = {concept.metric for concept in CONCEPTS if concept.kind == "flow"}
+YTD_MONTHS = {"quarter": 3, "half": 6, "nine_months": 9}
+
+
+def trailing_twelve_months(rows: list[dict]) -> dict | None:
+    annual = [row for row in rows if row["period"] == "annual"]
+    if not annual:
+        return None
+    latest = max(annual, key=lambda row: row["end"])
+    year_start = (date.fromisoformat(latest["end"]) + timedelta(days=1)).isoformat()
+    subsequent = [row for row in rows if row["end"] > latest["end"]]
+    if not subsequent:
+        return None
+    end = max(row["end"] for row in subsequent)
+    current = {
+        (row["metric"], row["unit"]): row
+        for row in subsequent
+        if row["end"] == end
+        and row["start"] == year_start
+        and row["period"] in YTD_MONTHS
+        and row["metric"] in FLOW_METRICS
+        and not row["derived"]
+    }
+    prior = {
+        (row["metric"], row["unit"], row["start"], row["period"]): row
+        for row in rows
+        if row["period"] in YTD_MONTHS and not row["derived"]
+    }
+    values = [
+        {
+            **row,
+            "period": "ltm",
+            "derived": True,
+            "derivation": {
+                "operation": "ltm",
+                "formula": f"Stichtagswert {end}",
+                "periods": [[row["end"], row["end"]]],
+                "tags": [row["tag"]],
+            },
+        }
+        for row in subsequent
+        if row["end"] == end and row["period"] == "instant"
+    ]
+    for full in annual:
+        if full["end"] != latest["end"] or full["metric"] not in FLOW_METRICS:
+            continue
+        key = (full["metric"], full["unit"])
+        ytd = current.get(key)
+        if ytd is None:
+            continue
+        previous = prior.get((*key, full["start"], ytd["period"]))
+        if previous is None or abs(duration(ytd) - duration(previous)) > 7:
+            continue
+        months = YTD_MONTHS[ytd["period"]]
+        year = full["fiscal_year"] or date.fromisoformat(full["end"]).year
+        inputs = (full, ytd, previous)
+        values.append(
+            {
+                **ytd,
+                "period": "ltm",
+                "start": (date.fromisoformat(previous["end"]) + timedelta(days=1)).isoformat(),
+                "value": full["value"] + ytd["value"] - previous["value"],
+                "derived": True,
+                "accessions": list(
+                    dict.fromkeys(acc for row in inputs for acc in row["accessions"])
+                ),
+                "derivation": {
+                    "operation": "ltm",
+                    "formula": f"GJ {year} + {months}M {year + 1} − {months}M {year}",
+                    "periods": [[row["start"], row["end"]] for row in inputs],
+                    "tags": [row["tag"] for row in inputs],
+                },
+            }
+        )
+    return {"end": end, "values": values}
 
 
 def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
-    rows = normalize(payload, fiscal_year_end)
+    rows = normalize(payload, fiscal_year_end, include_ytd=True)
+    ltm = trailing_twelve_months(rows)
+    rows = [row for row in rows if row["period"] not in {"half", "nine_months"}]
     if foreign:
         annual_ends = {row["end"] for row in rows if row["period"] == "annual"}
         rows = [
@@ -13,6 +94,7 @@ def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
         ]
     return {
         "values": rows,
+        "ltm": ltm,
         "source": "SEC",
         "foreign_issuer": foreign,
         "quarterly_note": "Quartalswerte aus Yahoo bzw. 6-K folgen in einem späteren Meilenstein."

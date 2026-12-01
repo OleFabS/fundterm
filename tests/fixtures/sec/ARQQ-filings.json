@@ -1,0 +1,20 @@
+[
+  {
+    "accessionNumber": "0001104659-25-119500",
+    "form": "20-F",
+    "reportDate": "2025-09-30",
+    "filingDate": "2025-12-09",
+    "isXBRL": 1,
+    "primaryDocument": "arqq-20250930x20f.htm",
+    "instance": "arqq-20250930x20f_htm.xml"
+  },
+  {
+    "accessionNumber": "0001104659-26-064890",
+    "form": "6-K",
+    "reportDate": "2026-03-31",
+    "filingDate": "2026-05-21",
+    "isXBRL": 1,
+    "primaryDocument": "arqq-20260331x6k.htm",
+    "instance": "arqq-20260331xex99d2_htm.xml"
+  }
+]

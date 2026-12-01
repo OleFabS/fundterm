@@ -35,6 +35,35 @@ describe("financial periods and values", () => {
     expect(quarter.columns.map(column => column.end)).toContain("2025-06-28");
   });
 
+  it("shows LTM with its derivation only in the annual view", () => {
+    const { values } = financials("NFLX");
+    const income = financialGrid(values, "income", "annual");
+    const base = income.rows.find(([key]) => key === "net_income:USD")![1].cells.get("2025-12-31")!;
+    const ltm = {
+      end: "2026-03-31",
+      values: [{
+        ...base,
+        period: "ltm" as const,
+        end: "2026-03-31",
+        derived: true,
+        derivation: {
+          operation: "ltm" as const,
+          formula: "GJ 2025 + 3M 2026 − 3M 2025",
+          periods: [],
+          tags: [],
+        },
+      }],
+    };
+
+    const annual = financialGrid(values, "income", "annual", ltm);
+    expect(annual.columns.map(column => periodLabel(column, "annual"))).toEqual(["LTM", "GJ 2025", "GJ 2024"]);
+    expect(provenance(annual.rows.find(([key]) => key === "net_income:USD")![1].cells.get(ltm.end)!))
+      .toContain("abgeleitet: GJ 2025 + 3M 2026 − 3M 2025");
+    expect(financialGrid(values, "income", "quarter", ltm).columns.map(column => column.end))
+      .not.toContain(ltm.end);
+    expect(financialGrid(values, "cashflow", "annual", ltm).columns[0].end).toBe(ltm.end);
+  });
+
   it("keeps values in their original SEC units", () => {
     const { values } = financials("ASML");
     const grid = financialGrid(values, "income", "annual");
