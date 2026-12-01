@@ -558,6 +558,32 @@ def _section_columns(
 
 PROSE_CLAUSE = re.compile(r";|,(?!\d)|\b(?:and|but|while|whereas)\b", re.IGNORECASE)
 PERCENT_FIGURE = re.compile(r"\d\s*%")
+SEQUENTIAL = re.compile(
+    r"\b(?:sequential(?:ly)?|quarter[- ]over[- ]quarter|q/q|qoq)\b", re.IGNORECASE
+)
+# An actual figure may be compared with an earlier forecast later in the
+# sentence: "grew 12% (...), and was in-line with our forecast".
+FORECAST_COMPARISON = re.compile(
+    r"\b(?:in[- ]line\s+with|above|below|ahead\s+of|short\s+of|exceed(?:ed|ing)?|beat"
+    r"|versus|vs\.?|compared\s+(?:to|with)|than|relative\s+to)"
+    r"\s+(?:our\s+|the\s+|its\s+)?(?:prior\s+|previous\s+|original\s+|own\s+)?$",
+    re.IGNORECASE,
+)
+
+
+def _forecast_governs(text: str, start: int, end: int, figure_start: int) -> bool:
+    """Does a forecast word in the sentence `text[start:end]` govern the figure?
+
+    Any forecast word does, except one in an actual-versus-forecast comparison
+    ("was in-line with our forecast"). Such a comparison still governs a figure
+    that follows it in the same clause: "above our forecast of 11%".
+    """
+    for match in FORECAST.finditer(text, start, end):
+        if not FORECAST_COMPARISON.search(text, max(start, match.start() - 40), match.start()):
+            return True
+        if match.end() <= figure_start and not PROSE_CLAUSE.search(text, match.end(), figure_start):
+            return True
+    return False
 
 
 def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
@@ -584,19 +610,38 @@ def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
                 masked[opening - left : closing - left + 1] = " " * (closing - opening + 1)
         clause = "".join(masked)
         relative = offset - left
-        start, end = 0, len(clause)
+        start, end, previous = 0, len(clause), None
         for separator in PROSE_CLAUSE.finditer(clause):
+            # "on both a reported and F/X neutral basis" is one clause.
+            if separator[0].casefold() == "and" and re.search(
+                r"\bboth\b", clause[start : separator.start()], re.IGNORECASE
+            ):
+                continue
             if separator.end() <= relative:
+                previous = (start, separator)
                 start = separator.end()
             elif separator.start() > relative:
                 end = separator.start()
                 break
+        before = clause
         clause = clause[start:end]
         if len(PERCENT_FIGURE.findall(clause)) > 1:
             break
         qualifiers = _metric_words(clause)
         if index == 0:
             words.update(qualifiers & {"fxneutral", "fx", "yoy"})
+            if (
+                "fxneutral" in words
+                and "yoy" not in words
+                and previous is not None
+                and previous[1][0] == ","
+                and re.match(r"\s*or\b", clause, re.IGNORECASE)
+                and not SEQUENTIAL.search(clause)
+                and "yoy" in _metric_words(before[previous[0] : previous[1].start()])
+            ):
+                # "grew 13% year over year, or 16% on a F/X neutral basis":
+                # the alternative figure restates the same comparison.
+                words.add("yoy")
             if "fxneutral" not in words:
                 break
         elif "yoy" in qualifiers:
@@ -827,7 +872,7 @@ def verify(
             return Evidence(UNCONFIRMED, start, end, detail)
     else:
         # Also rejects actuals in sentences such as "above our guidance of $X".
-        if FORECAST.search(document.text, *sentence):
+        if all(_forecast_governs(document.text, *sentence, number.start) for number in matching):
             return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
         if NON_QUARTERLY.search(document.text, *sentence) or any(
             match["weeks"].casefold() not in QUARTER_WEEKS

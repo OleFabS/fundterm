@@ -42,6 +42,7 @@ NUMBER = re.compile(
     re.IGNORECASE,
 )
 UNIT_WORDS = {"percent": "%", "basis points": "bps", "bps": "bps"}
+PROSE_AFTER = re.compile(r"[^\W\d_]")
 
 
 @dataclass(frozen=True)
@@ -132,12 +133,18 @@ def numbers(
     found = []
     for match in NUMBER.finditer(text, start, len(text) if end is None else end):
         body = match.group("body")
+        aside = False
         if match.group("open") and not match.group("close"):
-            continue
+            # "(17% on a neutral basis)" opens a prose aside, so the figure is
+            # positive. A table splits "(1,234" from its ")" cell; any other
+            # unclosed figure stays unread rather than lose its sign.
+            if match.group("percent") != "%" or not PROSE_AFTER.match(text, match.end()):
+                continue
+            aside = True
         value = parse_body(body)
         if match.group("sign"):
             value = -value
-        elif match.group("open"):
+        elif match.group("open") and not aside:
             value = -value
         unit = ""
         marker = match.group("percent")

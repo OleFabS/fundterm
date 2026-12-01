@@ -174,6 +174,102 @@ def test_a_forecast_figure_in_prose_is_not_confirmed(sentence):
     assert "Prognose" in evidence.reason
 
 
+FX_KPI = "Revenue F/X Neutral Y/Y % Growth"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "value", "status"),
+    [
+        # Actual compared with an earlier forecast (NFLX Q2'26, Q3'26).
+        (
+            "Q2 revenue of $12.6B was in-line with our forecast and grew 13% year over"
+            " year (+12% on a foreign exchange (F/X) neutral basis), driven by members.",
+            12,
+            "bestaetigt",
+        ),
+        (
+            "Revenue in Q3 grew 12% year over year (+11% on a foreign exchange (F/X)"
+            " neutral basis), and was in-line with our forecast.",
+            11,
+            "bestaetigt",
+        ),
+        # The figure after "forecast of" is the forecast itself.
+        (
+            "Revenue grew 13% year over year, above our forecast of 12% on a foreign"
+            " exchange (F/X) neutral basis.",
+            12,
+            "unbestaetigt",
+        ),
+        # A leading forecast verb governs every later clause.
+        (
+            "For Q3, we expect revenue to grow 13% year over year, and 12% on a"
+            " foreign exchange (F/X) neutral basis.",
+            12,
+            "unbestaetigt",
+        ),
+    ],
+)
+def test_forecast_comparison_binds_only_the_forecast_figure(sentence, value, status):
+    document_ = parse(f"<p>{sentence}</p>")
+    quote = sentence.split(", driven")[0]
+    evidence = verify(
+        document_, kpi_name=FX_KPI, quote=quote, value=value, period="2026-Q3", unit="%"
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("sentence", "value", "status"),
+    [
+        # NFLX Q2'25: the aside opens before the figure and closes after it.
+        (
+            "Our Q2 revenue increased by 16% year over year (17% on a foreign"
+            " exchange (F/X) neutral basis2).",
+            17,
+            "bestaetigt",
+        ),
+        # NFLX Q4'24 and Q1'25: the alternative figure keeps the comparison.
+        (
+            "Revenue in Q4 increased 16% year over year, or 19% on a foreign"
+            " exchange (F/X) neutral basis1.",
+            19,
+            "bestaetigt",
+        ),
+        (
+            "Revenue grew 16% year over year, or 4% sequentially on a foreign"
+            " exchange (F/X) neutral basis.",
+            4,
+            "unbestaetigt",
+        ),
+        (
+            "Revenue grew 16% year over year, and 19% on a foreign exchange (F/X) neutral basis.",
+            19,
+            "unbestaetigt",
+        ),
+        # NFLX Q3'25: one figure for both bases.
+        (
+            "Revenue in Q3 grew 17% year over year on both a reported and foreign"
+            " exchange (F/X) neutral basis1, driven by members.",
+            17,
+            "bestaetigt",
+        ),
+        (
+            "Revenue in Q3 grew 17% year over year on a reported basis and 18% on a"
+            " foreign exchange (F/X) neutral basis.",
+            17,
+            "unbestaetigt",
+        ),
+    ],
+)
+def test_fx_neutral_growth_reads_the_figures_own_clause(sentence, value, status):
+    document_ = parse(f"<p>{sentence}</p>")
+    quote = sentence.split(", driven")[0]
+    evidence = verify(
+        document_, kpi_name=FX_KPI, quote=quote, value=value, period="2025-Q3", unit="%"
+    )
+    assert evidence.status == status, evidence.reason
+
+
 def test_reported_sentence_ending_at_quote_period_ignores_following_forecast():
     quote = "Revenue was $12.9 billion."
     document = parse(f"<p>{quote} We expect Q4 revenue of $13 billion.</p>")

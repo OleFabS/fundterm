@@ -42,6 +42,15 @@ def test_parentheses_mean_negative():
     assert one("Net loss (45)").value == -45.0
 
 
+def test_percent_opening_a_prose_aside_is_positive():
+    assert one("revenue grew 16% (17% on a neutral basis)", start=17).value == pytest.approx(0.17)
+
+
+@pytest.mark.parametrize("text", ["(1,234 | )", "(17 | %)", "(17% | )", "($5 billion)"])
+def test_unclosed_table_figure_stays_unread(text):
+    assert numbers(text) == []
+
+
 def test_unicode_minus_means_negative():
     assert one("Change −1,234").value == -1234.0
 

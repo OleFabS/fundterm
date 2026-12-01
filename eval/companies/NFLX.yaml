@@ -63,7 +63,17 @@ periods:
     value: 0.15
     unit: "%"
     evidence: "APAC › F/X Neutral Y/Y % Growth | 20 | % | 19 | % | 19 | % | 18 | % | 15 | %"
+  - name: F/X Neutral Y/Y Growth
+    value: 0.11
+    unit: "%"
+    evidence: "Revenue in Q3 grew 12% year over year (+11% on a foreign exchange (F/X) neutral basis)"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.12
+    unit: "%"
+    row: ""
+    evidence: "Revenue in Q3 grew 12% year over year (+11% on a foreign exchange (F/X) neutral basis)"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: "UCAN: Revenue"
     value: 12874000000
     unit: USD
@@ -157,7 +167,17 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: F/X Neutral Y/Y Growth
+    value: 0.12
+    unit: "%"
+    evidence: "grew 13% year over year (+12% on a foreign exchange (F/X) neutral basis)"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.13
+    unit: "%"
+    row: ""
+    evidence: "grew 13% year over year (+12% on a foreign exchange (F/X) neutral basis)"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: Revenue
     value: 11079000000.0
     why: Vorjahr
@@ -215,7 +235,17 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: F/X Neutral Y/Y Growth
+    value: 0.14
+    unit: "%"
+    evidence: "Revenue in Q1 grew 16% year over year (+14% on a foreign exchange (F/X) neutral basis)"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.16
+    unit: "%"
+    row: ""
+    evidence: "Revenue in Q1 grew 16% year over year (+14% on a foreign exchange (F/X) neutral basis)"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: Revenue
     value: 10543000000.0
     why: Vorjahr
@@ -423,6 +453,10 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: F/X Neutral Y/Y Growth
+    value: 0.17
+    unit: "%"
+    evidence: "Revenue in Q3 grew 17% year over year on both a reported and foreign exchange (F/X) neutral basis"
   must_not_confirm:
   - name: Revenue
     value: 9825000000.0
@@ -481,7 +515,17 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: F/X Neutral Y/Y Growth
+    value: 0.17
+    unit: "%"
+    evidence: "Our Q2 revenue increased by 16% year over year (17% on a foreign exchange (F/X) neutral basis2)"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.16
+    unit: "%"
+    row: ""
+    evidence: "Our Q2 revenue increased by 16% year over year (17% on a foreign exchange (F/X) neutral basis2)"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: Revenue
     value: 9559000000.0
     why: Vorjahr
@@ -539,7 +583,17 @@ periods:
   - name: Paid Memberships
     status: nicht_berichtet
     reason: Nicht als reguläre Kennzahl ausgewiesen.
+  - name: F/X Neutral Y/Y Growth
+    value: 0.16
+    unit: "%"
+    evidence: "Revenue in Q1 grew 13% year over year, or 16% on a foreign exchange (F/X) neutral basis"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.13
+    unit: "%"
+    row: ""
+    evidence: "Revenue in Q1 grew 13% year over year, or 16% on a foreign exchange (F/X) neutral basis"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: Revenue
     value: 9370000000.0
     why: Vorjahr
@@ -598,7 +652,17 @@ periods:
     value: 301630000
     unit: Anzahl
     evidence: Global Streaming Paid Memberships | 260.28 | 269.60 | 277.65 | 282.72 | 301.63
+  - name: F/X Neutral Y/Y Growth
+    value: 0.19
+    unit: "%"
+    evidence: "Revenue in Q4 increased 16% year over year, or 19% on a foreign exchange (F/X) neutral basis"
   must_not_confirm:
+  - name: F/X Neutral Y/Y Growth
+    value: 0.16
+    unit: "%"
+    row: ""
+    evidence: "Revenue in Q4 increased 16% year over year, or 19% on a foreign exchange (F/X) neutral basis"
+    why: Berichtetes Wachstum vor Währungsbereinigung
   - name: Revenue
     value: 8833000000.0
     why: Vorjahr
