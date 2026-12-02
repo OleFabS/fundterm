@@ -35,7 +35,7 @@ def test_audit_finds_overlapping_layout_bad_parent_and_total_only_column():
     assert inspect_block(block) == []
 
 
-def test_audit_reports_fixed_total_that_equals_consolidated_even_with_fixed_member():
+def test_audit_reports_only_consolidated_fallback_for_fixed_total():
     period = dict(unit="USD", period="annual", end="2023-12-31", accessions=["filing"])
 
     def value(amount):
@@ -51,6 +51,8 @@ def test_audit_reports_fixed_total_that_equals_consolidated_even_with_fixed_memb
         ],
         total={"values": [{**value(10), "member": "product"}]},
     )
+    assert not inspect_block(block, [value(10)])
+    block["total"]["values"] = [value(10)]
     assert [finding["kind"] for finding in inspect_block(block, [value(10)])] == [
         "fixed_total_equals_consolidated"
     ]

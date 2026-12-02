@@ -198,3 +198,28 @@ def test_sec_tsla_product_layout_matches_the_numbers():
         == rows["Energy Generation and Storage"]["member"]
     )
     assert not block["mismatches"]
+
+
+def test_fixed_member_total_requires_rows_in_the_same_period():
+    region = "srt:StatementGeographicalAxis"
+    fixed = {
+        "fixed_axis": PRODUCT,
+        "fixed_member": "example:SubscriptionMember",
+        "fixed_label": "Subscription",
+    }
+    block = next(
+        block
+        for block in build_segments(
+            [
+                example_fact("Total", 100),
+                example_fact("Subscription", 100, PRODUCT),
+                example_fact("Subscription", 90, PRODUCT, start="2026-04-01", end="2026-06-30"),
+                example_fact("North", 60, region, **fixed),
+                example_fact("South", 40, region, **fixed),
+            ]
+        )
+        if block["fixed_member"]
+    )
+    assert [(value["end"], value["value"]) for value in block["total"]["values"]] == [
+        ("2026-09-30", 100)
+    ]

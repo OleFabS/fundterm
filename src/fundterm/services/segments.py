@@ -955,7 +955,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             visible_periods = {
                 _cell(value) for row in partition.values() for value in row["values"]
             }
-            visible_total = [value for value in total if fixed or _cell(value) in visible_periods]
+            visible_total = [value for value in total if _cell(value) in visible_periods]
             blocks.append(
                 {
                     "tag": newest["tag"],

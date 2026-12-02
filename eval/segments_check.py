@@ -121,6 +121,7 @@ def inspect_block(block, consolidated=()):
         if (
             value
             and block["fixed_member"]
+            and value.get("member") is None
             and key in company
             and value["value"] == company[key]["value"]
         ):
@@ -128,7 +129,7 @@ def inspect_block(block, consolidated=()):
     return findings
 
 
-async def measure(database, identity_dir, tickers):
+async def measure(database, identity_dir, tickers, capture_dir=None):
     sec = SecClient(Config(identity_dir).read)
     service = CompanyService(Repository(database), sec)
     results = {}
@@ -145,6 +146,8 @@ async def measure(database, identity_dir, tickers):
                 }
                 continue
             blocks = payload["blocks"]
+            if capture_dir is not None:
+                (capture_dir / f"{ticker}.json").write_text(json.dumps(blocks, ensure_ascii=False))
             totals = audit.get("consolidated", {})
             checked = []
             for block in blocks:
@@ -200,7 +203,10 @@ def main():
         "--identity-dir", type=Path, default=Path.home() / "Library/Application Support/fundterm"
     )
     parser.add_argument("--holdout", action="store_true")
+    parser.add_argument("--capture-dir", type=Path)
     args = parser.parse_args()
+    if args.capture_dir is not None:
+        args.capture_dir.mkdir(parents=True, exist_ok=True)
     if not args.db_copy.is_file():
         parser.error("--db-copy must point to an existing scratch copy")
     groups = (
@@ -212,7 +218,7 @@ def main():
         )
     )
     tickers = [ticker for _, group in groups for ticker in group]
-    results = asyncio.run(measure(args.db_copy, args.identity_dir, tickers))
+    results = asyncio.run(measure(args.db_copy, args.identity_dir, tickers, args.capture_dir))
     print(
         json.dumps(
             {

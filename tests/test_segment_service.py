@@ -249,13 +249,10 @@ def test_nflx_historical_segments_and_streaming_total() -> None:
     streaming = next(
         block for block in blocks if block["title"] == "Umsatz nach Region · Streaming"
     )
-    total = next(
-        value
+    assert not any(
+        value["period"] == "annual" and value["end"] == "2018-12-31"
         for value in streaming["total"]["values"]
-        if value["period"] == "annual" and value["end"] == "2018-12-31"
     )
-    assert total["value"] == 15_428_752_000
-    assert total["derived"]
 
 
 def test_uber_quarterly_segment_note_names_management_measure():
