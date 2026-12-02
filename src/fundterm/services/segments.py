@@ -236,57 +236,23 @@ def _partition(values: dict[str, float], total: float, countries: set[str]) -> s
     return set()
 
 
-def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
-    # Comparative restatements can replace an entire layout while leaving
-    # older facts in the history. Keep older layouts in periods where the
-    # newer filing has no complete partition.
-    latest: dict[tuple, list[tuple[str, dict]]] = defaultdict(list)
-    for name, row in rows.items():
-        if row["parent"] is None:
-            for value in row["values"]:
-                latest[_cell(value)].append((name, value))
-    superseded: dict[str, set[tuple]] = defaultdict(set)
-    for total_value in total:
-        key = _cell(total_value)
-        same_period = latest.get(key, [])
-        if len(same_period) < 3 or _close(
-            sum(value["value"] for _, value in same_period), total_value["value"]
-        ):
-            continue
-        filed = max(value["filed"] or "" for _, value in same_period)
-        recent = [(name, value) for name, value in same_period if value["filed"] == filed]
-        if len(recent) < 2 or not _close(
-            sum(value["value"] for _, value in recent), total_value["value"]
-        ):
-            continue
-        recent_names = {name for name, _ in recent}
-        for name, _ in same_period:
-            if name not in recent_names:
-                superseded[name].add(key)
-    # An annual restatement can also invalidate a quarter derived from
-    # a different breakdown of the prior nine months.
-    annual_changes = {
-        (unit, start, end)
-        for keys in superseded.values()
-        for unit, period_kind, start, end in keys
-        if period_kind == "annual"
-    }
-    for name, row in list(rows.items()):
-        keys = superseded.get(name, set())
-        if row["parent"] is None:
-            row["values"] = [
-                value
-                for value in row["values"]
-                if _cell(value) not in keys
-                and not any(
-                    (value["unit"], start, end) in annual_changes
-                    for start, end in (value["derivation"] or {}).get("periods", [])
-                )
+def _latest_layout(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    latest: dict[tuple, tuple] = {}
+    for series in members.values():
+        for fact in series:
+            key = fact["unit"], fact["start"], fact["end"]
+            latest[key] = max(latest.get(key, ()), filing_rank(fact))
+    return {
+        name: selected
+        for name, series in members.items()
+        if (
+            selected := [
+                fact
+                for fact in series
+                if filing_rank(fact) == latest[fact["unit"], fact["start"], fact["end"]]
             ]
-        if not row["values"] and not any(
-            child["parent"] == row["member"] for child in rows.values()
-        ):
-            del rows[name]
+        )
+    }
 
 
 def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
@@ -423,7 +389,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     ):
         if fixed and (metric, axis) in singles:
             continue
-        members = _merge_member_labels(members)
+        members = _latest_layout(_merge_member_labels(members))
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
@@ -497,8 +463,6 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 ),
             ]
         for block_title, partition in partitions:
-            if metric == "revenue":
-                _remove_superseded_layouts(partition, total)
             accepted, bridge, mismatches = _reconcile(
                 partition, total, corporate["values"] if corporate else [], result
             )

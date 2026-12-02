@@ -170,3 +170,24 @@ def test_nflx_uses_streaming_total_and_drops_redundant_blocks() -> None:
     assert regional["warning"] is None
     assert not any("Produkt/Plattform · " in b["title"] for b in blocks)
     assert not any(r["label"] == "Reportable Segment" for b in blocks for r in b["rows"])
+
+
+def test_restatement_replaces_members_for_the_reported_period() -> None:
+    raw = facts("NVDA")
+    source = next(
+        value
+        for value in raw
+        if value["member"] and value["member"].endswith(":GraphicsSegmentMember")
+    )
+    raw.append(
+        {
+            **source,
+            "member": "nvda:RetiredSegmentMember",
+            "label": "Retired Segment",
+            "val": 0,
+            "filed": "2000-01-01",
+            "accn": "older",
+        }
+    )
+    block = next(b for b in build_segments(raw) if b["title"] == "Umsatz nach Segment")
+    assert all(row["label"] != "Retired Segment" for row in block["rows"])
