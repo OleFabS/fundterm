@@ -17,8 +17,31 @@ from fundterm.kpi.templates import template_for
 from fundterm.llm.base import LlmError, LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
 
-PROMPT_VERSION = "kpi-propose-3"
-MAX_ENTRIES = 8
+PROMPT_VERSION = "kpi-propose-4"
+KNOWN_SEGMENT_REVENUE = {
+    "1065280": {
+        "ucan",
+        "emea",
+        "latam",
+        "apac",
+        "united states and canada",
+        "latin america",
+        "asia pacific",
+    },
+    "1045810": {
+        "data center",
+        "gaming",
+        "hyperscale",
+        "edge computing",
+        "graphics",
+        "compute and networking",
+    },
+    "1543151": {"mobility", "delivery", "freight", "emea", "latam", "apac", "us and can"},
+}
+XBRL_METRIC = re.compile(
+    r"\b(?:net )?(?:revenues?|sales|umsatz|operating (?:income|profit|loss))\b"
+)
+CHANGE_METRIC = re.compile(r"\b(?:growth|change|margin|wachstum)\b")
 DERIVED_METRIC = re.compile(
     r"\b(?:margins?|free cash flow|fcf|revenue growth)\b"
     r"|\b(?:y\s*[/.-]\s*y|yoy|year[ -]over[ -]year)\s+(?:%\s*)?growth\b"
@@ -40,25 +63,18 @@ MONTHLY_SALES = re.compile(
     r"july|august|september|october|november|december) sales\b",
     re.IGNORECASE,
 )
-INSTRUCTIONS = f"""\
-Wähle die operativen Kennzahlen, die das Unternehmen selbst hervorhebt.
-- Verwende die Branchenvorlage als Orientierung. Du darfst sie vollständig ersetzen.
-- Nenne bis zu {MAX_ENTRIES} Kennzahlen, für die der Bericht einen Wert für das einzelne
-  Berichtsquartal ausweist. Schließe TTM-Werte und Kennzahlen aus, die nur für das
-  bisherige Geschäftsjahr (YTD) oder das Gesamtjahr berichtet werden.
-- Schlage nur Ist-Kennzahlen vor, die der neueste Ergebnisbericht ausweist.
-  Schließe Guidance und eingestellte Kennzahlen aus, auch wenn die Vorlage sie nennt.
-- Schließe GAAP-Posten aus dem Financials-Tab und daraus berechenbare Kennzahlen aus,
-  etwa Margen, Wachstum berichteter Posten, Free Cash Flow (CFO minus Capex) und
-  EBITDA, soweit es aus den GAAP-Posten ableitbar ist.
-- Wähle zusätzliche Angaben aus dem Bericht, etwa operative Größen, Segment- oder
-  Regionswerte und währungsbereinigte oder organische Wachstumsraten.
-  Führe getrennt ausgewiesene Segmente oder Regionen einzeln im Namen auf.
-- Verwende die Bezeichnungen des Berichts. Kennzeichne Wachstumsraten ausdrücklich,
-  etwa "Membership fee revenue growth".
-- Verwende ausschließlich USD, EUR, Anzahl, %, bps. Lass Million, Milliarde und andere
-  Skalierungen weg.
-"""
+INSTRUCTIONS = """\
+Erfasse alle berichteten operativen Ist-Kennzahlen des einzelnen Berichtsquartals.
+- Gehe jede Zeile der KPI-Tabellen sowie die Kennzahlen im Text durch.
+  Verwende die Branchenvorlage als Orientierung. Es gibt keine Höchstzahl.
+- Nimm z. B. MAPCs, Trips, Gross Bookings (auch je Segment), Take Rate,
+  währungsbereinigte Wachstumsraten und ausgewiesene Non-GAAP-Kennzahlen auf.
+- Schließe Guidance, TTM-, reine YTD- oder Jahreswerte und eingestellte Kennzahlen aus.
+- Schließe GAAP-Posten aus dem Financials-Tab und daraus berechenbare Kennzahlen aus.
+- Schließe Werte aus, die der Tab Segmente & KPIs bereits aus XBRL liefert.
+  Ein währungsbereinigtes Wachstum ist eine eigene Kennzahl.
+- Verwende die Namen des Berichts. Kennzeichne Segmente, Regionen und Wachstumsraten
+  ausdrücklich. Verwende USD, EUR, Anzahl, %, bps ohne Skalierung."""
 
 
 class Entry(BaseModel):
@@ -111,11 +127,47 @@ async def propose(
     filings: list[dict],
     *,
     sic_description: str | None = None,
+    xbrl_segments: list[dict] | None = None,
 ) -> ProposalResult:
     base = [Entry(name=item, unit=unit) for item, unit in template_for(sic_description, name)]
     excluded: list[str] = []
+    xbrl_excluded: list[str] = []
+
+    def terms(value: str) -> str:
+        return " " + " ".join(re.findall(r"\w+", value.casefold().replace("&", " and "))) + " "
+
+    known = [
+        (terms(label), "revenue", "Umsatz")
+        for label in sorted(KNOWN_SEGMENT_REVENUE.get(str(int(cik)), set()))
+    ]
+    coverage = known + [
+        (terms(row["label"]), row["metric"], row["tag"])
+        for row in (xbrl_segments or [])
+        if row.get("label") and row["label"].strip()
+    ]
+
+    def already_in_xbrl(entry: Entry) -> bool:
+        name = terms(entry.name)
+        if CHANGE_METRIC.search(name) or ADJUSTED_GROWTH.search(entry.name):
+            return False
+        for label, metric, tag in coverage:
+            if label not in name:
+                continue
+            if metric == "revenue" and re.search(r"\b(?:revenues?|sales|umsatz)\b", name):
+                return True
+            if metric == "operating_income" and XBRL_METRIC.search(name) and " operating " in name:
+                return True
+            if metric == "segment_metric":
+                raw_tag = tag.split(":")[-1]
+                tag_words = terms(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", raw_tag))
+                if tag_words in name:
+                    return True
+        return False
 
     def eligible(entry: Entry) -> bool:
+        if already_in_xbrl(entry):
+            xbrl_excluded.append(entry.name.strip())
+            return False
         metric = DERIVED_METRIC.search(entry.name)
         if not metric or SEGMENT_OR_REGION.search(entry.name):
             return True
@@ -129,6 +181,8 @@ async def propose(
     def with_exclusions(reason: str) -> str:
         if excluded:
             reason += " Aus GAAP-Posten im Financials-Tab ableitbar: " + ", ".join(excluded) + "."
+        if xbrl_excluded:
+            reason += " Aus XBRL verfügbar: " + ", ".join(dict.fromkeys(xbrl_excluded)) + "."
         return reason
 
     def fallback(reason: str) -> ProposalResult:
@@ -165,8 +219,12 @@ async def propose(
                 instructions=(
                     f"{INSTRUCTIONS}\n\nBranchenvorlage:\n"
                     + "\n".join(f"- {entry.name} ({entry.unit})" for entry in base)
+                    + "\n\nBereits aus XBRL verfügbar:\n"
+                    + "\n".join(
+                        f"- {label.strip()} ({tag})" for label, _, tag in sorted(set(coverage))
+                    )
                 ),
-                text=document.text[:20_000],
+                text=document.text,
                 schema=Proposal,
             )
         except LlmError:
@@ -177,7 +235,7 @@ async def propose(
             if entry.name.strip()
             and eligible(entry)
             and (unit := normalize_unit(entry.unit)) is not None
-        ][:MAX_ENTRIES]
+        ]
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
         return ProposalResult(

@@ -1,4 +1,5 @@
 import asyncio
+from xml.etree.ElementTree import ParseError
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -7,6 +8,9 @@ from fundterm.api.company import service
 from fundterm.kpi.extract import PROMPT_VERSION
 from fundterm.kpi.propose import ProposalResult, propose
 from fundterm.llm.registry import build, unavailable_reason
+from fundterm.providers.sec.client import SecError
+from fundterm.providers.sec.normalize import PERIODIC_FORMS
+from fundterm.providers.sec.segments import parse_segments
 from fundterm.services.company import CompanyService
 from fundterm.services.kpi import DEFAULT_QUARTERS, Job, KpiService
 
@@ -79,6 +83,22 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
         raise HTTPException(428, "Kein Sprachmodell eingerichtet.")
     issuer = await company.company(ticker)
     cik = issuer["cik"]
+    latest = next(
+        (
+            filing
+            for filing in issuer["filings"]
+            if filing.get("form") in PERIODIC_FORMS and filing.get("isXBRL") == 1
+        ),
+        None,
+    )
+    coverage = []
+    if latest:
+        try:
+            xml, labels = await company._instance_documents(cik, latest, labels=True)
+            if xml:
+                coverage = await asyncio.to_thread(parse_segments, xml, latest, labels)
+        except (SecError, ParseError):
+            pass
     return await propose(
         provider,
         company.sec,
@@ -86,6 +106,7 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
         issuer["name"],
         issuer["filings"],
         sic_description=issuer.get("sic_description"),
+        xbrl_segments=coverage,
     )
 
 

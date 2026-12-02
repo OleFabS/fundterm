@@ -106,7 +106,7 @@ def test_nflx_proposal_keeps_reported_regional_metrics():
             instructions = kwargs["instructions"]
             assert "Paid Memberships" not in instructions
             assert "ARPU" not in instructions
-            for entry in regional:
+            for entry in regional[1::2]:
                 assert f"- {entry.name} ({entry.unit})" in instructions
             start = report.index("Regional Breakdown")
             for region in ("UCAN", "EMEA", "LATAM", "APAC"):
@@ -133,5 +133,52 @@ def test_nflx_proposal_keeps_reported_regional_metrics():
     )
 
     assert result.source == "model"
-    assert result.entries == regional
+    assert result.entries == regional[1::2]
     assert all(entry.name in result.reason for entry in rejected)
+
+
+def test_uber_and_nvda_reported_kpis_exclude_xbrl_segment_revenues():
+    from httpx import Response
+
+    from fundterm.kpi.propose import Entry, Proposal
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/quarterly.htm"}]
+
+        async def get(self, url):
+            return Response(200, text="<table><tr><td>Operating results</td></tr></table>")
+
+    class Model:
+        def __init__(self, names):
+            self.names = names
+
+        async def complete(self, **kwargs):
+            assert "jede Zeile der KPI-Tabellen" in kwargs["instructions"]
+            return Proposal(entries=[Entry(name=name, unit=unit) for name, unit in self.names])
+
+    uber = [
+        ("MAPCs", "Anzahl"),
+        ("Trips", "Anzahl"),
+        ("Gross Bookings", "USD"),
+        ("Mobility Gross Bookings", "USD"),
+        ("Delivery Gross Bookings", "USD"),
+        ("Freight Gross Bookings", "USD"),
+        ("Mobility Gross Bookings Constant-Currency Growth", "%"),
+        ("Delivery Gross Bookings Constant-Currency Growth", "%"),
+        ("Freight Gross Bookings Constant-Currency Growth", "%"),
+    ]
+    filings = [{"form": "8-K", "accessionNumber": "1", "filingDate": "2026-11-04", "items": "2.02"}]
+    for cik, name, kept, omitted in [
+        (
+            "1543151",
+            "Uber",
+            uber,
+            [("Mobility Revenue", "USD"), ("Delivery Revenue", "USD"), ("Freight Revenue", "USD")],
+        ),
+        ("1045810", "NVIDIA", [("Non-GAAP Diluted EPS", "USD")], [("Data Center Revenue", "USD")]),
+    ]:
+        result = asyncio.run(propose(Model(kept + omitted), Sec(), cik, name, filings))
+        assert result.source == "model"
+        assert [(entry.name, entry.unit) for entry in result.entries] == kept
+        assert all(label in result.reason for label, _ in omitted)
