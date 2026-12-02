@@ -324,6 +324,7 @@ def parse_segments(
                 {
                     **fact,
                     "axis": axis,
+                    "operating_segments": operating_segments,
                     "member": member,
                     "label": member_label(member, axis, labels),
                     "parents": sorted(hierarchy.get((axis, member), ())),

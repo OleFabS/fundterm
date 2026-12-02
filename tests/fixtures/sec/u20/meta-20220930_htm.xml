@@ -1,0 +1,82 @@
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:country="http://xbrl.sec.gov/country/2022" xmlns:dei="http://xbrl.sec.gov/dei/2022" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:meta="http://www.facebook.com/20220930" xmlns:srt="http://fasb.org/srt/2022" xmlns:us-gaap="http://fasb.org/us-gaap/2022" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><context id="ibfda7118c3264b3aa88700358e5dc23b_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <context id="i645db03085424388975727be1da7671a_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">meta:USCanadaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <context id="ibd18d6218d014b08aac6868df655234b_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:EuropeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <context id="ia8159e80577b4dc9b263767ee44794c9_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <context id="ib99ab696d7bf4804938f5cde2e363f19_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">meta:RestOfWorldMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <context id="iabbe14d61ff64c72a2cf58160fd777a0_D20220701-20220930">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001326801</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2022-07-01</startDate>
+            <endDate>2022-09-30</endDate>
+        </period>
+    </context>
+    <unit id="usd">
+        <measure>iso4217:USD</measure>
+    </unit>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ibfda7118c3264b3aa88700358e5dc23b_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV8yNS9mcmFnOjkwYTM1YWQ1Yzg3ZjQ0ODk4YjdhYmM0MWY4ODJhYTFiL3RhYmxlOjVkNjExMmY5OTg4MjQyZGU4NTY0OWJhZjc4ZjAzZjQ4L3RhYmxlcmFuZ2U6NWQ2MTEyZjk5ODgyNDJkZTg1NjQ5YmFmNzhmMDNmNDhfMi0xLTEtMS0xNTQ4OTc_57f227c6-d9a2-462a-a425-305bfaab28d2" unitRef="usd">27714000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ibfda7118c3264b3aa88700358e5dc23b_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjUyNjlmNDEwNTI0NjQwYjc4Y2Y3YTZlNTAwZDc1ODVmL3RhYmxlcmFuZ2U6NTI2OWY0MTA1MjQ2NDBiNzhjZjdhNmU1MDBkNzU4NWZfNi0xLTEtMS0xNTQ4OTc_b04c19dd-c624-411c-a803-88f4bb3443d7" unitRef="usd">27714000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="i645db03085424388975727be1da7671a_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjkwMTQ1ZGM2MWZiODRlNzZiZjBkZjA2ODY3NjRlMDc0L3RhYmxlcmFuZ2U6OTAxNDVkYzYxZmI4NGU3NmJmMGRmMDY4Njc2NGUwNzRfMi0xLTEtMS0xNTQ4OTc_08e25ced-26b1-4121-a66b-f07784b72a3f" unitRef="usd">11966000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ibd18d6218d014b08aac6868df655234b_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjkwMTQ1ZGM2MWZiODRlNzZiZjBkZjA2ODY3NjRlMDc0L3RhYmxlcmFuZ2U6OTAxNDVkYzYxZmI4NGU3NmJmMGRmMDY4Njc2NGUwNzRfMy0xLTEtMS0xNTQ4OTc_eef94704-cdc9-4c0f-8fcd-e4de3d34ee5a" unitRef="usd">5996000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ia8159e80577b4dc9b263767ee44794c9_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjkwMTQ1ZGM2MWZiODRlNzZiZjBkZjA2ODY3NjRlMDc0L3RhYmxlcmFuZ2U6OTAxNDVkYzYxZmI4NGU3NmJmMGRmMDY4Njc2NGUwNzRfNC0xLTEtMS0xNTQ4OTc_6ad4dbe0-2802-4baa-b880-6e015b3ceb5c" unitRef="usd">6797000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ib99ab696d7bf4804938f5cde2e363f19_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjkwMTQ1ZGM2MWZiODRlNzZiZjBkZjA2ODY3NjRlMDc0L3RhYmxlcmFuZ2U6OTAxNDVkYzYxZmI4NGU3NmJmMGRmMDY4Njc2NGUwNzRfNS0xLTEtMS0xNTQ4OTc_7ea80384-bf50-466d-b940-20af91249bc5" unitRef="usd">2955000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ibfda7118c3264b3aa88700358e5dc23b_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RhYmxlOjkwMTQ1ZGM2MWZiODRlNzZiZjBkZjA2ODY3NjRlMDc0L3RhYmxlcmFuZ2U6OTAxNDVkYzYxZmI4NGU3NmJmMGRmMDY4Njc2NGUwNzRfNi0xLTEtMS0xNTQ4OTc_3a51ac3c-2b6a-4de2-a41b-769f8e6d210f" unitRef="usd">27714000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="iabbe14d61ff64c72a2cf58160fd777a0_D20220701-20220930" decimals="-7" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV80My9mcmFnOjg5OTE0YmQ3NGE1NzRmNTBiMzUzNGRlMjRlOTFhZGUzL3RleHRyZWdpb246ODk5MTRiZDc0YTU3NGY1MGIzNTM0ZGUyNGU5MWFkZTNfMzgx_d0174f70-dfba-4561-b092-29ea082883e9" unitRef="usd">11290000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="ibfda7118c3264b3aa88700358e5dc23b_D20220701-20220930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdhNzlhNWJiMWQ1NTQ2ZjVhMmFkZGY1MDE0YjBkNmQxL3NlYzo3YTc5YTViYjFkNTU0NmY1YTJhZGRmNTAxNGIwZDZkMV83Ni9mcmFnOjE2Njk3MzgzZjM2YjQzYzI5MzhkYTdhZTk1NmVjNGM3L3RhYmxlOjNmMzkxNTZkYWYzYzRiODRiNDliOGQzNDUxNmMzMGYyL3RhYmxlcmFuZ2U6M2YzOTE1NmRhZjNjNGI4NGI0OWI4ZDM0NTE2YzMwZjJfNS0xLTEtMS0xNTQ4OTc_8ac83880-259e-4a2d-99b2-28efa1e03ed9" unitRef="usd">27714000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    </xbrl>

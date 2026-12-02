@@ -1,3 +1,6 @@
+from pathlib import Path
+
+from fundterm.providers.sec.segments import parse_segments
 from fundterm.services.segments import build_segments
 
 BUSINESS = "us-gaap:StatementBusinessSegmentsAxis"
@@ -30,7 +33,8 @@ def test_segment_subtotal_and_derived_reconciliation():
         [
             example_fact("Total", 90),
             example_fact("Group", 100, BUSINESS),
-            example_fact("Alpha", 55, BUSINESS),
+            example_fact("Alpha", 55, BUSINESS, operating_segments=True),
+            example_fact("Alpha", 45, BUSINESS),
             example_fact("Beta", 45, BUSINESS),
         ]
     )[0]
@@ -127,3 +131,70 @@ def test_ltm_is_hidden_for_incomplete_layout():
         for row in [*block["rows"], block["total"]]
         for value in row["values"]
     )
+
+
+def test_geographical_segments_complete_country_only_disclosure():
+    region = "srt:StatementGeographicalAxis"
+    block = next(
+        block
+        for block in build_segments(
+            [
+                example_fact("Total", 100),
+                example_fact("North America", 60, BUSINESS),
+                example_fact("Europe", 40, BUSINESS),
+                example_fact("United States", 51, region, member="country:US"),
+            ]
+        )
+        if block["axis"] == region
+    )
+    assert {row["label"] for row in block["rows"]} == {
+        "North America",
+        "Europe",
+        "United States (davon)",
+    }
+    assert not block["mismatches"]
+
+
+def sec_block(filing_name, accession, title):
+    folder = Path(__file__).parent / "fixtures/sec/u20"
+    facts = parse_segments(
+        (folder / f"{filing_name}_htm.xml").read_text(),
+        {"accessionNumber": accession, "form": "10-Q", "filingDate": "2026-11-01"},
+        (folder / f"{filing_name}_lab.xml").read_text(),
+        (folder / f"{filing_name}_pre.xml").read_text(),
+        include_totals=True,
+    )
+    return next(block for block in build_segments(facts, "1231") if block["title"] == title)
+
+
+def test_sec_cat_reportable_segments_reconcile():
+    block = sec_block("cat-20260930", "cat-q3-2026", "Umsatz nach Segment")
+    rows = {row["label"]: row for row in block["rows"]}
+    parent = "us-gaap:ReportableSegmentAggregationBeforeOtherOperatingSegmentMember"
+    assert {row["label"] for row in rows.values() if row["parent"] == parent} == {
+        "Construction Industries",
+        "Power & Energy",
+        "Resource Industries",
+        "Financial Products",
+    }
+    assert rows["Überleitung"]["values"][0]["value"] == -1949000000
+    assert not block["mismatches"]
+
+
+def test_sec_meta_us_is_a_subset():
+    block = sec_block("meta-20220930", "meta-q3-2022", "Umsatz nach Region")
+    row = block["rows"][-1]
+    assert row["label"] == "United States (davon)"
+    assert row["values"][0]["value"] == 11290000000
+    assert not block["mismatches"]
+
+
+def test_sec_tsla_product_layout_matches_the_numbers():
+    block = sec_block("tsla-20260930", "tsla-q3-2026", "Umsatz nach Produkt/Plattform")
+    rows = {row["label"]: row for row in block["rows"]}
+    assert rows["Services And Other"]["parent"] is None
+    assert (
+        rows["Energy Generation And Storage Sales"]["parent"]
+        == rows["Energy Generation and Storage"]["member"]
+    )
+    assert not block["mismatches"]

@@ -1,6 +1,7 @@
 """Build SEC segment histories and reconcile them with consolidated facts."""
 
 import asyncio
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -29,12 +30,16 @@ TITLES = {
 WARNING = "Die Summe der Zeilen weicht um mehr als 0,5 % vom Konzernwert ab."
 
 
+def _segment_fact_rank(fact: dict) -> tuple:
+    return filing_rank(fact), fact.get("operating_segments", False)
+
+
 def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, str]]) -> list[dict]:
     # Feed the selected facts through the Financials duration and subtraction rules.
     selected: dict[tuple[str, str, str], dict] = {}
     for fact in facts:
         key = fact["unit"], fact["start"], fact["end"]
-        if key not in selected or filing_rank(fact) >= filing_rank(selected[key]):
+        if key not in selected or _segment_fact_rank(fact) >= _segment_fact_rank(selected[key]):
             selected[key] = fact
     units: dict[str, list[dict]] = defaultdict(list)
     for fact in selected.values():
@@ -133,7 +138,7 @@ def _close(value: float, total: float) -> bool:
 def _filing_values(members: dict[str, list[dict]]) -> dict[str, dict[str, dict[tuple, float]]]:
     filings: dict[str, dict[str, dict[tuple, float]]] = {}
     for name, facts in members.items():
-        for fact in facts:
+        for fact in sorted(facts, key=_segment_fact_rank):
             values = filings.setdefault(fact["accn"], {}).setdefault(name, {})
             values[fact["unit"], fact["start"], fact["end"]] = fact["val"]
     return filings
@@ -511,11 +516,23 @@ def _reconcile(
         target = value["value"]
         adjustments = reported[key]
         adjustment_total = sum(part["value"] for part in adjustments)
+        elimination = sum(
+            part["value"]
+            for part in adjustments
+            if (part["member"] or "").split(":")[-1] == "IntersegmentEliminationMember"
+        )
+        reversed_total = adjustment_total - 2 * elimination
+        if (
+            segment_revenue
+            and not _close(summed + adjustment_total, target)
+            and _close(summed + reversed_total, target)
+        ):
+            adjustment_total = reversed_total
         if adjustments and (
             segment_revenue or (result and _close(summed + adjustment_total, target))
         ):
             adjustment = adjustments[0]
-            if len(adjustments) > 1:
+            if len(adjustments) > 1 or adjustment["value"] != adjustment_total:
                 adjustment = {
                     **adjustment,
                     "value": adjustment_total,
@@ -640,6 +657,81 @@ def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
     return list(visit(None))
 
 
+def _complete_geography(groups: dict, totals: list[dict]) -> None:
+    geographic_words = {
+        "africa",
+        "america",
+        "americas",
+        "asia",
+        "australia",
+        "canada",
+        "china",
+        "emea",
+        "europe",
+        "india",
+        "japan",
+        "pacific",
+        "states",
+        "uk",
+    }
+    by_cell = {
+        (fact["unit"], fact["start"], fact["end"]): fact["val"]
+        for fact in sorted(totals, key=filing_rank)
+    }
+    regional = [
+        members
+        for (metric, axis, _, fixed), members in groups.items()
+        if metric == "revenue" and AXES[axis] == "region" and not fixed
+    ]
+    segments = [
+        members
+        for (metric, axis, _, fixed), members in groups.items()
+        if metric == "revenue" and AXES[axis] == "business" and not fixed
+    ]
+    for members in regional:
+        countries = defaultdict(list)
+        existing = set()
+        for series in members.values():
+            for fact in series:
+                key = fact["unit"], fact["start"], fact["end"]
+                if fact["member"].startswith("country:"):
+                    countries[key].append(fact)
+                else:
+                    existing.add(key)
+        for layout in segments:
+            cells: dict[tuple, dict[str, dict[str, dict]]] = defaultdict(dict)
+            for name, series in layout.items():
+                for fact in series:
+                    key = fact["unit"], fact["start"], fact["end"]
+                    if key not in countries or key in existing or fact["val"] <= 0:
+                        continue
+                    words = set(re.findall(r"[a-z]+", fact["label"].casefold()))
+                    if words & geographic_words:
+                        candidates = cells[key].setdefault(fact["accn"], {})
+                        previous = candidates.get(name)
+                        if previous is None or precision(fact.get("decimals")) > precision(
+                            previous.get("decimals")
+                        ):
+                            candidates[name] = fact
+            for key, filings in cells.items():
+                for parts in filings.values():
+                    if len(parts) < 2 or key in existing:
+                        continue
+                    if not _close(sum(part["val"] for part in parts.values()), by_cell.get(key, 0)):
+                        continue
+                    if not any(
+                        country["accn"] == next(iter(parts.values()))["accn"]
+                        for country in countries[key]
+                    ):
+                        continue
+                    for name, fact in parts.items():
+                        members.setdefault(name, []).append(
+                            {**fact, "axis": countries[key][0]["axis"]}
+                        )
+                    existing.add(key)
+                    break
+
+
 def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     totals: dict[str, list[dict]] = defaultdict(list)
     groups: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
@@ -650,6 +742,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         else:
             fixed = _name(fact["fixed_label"]) if fact["fixed_member"] else None
             groups[metric, axis, fact["fixed_axis"], fixed][_name(fact["label"])].append(fact)
+    _complete_geography(groups, totals["revenue"])
     anchors = sorted(
         {
             (fact["start"], fact["end"])
