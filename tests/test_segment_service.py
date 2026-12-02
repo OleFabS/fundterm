@@ -256,3 +256,16 @@ def test_nflx_historical_segments_and_streaming_total() -> None:
     )
     assert total["value"] == 15_428_752_000
     assert total["derived"]
+
+
+def test_uber_quarterly_segment_note_names_management_measure():
+    facts = parse_segments(
+        (FIXTURES / "uber-2019-03-31-note.xml").read_text(),
+        {"accessionNumber": "0001628280-19-007524", "form": "10-Q", "filingDate": "2019-05-30"},
+    )
+    assert any(
+        fact["end"] == "2018-03-31"
+        and fact["val"] == 427_000_000
+        and fact["metric"] == "adjusted ebitda"
+        for fact in facts
+    )

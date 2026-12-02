@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from html import unescape
 from io import StringIO
 from math import isfinite
 from typing import cast
@@ -173,6 +174,21 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str,
     )
 
 
+def _note_reports_adjusted_ebitda(text: str, uber_filing: bool) -> bool:
+    note = re.sub(r"<[^>]*>", " ", unescape(text))
+    note = " ".join(note.casefold().split())
+    if re.search(r"operating performance measure (?:is )?(?:segment )?adjusted ebitda", note):
+        return True
+    # Uber described its predecessor measure as contribution profit in its
+    # first two public quarterly reports.
+    return uber_filing and (
+        re.search(r"operating performance measure (?:is )?contribution profit \(loss\)", note)
+        is not None
+        and re.search(r"core platform (?:and )?other bets", note) is not None
+        and re.search(r"atg (?:and )?other technology programs", note) is not None
+    )
+
+
 def parse_segments(
     xml: str,
     filing: dict,
@@ -194,12 +210,10 @@ def parse_segments(
     hierarchy = read_hierarchy(presentation_xml)
     root = parser.root  # type: ignore[attr-defined]
     metric_labels = _segment_metric_labels(presentation_xml, label_xml)
-    # Some filings describe the segment measure only in the segment narrative.
     segment_ebitda = any(
-        node.tag.endswith("SegmentReportingDisclosureTextBlock")
-        and "segment operating performance measure is segment adjusted ebitda"
-        in (node.text or "").casefold()
+        _note_reports_adjusted_ebitda(node.text or "", "uber" in prefixes.values())
         for node in root
+        if node.tag.endswith("SegmentReportingDisclosureTextBlock")
     )
     contexts = {}
     for context in root.findall(XBRL + "context"):
