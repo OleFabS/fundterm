@@ -20,6 +20,8 @@ COMPARISON = (
     "AAPL MSFT AMZN GOOGL META TSLA AVGO AMD INTC QCOM ADBE CSCO COST PEP JPM CAT PFE DIS ASML TSM"
 ).split()
 
+HOLDOUT = "ORCL CRM KO MCD HD UNH XOM BA NKE SAP".split()
+
 
 def cell(value):
     return value["unit"], value["period"], value["end"]
@@ -43,6 +45,7 @@ def inspect_block(block, consolidated=()):
             report("warning")
     rows = {row["member"]: {cell(value): value for value in row["values"]} for row in block["rows"]}
     parents = {row["member"]: row["parent"] for row in block["rows"]}
+    subsets = {row["member"] for row in block["rows"] if row.get("excluded_from_total")}
     totals = {cell(value): value for value in block["total"]["values"]}
     company = {cell(value): value for value in consolidated}
     periods = totals.keys() | {key for values in rows.values() for key in values}
@@ -51,13 +54,18 @@ def inspect_block(block, consolidated=()):
         value = totals.get(key)
         if value and not present:
             report("total_only", key, value["value"])
-        roots = {member: fact for member, fact in present.items() if parents[member] is None}
+        roots = {
+            member: fact
+            for member, fact in present.items()
+            if parents[member] is None and member not in subsets
+        }
         end = date.fromisoformat(key[2])
         distance = {"annual": 370, "quarter": 105, "ltm": 0}.get(key[1], 0)
         expected_roots = {
             member
             for member, values in rows.items()
             if parents[member] is None
+            and member not in subsets
             and any(
                 unit == key[0]
                 and cadence == key[1]
@@ -70,7 +78,9 @@ def inspect_block(block, consolidated=()):
             if differs(actual, value["value"]):
                 report("total_difference", key, actual - value["value"])
         for member, fact in present.items():
-            children = {name for name, parent in parents.items() if parent == member}
+            children = {
+                name for name, parent in parents.items() if parent == member and name not in subsets
+            }
             if children and children <= present.keys():
                 actual = sum(present[name]["value"] for name in children)
                 if actual != fact["value"]:
@@ -189,15 +199,25 @@ def main():
     parser.add_argument(
         "--identity-dir", type=Path, default=Path.home() / "Library/Application Support/fundterm"
     )
+    parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
     if not args.db_copy.is_file():
         parser.error("--db-copy must point to an existing scratch copy")
-    results = asyncio.run(measure(args.db_copy, args.identity_dir, DEVELOPMENT + COMPARISON))
+    groups = (
+        (("holdout", HOLDOUT),)
+        if args.holdout
+        else (
+            ("development", DEVELOPMENT),
+            ("comparison", COMPARISON),
+        )
+    )
+    tickers = [ticker for _, group in groups for ticker in group]
+    results = asyncio.run(measure(args.db_copy, args.identity_dir, tickers))
     print(
         json.dumps(
             {
                 group: summarize({ticker: results[ticker] for ticker in tickers})
-                for group, tickers in (("development", DEVELOPMENT), ("comparison", COMPARISON))
+                for group, tickers in groups
             },
             ensure_ascii=False,
             indent=2,

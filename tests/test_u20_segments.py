@@ -68,3 +68,17 @@ def test_segment_reconciliation_combines_reported_adjustments():
     adjustment = next(row for row in block["rows"] if row["label"] == "Überleitung")["values"][0]
     assert adjustment["value"] == -10
     assert not adjustment.get("derived")
+
+
+def test_region_subset_is_retained_and_excluded_from_rollup():
+    axis = "srt:StatementGeographicalAxis"
+    block = build_segments(
+        [
+            example_fact("Total", 100),
+            example_fact("North", 60, axis),
+            example_fact("South", 40, axis),
+            example_fact("Island", 23, axis),
+        ]
+    )[0]
+    assert block["rows"][-1]["label"] == "Island (davon)"
+    assert not block["mismatches"]

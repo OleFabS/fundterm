@@ -480,7 +480,7 @@ def _reconcile(
 ) -> tuple[list[dict], list[dict], list[dict]]:
     cells: dict[tuple, list[dict]] = defaultdict(list)
     for name, row in rows.items():
-        if row["parent"] is None:
+        if row["parent"] is None and not row.get("excluded_from_total"):
             for value in row["values"]:
                 cells[_cell(value)].append({**value, "row": name})
     reported: dict[tuple, list[dict]] = defaultdict(list)
@@ -541,6 +541,43 @@ def _reconcile(
     return accepted, derived, mismatches
 
 
+def _mark_subsets(rows: dict[str, dict], total: list[dict], members: dict[str, list[dict]]) -> None:
+    roots = {name: row for name, row in rows.items() if row["parent"] is None}
+    values = {
+        name: {_cell(value): value["value"] for value in row["values"]}
+        for name, row in roots.items()
+    }
+    for name, row in roots.items():
+        evidence = []
+        for target in total:
+            key = _cell(target)
+            if key[1] == "ltm" or key not in values[name]:
+                continue
+            others = [
+                series[key] for other, series in values.items() if other != name and key in series
+            ]
+            if others:
+                amount = values[name][key]
+                evidence.append(0 < amount < max(others) and _close(sum(others), target["value"]))
+        if not evidence or not all(evidence):
+            continue
+        reported_parents = [parent for fact in members[name] for parent in fact.get("parents", [])]
+        parent = next(
+            (
+                other["member"]
+                for key, other in roots.items()
+                if key != name and other["member"] in reported_parents
+            ),
+            None,
+        )
+        row["excluded_from_total"] = True
+        if parent:
+            row["parent"] = parent
+        else:
+            row["label"] += " (davon)"
+        break
+
+
 def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
     by_parent: dict[str | None, list[dict]] = defaultdict(list)
     for row in rows.values():
@@ -548,7 +585,9 @@ def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
 
     def visit(parent: str | None) -> Iterator[dict]:
         group = sorted(by_parent[parent], key=lambda row: row["label"])
-        for row in sorted(group, key=_latest, reverse=True):
+        for row in sorted(
+            group, key=lambda row: (not row.get("excluded_from_total"), _latest(row)), reverse=True
+        ):
             yield row
             yield from visit(row["member"])
 
@@ -750,6 +789,8 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             if not fixed and AXES[axis] == "business":
                 business[metric].extend(partition.values())
             hierarchy_mismatches = _validate_hierarchy(partition, total)
+            if metric == "revenue":
+                _mark_subsets(partition, total, active_members)
             accepted, bridge, mismatches = _reconcile(
                 partition,
                 total,
