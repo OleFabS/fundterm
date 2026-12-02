@@ -152,11 +152,24 @@ def _hierarchy(
         if child != ancestor and child not in parents:
             parents[child] = parent
 
+    proposed: dict[str, set[str]] = defaultdict(set)
     for name, facts in members.items():
         for fact in sorted(facts, key=filing_rank, reverse=True):
             for member in fact.get("parents", []):
-                if member in aliases:
-                    add(name, aliases[member])
+                if member in aliases and aliases[member] != name:
+                    proposed[aliases[member]].add(name)
+
+    for parent, children in proposed.items():
+        names = {parent, *children}
+        evidence = [
+            sum(values[child][key] for child in children) == values[parent][key]
+            for values in filings.values()
+            if names <= values.keys()
+            for key in set.intersection(*(set(values[name]) for name in names))
+        ]
+        if evidence and all(evidence):
+            for child in sorted(children):
+                add(child, parent)
 
     # The outer members appear in the same filing as their components.
     # Require the equality in every interval all of them share.

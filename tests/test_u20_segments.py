@@ -82,3 +82,17 @@ def test_region_subset_is_retained_and_excluded_from_rollup():
     )[0]
     assert block["rows"][-1]["label"] == "Island (davon)"
     assert not block["mismatches"]
+
+
+def test_presentation_parent_requires_a_matching_sum():
+    block = build_segments(
+        [
+            example_fact("Total", 100),
+            example_fact("Core", 70, PRODUCT),
+            example_fact("Service", 20, PRODUCT, parents=["example:CoreMember"]),
+            example_fact("Energy", 10, PRODUCT, parents=["example:CoreMember"]),
+        ]
+    )[0]
+    assert len(block["rows"]) == 3
+    assert all(row["parent"] is None for row in block["rows"])
+    assert not block["mismatches"]
