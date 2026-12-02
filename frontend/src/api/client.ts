@@ -27,7 +27,13 @@ export type FinancialValue = {
   derived: boolean;
   derivation: { operation: "subtract" | "ltm"; formula?: string; periods: [string | null, string][]; tags: string[] } | null;
 };
-type SegmentRow = { member: string | null; label: string; values: FinancialValue[] };
+export type SegmentValue = FinancialValue & {
+  axis: string | null;
+  member: string | null;
+  fixed_axis: string | null;
+  fixed_member: string | null;
+};
+type SegmentRow = { member: string | null; parent?: string | null; label: string; values: SegmentValue[] };
 export type SegmentBlock = {
   title: string;
   tag: string;
@@ -37,7 +43,7 @@ export type SegmentBlock = {
   rows: SegmentRow[];
   total: SegmentRow;
   warning: string | null;
-  mismatches: FinancialValue[];
+  mismatches: (SegmentValue & { difference: number })[];
 };
 export type Segments = Freshness & { blocks: SegmentBlock[] };
 export type Financials = Freshness & {

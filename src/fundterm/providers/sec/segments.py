@@ -65,7 +65,7 @@ def read_labels(xml: str | None) -> dict[str, str]:
                 priority = {"label": 2, "terseLabel": 1}.get(role, 0)
                 value = "".join(label.itertext()).strip().removesuffix(" [Member]")
                 if member and value and priority > priorities.get(member, 0):
-                    labels[member] = value.title() if value.isupper() and " " in value else value
+                    labels[member] = value.title() if value.isupper() and len(value) > 4 else value
                     priorities[member] = priority
     return labels
 

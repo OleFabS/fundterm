@@ -93,7 +93,7 @@ def test_nvda_consolidated_income_and_presentation_hierarchy() -> None:
     assert {
         r["val"] for r in quarter if r["axis"] is None and r["metric"] == "operating_income"
     } == {63_734_000_000}
-    assert any(r["label"] == "United States" for r in quarter if r["axis"] == REGION)
+    assert {"United States", "Taiwan"} <= {r["label"] for r in quarter if r["axis"] == REGION}
     assert any(
         r["member"].endswith(":HyperscaleMember") and r["parents"] == ["nvda:DataCenterMember"]
         for r in quarter

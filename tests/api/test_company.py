@@ -264,3 +264,17 @@ def test_company_cache_preserves_listing_metadata(fixture_client):
     assert (second.json()["ticker"], second.json()["exchange"]) == ("NFLY", "NYSE")
     assert client.get("/api/company/NFLY").json()["ticker"] == "NFLY"
     assert count(calls, "/companyfacts/") == 1
+
+
+def test_segment_route_refreshes_older_cache_format(fixture_client):
+    from fundterm.services.segments import SEGMENTS_VERSION
+
+    client, _, state = fixture_client
+    repo = client.app.state.company_service.repo
+    cik = NFLX.zfill(10)
+    repo.put("segments", cik, {"version": 1, "blocks": ["old"]}, "SEC", now=state["now"])
+
+    response = client.get("/api/company/NFLX/segments")
+    assert response.status_code == 200
+    assert response.json()["version"] == SEGMENTS_VERSION
+    assert response.json()["blocks"] == []
