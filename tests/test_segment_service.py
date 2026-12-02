@@ -267,7 +267,7 @@ def test_uber_quarterly_segment_note_names_management_measure():
     assert any(
         fact["end"] == "2018-03-31"
         and fact["val"] == 427_000_000
-        and fact["metric"] == "adjusted ebitda"
+        and fact["metric"] == "contribution profit"
         for fact in facts
     )
 
@@ -341,7 +341,7 @@ def test_restatement_preserves_reported_subtotal_with_signed_components():
                     "val": amount,
                 }
             )
-    block = next(b for b in build_segments(raw, "1231") if "EBITDA" in b["title"])
+    block = next(b for b in build_segments(raw, "1231") if "Contribution Profit" in b["title"])
     rows = {r["label"]: r for r in block["rows"]}
     assert rows["Rides"]["parent"] == rows["Eats"]["parent"] == rows["Core Platform"]["member"]
     assert block["total"]["values"] == []
@@ -371,3 +371,35 @@ def test_reconciliation_skips_each_incomplete_quarter_of_the_same_layout():
         for i, q in enumerate(quarters)
     }
     assert [_complete(cells, q) for q in quarters] == [False, False, True]
+
+
+def test_segment_rules_apply_to_custom_taxonomy():
+    xml = (FIXTURES / "uber-2019-03-31-note.xml").read_text()
+    xml = xml.replace("uber", "example").replace("Uber", "Example")
+    xml = xml.replace("contribution profit", "portfolio margin")
+    xml = xml.replace("CorePlatform", "PrimaryDivision").replace("OtherBets", "NewVentures")
+    parsed = parse_segments(
+        xml,
+        {"accessionNumber": "example", "form": "10-Q", "filingDate": "2019-05-30"},
+    )
+    assert any(fact["metric"] == "portfolio margin" for fact in parsed)
+
+
+def test_segment_rules_do_not_use_company_conditions():
+    import ast
+
+    companies = set(
+        "NFLX UBER NVDA AAPL MSFT AMZN GOOGL META TSLA AVGO AMD INTC QCOM ADBE "
+        "CSCO COST PEP JPM CAT PFE DIS ASML TSM".lower().split()
+    )
+    for source in (
+        "src/fundterm/providers/sec/segments.py",
+        "src/fundterm/services/segments.py",
+    ):
+        for node in ast.walk(ast.parse(Path(source).read_text())):
+            if isinstance(node, ast.Compare) or isinstance(node, ast.Call):
+                assert not any(
+                    part.value.lower().split(":")[0] in companies
+                    for part in ast.walk(node)
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str)
+                )

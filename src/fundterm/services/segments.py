@@ -566,7 +566,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             else raw_members
         )
         historical = {}
-        if metric == "adjusted ebitda" and AXES[axis] == "business":
+        if metric != "revenue" and AXES[axis] == "business":
             historical = _historical_parents(raw_members, members)
             members.update({name: raw_members[name] for name in historical})
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
@@ -595,47 +595,46 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             fixed_total = _without_imprecise_q4(
                 _series(fixed_facts, fiscal_year_end, anchors), consolidated_cells
             )
-            alternatives = {name: series for name, series in fixed_groups.items() if name != fixed}
-            if fixed == "streaming":
-                alternatives = {
-                    name: series for name, series in alternatives.items() if name == "dvd"
-                }
-                # Older filings report DVD as a business segment and give a more
-                # precise amount than the subsequently filed rounded product note.
-                for (other_metric, other_axis, other_fixed, _), other in groups.items():
-                    if (
-                        other_metric == metric
-                        and AXES[other_axis] == "business"
-                        and not other_fixed
-                    ):
-                        alternatives.update(
-                            {
-                                name: series
-                                for name, series in other.items()
-                                if name == "domesticdvd"
-                            }
-                        )
             by_member = {
                 name: {_cell(value): value for value in _series(series, fiscal_year_end, anchors)}
-                for name, series in alternatives.items()
+                for name, series in fixed_groups.items()
+                if name != fixed
             }
+            product_members = set(by_member)
+            for (other_metric, other_axis, _, other_fixed), other in groups.items():
+                if other_metric != metric or other_fixed or AXES[other_axis] != "business":
+                    continue
+                matching = {name for name in other if name.endswith(fixed)}
+                if not matching:
+                    continue
+                remaining = other.keys() - matching
+                for name in sorted(remaining):
+                    aliases = [member for member in product_members if name.endswith(member)]
+                    if len(aliases) > 1 or (not aliases and product_members):
+                        continue
+                    series = _series(other[name], fiscal_year_end, anchors)
+                    if not series or all(
+                        total_by_cell.get(_cell(part)) == part["value"] for part in series
+                    ):
+                        continue
+                    cells = by_member.setdefault(aliases[0] if aliases else name, {})
+                    for part in series:
+                        key = _cell(part)
+                        previous = cells.get(key)
+                        if previous is None or precision(part.get("decimals")) > precision(
+                            previous.get("decimals")
+                        ):
+                            cells[key] = part
             combined = {_cell(value): value for value in fixed_total}
             for value in consolidated:
                 key = _cell(value)
-                if key in combined:
+                if (
+                    key in combined
+                    or not by_member
+                    or any(key not in cells for cells in by_member.values())
+                ):
                     continue
-                parts_by_member = {
-                    name: cells[key] for name, cells in by_member.items() if key in cells
-                }
-                if "domesticdvd" in by_member:
-                    dvd = parts_by_member.pop("domesticdvd", None)
-                    if dvd is not None:
-                        parts_by_member["dvd"] = dvd
-                required = by_member.keys() - {"domesticdvd"}
-                if not required and "domesticdvd" in by_member:
-                    required = {"dvd"}
-                if not required or not required <= parts_by_member.keys():
-                    continue
+                parts_by_member = {name: cells[key] for name, cells in by_member.items()}
                 parts = list(parts_by_member.values())
                 if not _precise_enough(parts, value):
                     continue

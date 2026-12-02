@@ -174,19 +174,17 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str,
     )
 
 
-def _note_reports_adjusted_ebitda(text: str, uber_filing: bool) -> bool:
-    note = re.sub(r"<[^>]*>", " ", unescape(text))
-    note = " ".join(note.casefold().split())
-    if re.search(r"operating performance measure (?:is )?(?:segment )?adjusted ebitda", note):
-        return True
-    # Uber described its predecessor measure as contribution profit in its
-    # first two public quarterly reports.
-    return uber_filing and (
-        re.search(r"operating performance measure (?:is )?contribution profit \(loss\)", note)
-        is not None
-        and re.search(r"core platform (?:and )?other bets", note) is not None
-        and re.search(r"atg (?:and )?other technology programs", note) is not None
+def _note_metric(text: str) -> str:
+    note = " ".join(re.sub(r"<[^>]*>", " ", unescape(text)).split())
+    match = re.search(
+        r"operating performance measure (?:is )?(?:segment )?([^.!?]{1,70})(?=[.!?])",
+        note,
+        re.IGNORECASE,
     )
+    if match is None:
+        return ""
+    label = re.sub(r"\s*\(loss\)$", "", match[1], flags=re.IGNORECASE)
+    return label.title() if label.islower() else label
 
 
 def parse_segments(
@@ -210,12 +208,16 @@ def parse_segments(
     hierarchy = read_hierarchy(presentation_xml)
     root = parser.root  # type: ignore[attr-defined]
     metric_labels = _segment_metric_labels(presentation_xml, label_xml)
-    segment_ebitda = any(
-        _note_reports_adjusted_ebitda(node.text or "", "uber" in prefixes.values())
-        for node in root
-        if node.tag.endswith("SegmentReportingDisclosureTextBlock")
+    note_metric = next(
+        (
+            name
+            for node in root
+            if node.tag.endswith("SegmentReportingDisclosureTextBlock")
+            if (name := _note_metric(node.text or ""))
+        ),
+        "",
     )
-    contexts = {}
+    contexts: dict[str | None, tuple[str, str, dict[str, str], bool]] = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
         start = context.findtext(f"{XBRL}period/{XBRL}startDate")
@@ -248,15 +250,12 @@ def parse_segments(
         business = any(AXES[axis] == "business" for axis in axes)
         table_label = metric_labels.get(tag, "") if business else ""
         metric_label = None
-        if "ebitda" in table_label.casefold() or (
-            business and operating_segments and metric == "operating_income" and segment_ebitda
-        ):
-            metric = (
-                "adjusted ebitda"
-                if "adjusted" in table_label.casefold() or segment_ebitda
-                else "ebitda"
-            )
+        if "ebitda" in table_label.casefold():
+            metric = "adjusted ebitda" if "adjusted" in table_label.casefold() else "ebitda"
             metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else "EBITDA"
+        elif business and operating_segments and metric == "operating_income" and note_metric:
+            metric = note_metric.casefold()
+            metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else note_metric
         elif metric is None:
             if not CURRENCY.fullmatch(unit) or not SEGMENT_RESULT.search(local):
                 continue
