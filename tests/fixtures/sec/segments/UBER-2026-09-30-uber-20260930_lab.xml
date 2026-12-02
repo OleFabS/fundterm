@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd">
+  <link:labelLink xlink:role="http://www.xbrl.org/2003/role/link" xlink:type="extended">
+    <link:label id="lab_us-gaap_EMEAMember_01a189b3-4370-75de-95dd-7723d7b4bb44_terseLabel_en-US" xlink:label="lab_us-gaap_EMEAMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Europe, Middle East and Africa ("EMEA")</link:label>
+    <link:label id="lab_us-gaap_EMEAMember_label_en-US" xlink:label="lab_us-gaap_EMEAMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">EMEA [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_EMEAMember" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_EMEAMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_EMEAMember" xlink:to="lab_us-gaap_EMEAMember" xlink:type="arc" order="1" />
+    <link:label id="lab_uber_DeliveryMember_01a189b3-4370-7d13-add6-27703b761bf4_verboseLabel_en-US" xlink:label="lab_uber_DeliveryMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Delivery</link:label>
+    <link:label id="lab_uber_DeliveryMember_label_en-US" xlink:label="lab_uber_DeliveryMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Delivery [Member]</link:label>
+    <link:label id="lab_uber_DeliveryMember_documentation_en-US" xlink:label="lab_uber_DeliveryMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Delivery</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_uber_DeliveryMember" xlink:href="uber-20260930.xsd#uber_DeliveryMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_uber_DeliveryMember" xlink:to="lab_uber_DeliveryMember" xlink:type="arc" order="1" />
+    <link:label id="lab_uber_FreightMember_01a189b3-42e9-7830-9851-2ca0e2e3bd67_verboseLabel_en-US" xlink:label="lab_uber_FreightMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Freight</link:label>
+    <link:label id="lab_uber_FreightMember_label_en-US" xlink:label="lab_uber_FreightMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Freight [Member]</link:label>
+    <link:label id="lab_uber_FreightMember_documentation_en-US" xlink:label="lab_uber_FreightMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Freight [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_uber_FreightMember" xlink:href="uber-20260930.xsd#uber_FreightMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_uber_FreightMember" xlink:to="lab_uber_FreightMember" xlink:type="arc" order="1" />
+    <link:label id="lab_us-gaap_OperatingSegmentsMember_01a189b3-4370-7cbd-860a-9984e0af0cb3_terseLabel_en-US" xlink:label="lab_us-gaap_OperatingSegmentsMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Operating Segments</link:label>
+    <link:label id="lab_us-gaap_OperatingSegmentsMember_label_en-US" xlink:label="lab_us-gaap_OperatingSegmentsMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Operating Segments [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_OperatingSegmentsMember" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_OperatingSegmentsMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_OperatingSegmentsMember" xlink:to="lab_us-gaap_OperatingSegmentsMember" xlink:type="arc" order="1" />
+    <link:label id="lab_srt_AsiaPacificMember_01a189b3-436f-7a33-8a92-5fc22cc55b87_terseLabel_en-US" xlink:label="lab_srt_AsiaPacificMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Asia Pacific ("APAC")</link:label>
+    <link:label id="lab_srt_AsiaPacificMember_label_en-US" xlink:label="lab_srt_AsiaPacificMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Asia Pacific [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_srt_AsiaPacificMember" xlink:href="https://xbrl.fasb.org/srt/2026/elts/srt-2026.xsd#srt_AsiaPacificMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_srt_AsiaPacificMember" xlink:to="lab_srt_AsiaPacificMember" xlink:type="arc" order="1" />
+    <link:label id="lab_uber_MobilityMember_01a189b3-436f-7633-b2c5-17337ae989d4_verboseLabel_en-US" xlink:label="lab_uber_MobilityMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Mobility</link:label>
+    <link:label id="lab_uber_MobilityMember_label_en-US" xlink:label="lab_uber_MobilityMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Mobility [Member]</link:label>
+    <link:label id="lab_uber_MobilityMember_documentation_en-US" xlink:label="lab_uber_MobilityMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Mobility</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_uber_MobilityMember" xlink:href="uber-20260930.xsd#uber_MobilityMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_uber_MobilityMember" xlink:to="lab_uber_MobilityMember" xlink:type="arc" order="1" />
+    <link:label id="lab_srt_LatinAmericaMember_01a189b3-42e9-70f3-a795-19d2256154e3_terseLabel_en-US" xlink:label="lab_srt_LatinAmericaMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Latin America ("LatAm")</link:label>
+    <link:label id="lab_srt_LatinAmericaMember_label_en-US" xlink:label="lab_srt_LatinAmericaMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Latin America [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_srt_LatinAmericaMember" xlink:href="https://xbrl.fasb.org/srt/2026/elts/srt-2026.xsd#srt_LatinAmericaMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_srt_LatinAmericaMember" xlink:to="lab_srt_LatinAmericaMember" xlink:type="arc" order="1" />
+    <link:label id="lab_uber_UnitedStatesAndCanadaMember_01a189b3-42ea-7e42-b18b-83dcf30ebc06_terseLabel_en-US" xlink:label="lab_uber_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">United States and Canada ("US&amp;CAN")</link:label>
+    <link:label id="lab_uber_UnitedStatesAndCanadaMember_label_en-US" xlink:label="lab_uber_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">United States And Canada [Member]</link:label>
+    <link:label id="lab_uber_UnitedStatesAndCanadaMember_documentation_en-US" xlink:label="lab_uber_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">United States And Canada [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_uber_UnitedStatesAndCanadaMember" xlink:href="uber-20260930.xsd#uber_UnitedStatesAndCanadaMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_uber_UnitedStatesAndCanadaMember" xlink:to="lab_uber_UnitedStatesAndCanadaMember" xlink:type="arc" order="1" />
+  </link:labelLink>
+</link:linkbase>

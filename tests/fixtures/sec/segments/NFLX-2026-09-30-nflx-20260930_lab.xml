@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='utf-8'?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd">
+  <link:labelLink xlink:role="http://www.xbrl.org/2003/role/link" xlink:type="extended">
+    <link:label id="lab_nflx_StreamingMember_019f6d06-f650-749a-93f6-af78ba2eba4b_terseLabel_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Streaming</link:label>
+    <link:label id="lab_nflx_StreamingMember_label_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Streaming [Member]</link:label>
+    <link:label id="lab_nflx_StreamingMember_documentation_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Streaming [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_nflx_StreamingMember" xlink:href="nflx-20260930.xsd#nflx_StreamingMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_StreamingMember" xlink:to="lab_nflx_StreamingMember" xlink:type="arc" order="1" />
+    <link:label id="lab_us-gaap_EMEAMember_01a06c7e-9963-7979-a4cc-422be261cfae_verboseLabel_en-US" xlink:label="lab_us-gaap_EMEAMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Europe, Middle East, and Africa (EMEA)</link:label>
+    <link:label id="lab_us-gaap_EMEAMember_label_en-US" xlink:label="lab_us-gaap_EMEAMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">EMEA [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_EMEAMember" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_EMEAMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_EMEAMember" xlink:to="lab_us-gaap_EMEAMember" xlink:type="arc" order="1" />
+    <link:label id="lab_country_US_019f6d06-f651-7319-b778-7a3b6b0d3166_terseLabel_en-US" xlink:label="lab_country_US" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">United States</link:label>
+    <link:label id="lab_country_US_label_en-US" xlink:label="lab_country_US" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">UNITED STATES</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_country_US" xlink:href="https://xbrl.sec.gov/country/2026/country-2026.xsd#country_US" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_country_US" xlink:to="lab_country_US" xlink:type="arc" order="1" />
+    <link:label id="lab_nflx_WarnerBros.DiscoveryInc.Member_019f6d06-f6d1-7fb0-a56b-b4ab1d64b039_terseLabel_en-US" xlink:label="lab_nflx_WarnerBros.DiscoveryInc.Member" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Warner Bros. Discovery, Inc.</link:label>
+    <link:label id="lab_nflx_WarnerBros.DiscoveryInc.Member_label_en-US" xlink:label="lab_nflx_WarnerBros.DiscoveryInc.Member" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Warner Bros. Discovery, Inc. [Member]</link:label>
+    <link:label id="lab_nflx_WarnerBros.DiscoveryInc.Member_documentation_en-US" xlink:label="lab_nflx_WarnerBros.DiscoveryInc.Member" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Warner Bros. Discovery, Inc.</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_nflx_WarnerBros.DiscoveryInc.Member" xlink:href="nflx-20260930.xsd#nflx_WarnerBros.DiscoveryInc.Member" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_WarnerBros.DiscoveryInc.Member" xlink:to="lab_nflx_WarnerBros.DiscoveryInc.Member" xlink:type="arc" order="1" />
+    <link:label id="lab_nflx_UnitedStatesAndCanadaMember_01a06c7e-8e1c-77bc-b20d-6bfcf8b01f2a_verboseLabel_en-US" xlink:label="lab_nflx_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">United States and Canada (UCAN)</link:label>
+    <link:label id="lab_nflx_UnitedStatesAndCanadaMember_label_en-US" xlink:label="lab_nflx_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">United States And Canada [Member]</link:label>
+    <link:label id="lab_nflx_UnitedStatesAndCanadaMember_documentation_en-US" xlink:label="lab_nflx_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">United States And Canada [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_nflx_UnitedStatesAndCanadaMember" xlink:href="nflx-20260930.xsd#nflx_UnitedStatesAndCanadaMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_UnitedStatesAndCanadaMember" xlink:to="lab_nflx_UnitedStatesAndCanadaMember" xlink:type="arc" order="1" />
+    <link:label id="lab_nflx_ReportableSegmentMember_019f6d06-f650-7d25-b1e5-a2254f8a1482_terseLabel_en-US" xlink:label="lab_nflx_ReportableSegmentMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Reportable Segment</link:label>
+    <link:label id="lab_nflx_ReportableSegmentMember_label_en-US" xlink:label="lab_nflx_ReportableSegmentMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Reportable Segment [Member]</link:label>
+    <link:label id="lab_nflx_ReportableSegmentMember_documentation_en-US" xlink:label="lab_nflx_ReportableSegmentMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Reportable Segment</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_nflx_ReportableSegmentMember" xlink:href="nflx-20260930.xsd#nflx_ReportableSegmentMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_ReportableSegmentMember" xlink:to="lab_nflx_ReportableSegmentMember" xlink:type="arc" order="1" />
+    <link:label id="lab_srt_AsiaPacificMember_01a06c7e-ae33-79c4-a6ec-f4ffd91a7715_verboseLabel_en-US" xlink:label="lab_srt_AsiaPacificMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Asia-Pacific (APAC)</link:label>
+    <link:label id="lab_srt_AsiaPacificMember_label_en-US" xlink:label="lab_srt_AsiaPacificMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Asia Pacific [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_srt_AsiaPacificMember" xlink:href="https://xbrl.fasb.org/srt/2026/elts/srt-2026.xsd#srt_AsiaPacificMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_srt_AsiaPacificMember" xlink:to="lab_srt_AsiaPacificMember" xlink:type="arc" order="1" />
+    <link:label id="lab_us-gaap_NonUsMember_019f6d06-f6d1-784e-aad6-ca9bef8c5f9d_terseLabel_en-US" xlink:label="lab_us-gaap_NonUsMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">International</link:label>
+    <link:label id="lab_us-gaap_NonUsMember_label_en-US" xlink:label="lab_us-gaap_NonUsMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Non-US [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_NonUsMember" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NonUsMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_NonUsMember" xlink:to="lab_us-gaap_NonUsMember" xlink:type="arc" order="1" />
+    <link:label id="lab_srt_LatinAmericaMember_01a06c7e-a441-765d-ad0a-7625ed0740cf_verboseLabel_en-US" xlink:label="lab_srt_LatinAmericaMember" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Latin America (LATAM)</link:label>
+    <link:label id="lab_srt_LatinAmericaMember_label_en-US" xlink:label="lab_srt_LatinAmericaMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Latin America [Member]</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_srt_LatinAmericaMember" xlink:href="https://xbrl.fasb.org/srt/2026/elts/srt-2026.xsd#srt_LatinAmericaMember" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_srt_LatinAmericaMember" xlink:to="lab_srt_LatinAmericaMember" xlink:type="arc" order="1" />
+  </link:labelLink>
+</link:linkbase>

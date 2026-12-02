@@ -1,0 +1,390 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xml:lang="en-US" xmlns:country="http://xbrl.sec.gov/country/2025" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:nflx="http://www.netflix.com/20250930" xmlns:srt="http://fasb.org/srt/2025">
+  <context id="c-1">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-3">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-4">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-5">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-51">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nflx:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-52">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nflx:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-53">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nflx:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-54">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nflx:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-55">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-56">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-57">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-58">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-59">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-60">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-61">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-62">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-63">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-64">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-65">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-66">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:StreamingMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-331">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:ReportableSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-332">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:ReportableSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-333">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:ReportableSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-334">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:ReportableSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-335">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-07-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-336">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-337">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-07-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <context id="c-338">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001065280</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-09-30</endDate>
+    </period>
+  </context>
+  <unit id="usd">
+    <measure>iso4217:USD</measure>
+  </unit>
+  <us-gaap:Revenues contextRef="c-3" decimals="-3" id="f-30" unitRef="usd">11510307000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-4" decimals="-3" id="f-31" unitRef="usd">9824703000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-3" id="f-32" unitRef="usd">33132274000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-5" decimals="-3" id="f-33" unitRef="usd">28754453000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-3" decimals="-3" id="f-50" unitRef="usd">3248247000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-4" decimals="-3" id="f-51" unitRef="usd">2909477000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-3" id="f-52" unitRef="usd">10369940000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-5" decimals="-3" id="f-53" unitRef="usd">8144848000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-51" decimals="-3" id="f-395" unitRef="usd">5071781000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-52" decimals="-3" id="f-396" unitRef="usd">4322476000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-53" decimals="-3" id="f-397" unitRef="usd">14617882000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-54" decimals="-3" id="f-398" unitRef="usd">12842351000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-55" decimals="-3" id="f-399" unitRef="usd">3699052000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-56" decimals="-3" id="f-400" unitRef="usd">3133466000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-57" decimals="-3" id="f-401" unitRef="usd">10641903000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-58" decimals="-3" id="f-402" unitRef="usd">9099431000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-59" decimals="-3" id="f-403" unitRef="usd">1370913000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-60" decimals="-3" id="f-404" unitRef="usd">1240892000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-61" decimals="-3" id="f-405" unitRef="usd">3939582000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-62" decimals="-3" id="f-406" unitRef="usd">3610045000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-63" decimals="-3" id="f-407" unitRef="usd">1368561000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-64" decimals="-3" id="f-408" unitRef="usd">1127869000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-65" decimals="-3" id="f-409" unitRef="usd">3932907000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-66" decimals="-3" id="f-410" unitRef="usd">3202626000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-3" decimals="-3" id="f-411" unitRef="usd">11510307000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-4" decimals="-3" id="f-412" unitRef="usd">9824703000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-3" id="f-413" unitRef="usd">33132274000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-5" decimals="-3" id="f-414" unitRef="usd">28754453000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-3" decimals="-3" id="f-840" unitRef="usd">11510307000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-4" decimals="-3" id="f-843" unitRef="usd">9824703000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-3" id="f-876" unitRef="usd">33132274000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-5" decimals="-3" id="f-879" unitRef="usd">28754453000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-331" decimals="-3" id="f-1204" unitRef="usd">11510307000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-332" decimals="-3" id="f-1205" unitRef="usd">9824703000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-333" decimals="-3" id="f-1206" unitRef="usd">33132274000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-334" decimals="-3" id="f-1207" unitRef="usd">28754453000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-331" decimals="-3" id="f-1228" unitRef="usd">3248247000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-332" decimals="-3" id="f-1229" unitRef="usd">2909477000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-333" decimals="-3" id="f-1230" unitRef="usd">10369940000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-334" decimals="-3" id="f-1231" unitRef="usd">8144848000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-335" decimals="-8" id="f-1260" unitRef="usd">4700000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-336" decimals="-8" id="f-1261" unitRef="usd">13600000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-337" decimals="-8" id="f-1262" unitRef="usd">4000000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-338" decimals="-8" id="f-1263" unitRef="usd">11900000000</us-gaap:Revenues>
+</xbrl>
