@@ -591,6 +591,39 @@ def _mark_subsets(rows: dict[str, dict], total: list[dict], members: dict[str, l
         break
 
 
+def _without_incomplete_ltm(rows: dict[str, dict], total: list[dict]) -> list[dict]:
+    latest_quarter = max(
+        (
+            value["end"]
+            for row in rows.values()
+            for value in row["values"]
+            if value["period"] == "quarter"
+        ),
+        default=None,
+    )
+    if latest_quarter is None:
+        return total
+
+    def incomplete(row: dict) -> bool:
+        quarter_units = {
+            value["unit"]
+            for value in row["values"]
+            if value["period"] == "quarter" and value["end"] == latest_quarter
+        }
+        ltm_units = {
+            value["unit"]
+            for value in row["values"]
+            if value["period"] == "ltm" and value["end"] == latest_quarter
+        }
+        return not quarter_units <= ltm_units
+
+    if not any(incomplete(row) for row in rows.values()):
+        return total
+    for row in rows.values():
+        row["values"] = [value for value in row["values"] if value["period"] != "ltm"]
+    return [value for value in total if value["period"] != "ltm"]
+
+
 def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
     by_parent: dict[str | None, list[dict]] = defaultdict(list)
     for row in rows.values():
@@ -801,6 +834,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 total = [value for value in total if _cell(value) not in duplicate]
             if not fixed and AXES[axis] == "business":
                 business[metric].extend(partition.values())
+            total = _without_incomplete_ltm(partition, total)
             hierarchy_mismatches = _validate_hierarchy(partition, total)
             if metric == "revenue":
                 _mark_subsets(partition, total, active_members)

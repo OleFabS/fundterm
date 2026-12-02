@@ -96,3 +96,34 @@ def test_presentation_parent_requires_a_matching_sum():
     assert len(block["rows"]) == 3
     assert all(row["parent"] is None for row in block["rows"])
     assert not block["mismatches"]
+
+
+def test_ltm_is_hidden_for_incomplete_layout():
+    periods = [
+        ("2025-01-01", "2025-12-31", 400),
+        ("2025-01-01", "2025-09-30", 300),
+        ("2026-01-01", "2026-09-30", 300),
+        ("2026-07-01", "2026-09-30", 100),
+    ]
+    facts = [
+        example_fact(label, amount, axis, start=start, end=end)
+        for start, end, amount in periods
+        for label, amount, axis in (("Total", amount, None), ("Alpha", amount * 0.7, PRODUCT))
+    ]
+    complete = build_segments(
+        facts
+        + [
+            example_fact("Beta", amount * 0.3, PRODUCT, start=start, end=end)
+            for start, end, amount in periods
+        ],
+        "1231",
+    )[0]
+    assert any(value["period"] == "ltm" for value in complete["total"]["values"])
+
+    facts.append(example_fact("Beta", 30, PRODUCT))
+    block = build_segments(facts, "1231")[0]
+    assert not any(
+        value["period"] == "ltm"
+        for row in [*block["rows"], block["total"]]
+        for value in row["values"]
+    )
