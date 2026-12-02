@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -508,3 +509,59 @@ def test_complete_older_layout_can_restore_a_custom_member():
         "harbor": [value(6, old)],
         "orchard": [value(4, old)],
     }
+
+
+def test_uber_historical_product_revenue_keeps_reported_components() -> None:
+    block = next(
+        block
+        for block in build_segments(
+            json.loads((FIXTURES / "uber-20191231-product-facts.json").read_text()), "1231"
+        )
+        if block["title"] == "Umsatz nach Produkt/Plattform"
+    )
+    for end, rides, other, vehicle in (
+        ("2017-12-31", 6_888_000_000, 45_000_000, 345_000_000),
+        ("2018-12-31", 9_182_000_000, 112_000_000, 143_000_000),
+    ):
+        reported = {
+            row["label"]: (value["value"], value["accessions"])
+            for row in block["rows"]
+            for value in row["values"]
+            if value["period"] == "annual" and value["end"] == end
+        }
+        for label, amount in (
+            ("Ridesharing", rides),
+            ("Other Revenue", other),
+            ("Vehicle Solutions", vehicle),
+        ):
+            assert reported[label] == (amount, ["0001543151-20-000010"])
+
+
+def test_nvda_segment_revenue_keeps_historical_businesses() -> None:
+    block = next(
+        block
+        for block in build_segments(facts("NVDA"), "0128")
+        if block["title"] == "Umsatz nach Segment"
+    )
+    reported = {
+        row["label"]: value["value"]
+        for row in block["rows"]
+        for value in row["values"]
+        if value["period"] == "annual" and value["end"] == "2022-01-30"
+    }
+    assert reported["Graphics"] == 15_868_000_000
+    assert reported["Compute & Networking"] == 11_046_000_000
+
+
+def test_nflx_dvd_is_reported_in_the_prior_year_quarter() -> None:
+    raw = parse_segments(
+        (FIXTURES / "nflx-20170331-historical.xml").read_text(),
+        {"accessionNumber": "0001628280-17-003939", "form": "10-Q", "filingDate": "2017-04-20"},
+        include_totals=True,
+    )
+    block = next(b for b in build_segments(raw, "1231") if b["title"] == "Umsatz nach Segment")
+    row = next(r for r in block["rows"] if r["member"] == "nflx:DomesticDvdMember")
+    value = next(v for v in row["values"] if v["end"] == "2016-03-31")
+    assert value["value"] == 144_747_000
+    assert value["accessions"] == ["0001628280-17-003939"]
+    assert not value["derived"]
