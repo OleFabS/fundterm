@@ -94,7 +94,7 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
     coverage = []
     if latest:
         try:
-            xml, labels = await company._instance_documents(cik, latest, labels=True)
+            xml, labels, _ = await company._instance_documents(cik, latest, labels=True)
             if xml:
                 coverage = await asyncio.to_thread(parse_segments, xml, latest, labels)
         except (SecError, ParseError):

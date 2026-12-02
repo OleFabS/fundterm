@@ -1,0 +1,498 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:uber="http://www.uber.com/20251231" xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xml:lang="en-US" xmlns:country="http://xbrl.sec.gov/country/2025" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:srt="http://fasb.org/srt/2025">
+  <context id="c-1">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-6">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-7">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-400">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:MobilityMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-401">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:DeliveryMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-402">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-403">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-405">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:MobilityMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-406">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:DeliveryMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-407">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-408">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-410">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:MobilityMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-411">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:DeliveryMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-412">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-413">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-415">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-416">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-417">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:UnitedStatesAndCanadaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-418">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-419">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-420">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:LatinAmericaMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-421">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-422">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-423">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-424">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-425">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-426">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-427">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-428">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-429">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-430">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-431">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-432">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-433">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:AllOtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-01</startDate>
+      <endDate>2023-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-434">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:AllOtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-01-01</startDate>
+      <endDate>2024-12-31</endDate>
+    </period>
+  </context>
+  <context id="c-435">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001543151</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">uber:AllOtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-01</startDate>
+      <endDate>2025-12-31</endDate>
+    </period>
+  </context>
+  <unit id="usd">
+    <measure>iso4217:USD</measure>
+  </unit>
+  <us-gaap:Revenues contextRef="c-6" decimals="-6" id="f-138" unitRef="usd">37281000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-139" unitRef="usd">43978000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-140" unitRef="usd">52017000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-6" decimals="-6" id="f-162" unitRef="usd">1110000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-7" decimals="-6" id="f-163" unitRef="usd">2799000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-6" id="f-164" unitRef="usd">5565000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-400" decimals="-6" id="f-1710" unitRef="usd">19832000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-401" decimals="-6" id="f-1711" unitRef="usd">12204000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-402" decimals="-6" id="f-1712" unitRef="usd">5245000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-403" decimals="-6" id="f-1713" unitRef="usd">37281000000</us-gaap:Revenues>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-400" decimals="-6" id="f-1722" unitRef="usd">4963000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-401" decimals="-6" id="f-1723" unitRef="usd">1506000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-402" decimals="-6" id="f-1724" unitRef="usd">-64000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-403" decimals="-6" id="f-1725" unitRef="usd">6405000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <us-gaap:OperatingIncomeLoss contextRef="c-6" decimals="-6" id="f-1734" unitRef="usd">1110000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-405" decimals="-6" id="f-1739" unitRef="usd">25087000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-406" decimals="-6" id="f-1740" unitRef="usd">13750000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-407" decimals="-6" id="f-1741" unitRef="usd">5141000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-408" decimals="-6" id="f-1742" unitRef="usd">43978000000</us-gaap:Revenues>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-405" decimals="-6" id="f-1751" unitRef="usd">6497000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-406" decimals="-6" id="f-1752" unitRef="usd">2471000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-407" decimals="-6" id="f-1753" unitRef="usd">-74000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-408" decimals="-6" id="f-1754" unitRef="usd">8894000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <us-gaap:OperatingIncomeLoss contextRef="c-7" decimals="-6" id="f-1763" unitRef="usd">2799000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-410" decimals="-6" id="f-1768" unitRef="usd">29670000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-411" decimals="-6" id="f-1769" unitRef="usd">17248000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-412" decimals="-6" id="f-1770" unitRef="usd">5099000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-413" decimals="-6" id="f-1771" unitRef="usd">52017000000</us-gaap:Revenues>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-410" decimals="-6" id="f-1780" unitRef="usd">7899000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-411" decimals="-6" id="f-1781" unitRef="usd">3572000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-412" decimals="-6" id="f-1782" unitRef="usd">-33000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization contextRef="c-413" decimals="-6" id="f-1783" unitRef="usd">11438000000</uber:AdjustedEarningsBeforeInterestTaxesDepreciationAndAmortization>
+  <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-6" id="f-1792" unitRef="usd">5565000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-415" decimals="-6" id="f-1798" unitRef="usd">20436000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-416" decimals="-6" id="f-1799" unitRef="usd">23618000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-417" decimals="-6" id="f-1800" unitRef="usd">26469000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-418" decimals="-6" id="f-1801" unitRef="usd">2512000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-419" decimals="-6" id="f-1802" unitRef="usd">2795000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-420" decimals="-6" id="f-1803" unitRef="usd">3327000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-421" decimals="-6" id="f-1804" unitRef="usd">9904000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-422" decimals="-6" id="f-1805" unitRef="usd">12529000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-423" decimals="-6" id="f-1806" unitRef="usd">16364000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-424" decimals="-6" id="f-1807" unitRef="usd">4429000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-425" decimals="-6" id="f-1808" unitRef="usd">5036000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-426" decimals="-6" id="f-1809" unitRef="usd">5857000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-6" decimals="-6" id="f-1810" unitRef="usd">37281000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-1811" unitRef="usd">43978000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-1812" unitRef="usd">52017000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-427" decimals="-6" id="f-1813" unitRef="usd">18620000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-428" decimals="-6" id="f-1814" unitRef="usd">21429000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-429" decimals="-6" id="f-1815" unitRef="usd">23771000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-430" decimals="-6" id="f-1816" unitRef="usd">6522000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-431" decimals="-6" id="f-1817" unitRef="usd">8373000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-432" decimals="-6" id="f-1818" unitRef="usd">10609000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-433" decimals="-6" id="f-1819" unitRef="usd">12139000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-434" decimals="-6" id="f-1820" unitRef="usd">14176000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-435" decimals="-6" id="f-1821" unitRef="usd">17637000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-6" decimals="-6" id="f-1822" unitRef="usd">37281000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-1823" unitRef="usd">43978000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-1824" unitRef="usd">52017000000</us-gaap:Revenues>
+</xbrl>

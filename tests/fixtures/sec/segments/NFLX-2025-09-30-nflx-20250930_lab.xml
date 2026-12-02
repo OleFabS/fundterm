@@ -14,6 +14,12 @@
     <link:label id="lab_nflx_UnitedStatesAndCanadaMember_documentation_en-US" xlink:label="lab_nflx_UnitedStatesAndCanadaMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">United States And Canada [Member]</link:label>
     <link:loc xlink:type="locator" xlink:label="loc_nflx_UnitedStatesAndCanadaMember" xlink:href="nflx-20250930.xsd#nflx_UnitedStatesAndCanadaMember" />
     <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_UnitedStatesAndCanadaMember" xlink:to="lab_nflx_UnitedStatesAndCanadaMember" xlink:type="arc" order="1" />
+    <link:label id="lab_us-gaap_Revenues_ab86d791-80f5-4f0b-849f-01a722362d25_terseLabel_en-US" xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Revenues</link:label>
+    <link:label id="lab_us-gaap_Revenues_3003f24d-c8d6-4e5d-8c39-009b194e9d6f_netLabel_en-US" xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2009/role/netLabel" xlink:type="resource" xml:lang="en-US">Total Revenues</link:label>
+    <link:label id="lab_us-gaap_Revenues_fd87d8cc-bd1e-471c-a0e9-3250bd37d9a6_verboseLabel_en-US" xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/verboseLabel" xlink:type="resource" xml:lang="en-US">Total amounts presented in the Consolidated Statements of Operations</link:label>
+    <link:label id="lab_us-gaap_Revenues_label_en-US" xlink:label="lab_us-gaap_Revenues" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Revenues</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_Revenues" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_Revenues" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_Revenues" xlink:to="lab_us-gaap_Revenues" xlink:type="arc" order="1" />
     <link:label id="lab_nflx_StreamingMember_7e43b8fb-7034-4f55-ab09-5ead0e0a7d19_terseLabel_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xlink:type="resource" xml:lang="en-US">Streaming</link:label>
     <link:label id="lab_nflx_StreamingMember_label_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Streaming [Member]</link:label>
     <link:label id="lab_nflx_StreamingMember_documentation_en-US" xlink:label="lab_nflx_StreamingMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Streaming [Member]</link:label>
@@ -37,5 +43,9 @@
     <link:label id="lab_nflx_ReportableSegmentMember_documentation_en-US" xlink:label="lab_nflx_ReportableSegmentMember" xlink:role="http://www.xbrl.org/2003/role/documentation" xlink:type="resource" xml:lang="en-US">Reportable Segment</link:label>
     <link:loc xlink:type="locator" xlink:label="loc_nflx_ReportableSegmentMember" xlink:href="nflx-20250930.xsd#nflx_ReportableSegmentMember" />
     <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_nflx_ReportableSegmentMember" xlink:to="lab_nflx_ReportableSegmentMember" xlink:type="arc" order="1" />
+    <link:label id="lab_us-gaap_OperatingIncomeLoss_3fb8da1b-2d8f-4d88-9b97-ae9fb74b7b9b_totalLabel_en-US" xlink:label="lab_us-gaap_OperatingIncomeLoss" xlink:role="http://www.xbrl.org/2003/role/totalLabel" xlink:type="resource" xml:lang="en-US">Operating income</link:label>
+    <link:label id="lab_us-gaap_OperatingIncomeLoss_label_en-US" xlink:label="lab_us-gaap_OperatingIncomeLoss" xlink:role="http://www.xbrl.org/2003/role/label" xlink:type="resource" xml:lang="en-US">Operating Income (Loss)</link:label>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_OperatingIncomeLoss" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingIncomeLoss" />
+    <link:labelArc xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_us-gaap_OperatingIncomeLoss" xlink:to="lab_us-gaap_OperatingIncomeLoss" xlink:type="arc" order="1" />
   </link:labelLink>
 </link:linkbase>

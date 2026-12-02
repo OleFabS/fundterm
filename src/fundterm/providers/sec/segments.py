@@ -30,11 +30,13 @@ METRICS = {
     for tag in tags
 }
 SEGMENT_RESULT = re.compile(
-    r"^(?:Segment)?(?:Adjusted)?(?:EBITDA(?:Loss|Margin)?|"
-    r"Segment(?:Operating)?(?:Profit(?:Loss)?|Income(?:Loss)?|Contribution)|"
-    r"Contribution(?:Profit|Margin))$",
+    r"EBITDA|EarningsBeforeInterest|OperatingIncome|Profit|Contribution", re.IGNORECASE
+)
+EBITDA_LABEL = re.compile(
+    r"Earnings Before Interest[\W]+Taxes[\W]+Depreciation[\W]+(?:and[\W]+)?Amortization",
     re.IGNORECASE,
 )
+CURRENCY = re.compile(r"[A-Z]{3}")
 
 
 def readable_member(member: str) -> str:
@@ -60,16 +62,62 @@ def read_labels(xml: str | None) -> dict[str, str]:
             member = locators.get(arc.get(XLINK + "from"), "").replace("_", ":", 1)
             for label in resources.get(arc.get(XLINK + "to"), []):
                 role = label.get(XLINK + "role", "").rsplit("/", 1)[-1]
-                priority = {"terseLabel": 2, "label": 1}.get(role, 0)
+                priority = {"label": 2, "terseLabel": 1}.get(role, 0)
                 value = "".join(label.itertext()).strip().removesuffix(" [Member]")
                 if member and value and priority > priorities.get(member, 0):
-                    labels[member] = value
+                    labels[member] = value.title() if value.isupper() and " " in value else value
                     priorities[member] = priority
     return labels
 
 
-def _dimensions(context: ET.Element, aliases: dict[str, str]) -> dict[str, str] | None:
+def read_hierarchy(xml: str | None) -> dict[tuple[str, str], set[str]]:
+    parents: dict[tuple[str, str], set[str]] = defaultdict(set)
+    if not xml:
+        return parents
+    for link in ET.fromstring(xml).iter(LINK + "presentationLink"):
+        locators = {
+            loc.get(XLINK + "label"): loc.get(XLINK + "href", "")
+            .rpartition("#")[2]
+            .replace("_", ":", 1)
+            for loc in link.findall(LINK + "loc")
+        }
+        children: dict[str, set[str]] = defaultdict(set)
+        for arc in link.findall(LINK + "presentationArc"):
+            parent = locators.get(arc.get(XLINK + "from"))
+            child = locators.get(arc.get(XLINK + "to"))
+            if parent and child:
+                children[parent].add(child)
+        for axis in AXES.keys() & children.keys():
+            pending = [axis]
+            seen = set()
+            while pending:
+                parent = pending.pop()
+                if parent in seen:
+                    continue
+                seen.add(parent)
+                for child in children[parent]:
+                    pending.append(child)
+                    if parent.endswith("Member") and not child.endswith(
+                        ("Axis", "Domain", "Abstract")
+                    ):
+                        parents[axis, child].add(parent)
+    return parents
+
+
+def member_label(member: str, axis: str, labels: dict[str, str]) -> str:
+    label = labels.get(member, readable_member(member))
+    if AXES[axis] == "business" and member.endswith("SegmentMember"):
+        label = re.sub(r"(?i) segment$", "", label)
+    return (
+        re.sub(r"(?i) and ", " & ", label)
+        if label.casefold() == "compute and networking"
+        else label
+    )
+
+
+def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str, str], bool] | None:
     axes: dict[str, str] = {}
+    operating_segments = False
 
     def qualify(value: str) -> str:
         prefix, _, local = value.strip().partition(":")
@@ -85,17 +133,25 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> dict[str, str] 
                 if node.tag != DIM + "explicitMember" or not member:
                     return None
                 if axis == CONSOLIDATION and member.endswith(":OperatingSegmentsMember"):
+                    operating_segments = True
                     continue
                 if axis == CONSOLIDATION and member.endswith(":CorporateNonSegmentMember"):
                     axis = "us-gaap:StatementBusinessSegmentsAxis"
                 if axis not in AXES or axis in axes:
                     return None
                 axes[axis] = member
-    return axes if len(axes) <= 2 else None
+    return (
+        (axes, operating_segments) if len(axes) <= 2 and (axes or not operating_segments) else None
+    )
 
 
 def parse_segments(
-    xml: str, filing: dict, label_xml: str | None = None, *, include_totals: bool = False
+    xml: str,
+    filing: dict,
+    label_xml: str | None = None,
+    presentation_xml: str | None = None,
+    *,
+    include_totals: bool = False,
 ) -> list[dict]:
     parser = ET.iterparse(StringIO(xml), events=("start-ns",))
     prefixes = {}
@@ -107,14 +163,15 @@ def parse_segments(
         for uri, prefix in prefixes.items()
     }
     labels = read_labels(label_xml)
+    hierarchy = read_hierarchy(presentation_xml)
     root = parser.root  # type: ignore[attr-defined]
     contexts = {}
     for context in root.findall(XBRL + "context"):
-        axes = _dimensions(context, aliases)
+        dimensions = _dimensions(context, aliases)
         start = context.findtext(f"{XBRL}period/{XBRL}startDate")
         end = context.findtext(f"{XBRL}period/{XBRL}endDate")
-        if axes is not None and start and end:
-            contexts[context.get("id")] = (start, end, axes)
+        if dimensions is not None and start and end:
+            contexts[context.get("id")] = (start, end, *dimensions)
     units = {unit.get("id"): unit_name(unit) for unit in root.findall(XBRL + "unit")}
     rows = []
     singles: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -126,14 +183,21 @@ def parse_segments(
         if not prefix or not context_period or not unit or node.text is None:
             continue
         tag = f"{prefix}:{local}"
-        start, end, axes = context_period
+        start, end, axes, operating_segments = context_period
         metric = METRICS.get(tag)
+        metric_label = None
         if metric is None:
-            if not SEGMENT_RESULT.fullmatch(local):
+            if not CURRENCY.fullmatch(unit) or not SEGMENT_RESULT.search(local):
                 continue
-            if axes and "business" not in {AXES[axis] for axis in axes}:
-                continue
-            metric = "segment_metric"
+            if axes and (
+                not operating_segments or set(map(AXES.__getitem__, axes)) != {"business"}
+            ):
+                if not all(
+                    member.endswith(":CorporateNonSegmentMember") for member in axes.values()
+                ):
+                    continue
+            metric_label = EBITDA_LABEL.sub("EBITDA", labels.get(tag, readable_member(tag)))
+            metric = tag
         try:
             val: int | float = int(node.text)
         except ValueError:
@@ -148,6 +212,7 @@ def parse_segments(
         fact = {
             "tag": tag,
             "metric": metric,
+            "metric_label": metric_label,
             "unit": unit,
             "start": start,
             "end": end,
@@ -165,22 +230,25 @@ def parse_segments(
                 ((other, value) for other, value in axes.items() if other != axis), (None, None)
             )
             if fixed_axis is None:
-                singles[tag, axis].add(member)
+                singles[metric, axis].add(member)
             rows.append(
                 {
                     **fact,
                     "axis": axis,
                     "member": member,
-                    "label": labels.get(member, readable_member(member)),
+                    "label": member_label(member, axis, labels),
+                    "parents": sorted(hierarchy.get((axis, member), ())),
                     "fixed_axis": fixed_axis,
                     "fixed_member": fixed_member,
-                    "fixed_label": labels.get(fixed_member, readable_member(fixed_member))
-                    if fixed_member
+                    "fixed_label": member_label(fixed_member, fixed_axis, labels)
+                    if fixed_member and fixed_axis
                     else None,
                 }
             )
     return [
         row
         for row in rows
-        if row["fixed_axis"] is None or len(singles[row["tag"], row["axis"]]) < 2
+        if include_totals
+        or row["fixed_axis"] is None
+        or len(singles[row["metric"], row["axis"]]) < 2
     ]

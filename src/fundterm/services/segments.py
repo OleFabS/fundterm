@@ -174,7 +174,7 @@ async def company_segments(company: CompanyService, ticker: str) -> dict:
                 ):
                     continue
                 seen.add(accn)
-                xml, labels = await company._instance_documents(cik, filing, labels=True)
+                xml, labels, _ = await company._instance_documents(cik, filing, labels=True)
                 if xml:
                     facts.extend(
                         await asyncio.to_thread(

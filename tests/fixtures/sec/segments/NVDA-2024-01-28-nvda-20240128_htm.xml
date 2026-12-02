@@ -1,0 +1,537 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2023" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xml:lang="en-US" xmlns:country="http://xbrl.sec.gov/country/2023" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:nvda="http://www.nvidia.com/20240128" xmlns:srt="http://fasb.org/srt/2023">
+  <context id="c-1">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-7">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-8">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-212">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:ComputeAndNetworkingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-213">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GraphicsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-214">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:CorporateNonSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-215">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:ComputeAndNetworkingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-216">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GraphicsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-217">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:CorporateNonSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-218">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:ComputeAndNetworkingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-219">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GraphicsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-220">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:CorporateNonSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-221">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-222">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-223">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-224">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:TW</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-225">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:TW</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-226">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:TW</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-227">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:ChinaIncludingHongKongMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-228">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:ChinaIncludingHongKongMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-229">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:ChinaIncludingHongKongMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-230">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:OtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-231">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:OtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-232">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">nvda:OtherCountriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-237">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:DataCenterMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-238">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:DataCenterMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-239">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:DataCenterMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-240">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:GamingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-241">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:GamingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-242">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:GamingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-243">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:ProfessionalVisualizationMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-244">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:ProfessionalVisualizationMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-245">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:ProfessionalVisualizationMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-246">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:AutomotiveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-247">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:AutomotiveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-248">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:AutomotiveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <context id="c-249">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:OEMAndOtherMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-01-30</startDate>
+      <endDate>2024-01-28</endDate>
+    </period>
+  </context>
+  <context id="c-250">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:OEMAndOtherMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2022-01-31</startDate>
+      <endDate>2023-01-29</endDate>
+    </period>
+  </context>
+  <context id="c-251">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nvda:OEMAndOtherMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2021-02-01</startDate>
+      <endDate>2022-01-30</endDate>
+    </period>
+  </context>
+  <unit id="usd">
+    <measure>iso4217:USD</measure>
+  </unit>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-49" unitRef="usd">60922000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-50" unitRef="usd">26974000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-8" decimals="-6" id="f-51" unitRef="usd">26914000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-6" id="f-70" unitRef="usd">32972000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-7" decimals="-6" id="f-71" unitRef="usd">4224000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-8" decimals="-6" id="f-72" unitRef="usd">10041000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-212" decimals="-6" id="f-1253" unitRef="usd">47405000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-213" decimals="-6" id="f-1254" unitRef="usd">13517000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-214" decimals="-6" id="f-1255" unitRef="usd">0</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-1256" unitRef="usd">60922000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-212" decimals="-6" id="f-1257" unitRef="usd">32016000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-213" decimals="-6" id="f-1258" unitRef="usd">5846000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-214" decimals="-6" id="f-1259" unitRef="usd">-4890000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-6" id="f-1260" unitRef="usd">32972000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-215" decimals="-6" id="f-1261" unitRef="usd">15068000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-216" decimals="-6" id="f-1262" unitRef="usd">11906000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-217" decimals="-6" id="f-1263" unitRef="usd">0</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-1264" unitRef="usd">26974000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-215" decimals="-6" id="f-1265" unitRef="usd">5083000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-216" decimals="-6" id="f-1266" unitRef="usd">4552000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-217" decimals="-6" id="f-1267" unitRef="usd">-5411000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-7" decimals="-6" id="f-1268" unitRef="usd">4224000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-218" decimals="-6" id="f-1269" unitRef="usd">11046000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-219" decimals="-6" id="f-1270" unitRef="usd">15868000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-220" decimals="-6" id="f-1271" unitRef="usd">0</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-8" decimals="-6" id="f-1272" unitRef="usd">26914000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="c-218" decimals="-6" id="f-1273" unitRef="usd">4598000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-219" decimals="-6" id="f-1274" unitRef="usd">8492000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-220" decimals="-6" id="f-1275" unitRef="usd">-3049000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-8" decimals="-6" id="f-1276" unitRef="usd">10041000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-214" decimals="-6" id="f-1298" unitRef="usd">-4890000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-217" decimals="-6" id="f-1299" unitRef="usd">-5411000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-220" decimals="-6" id="f-1300" unitRef="usd">-3049000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="c-221" decimals="-6" id="f-1302" unitRef="usd">26966000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-222" decimals="-6" id="f-1303" unitRef="usd">8292000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-223" decimals="-6" id="f-1304" unitRef="usd">4349000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-224" decimals="-6" id="f-1305" unitRef="usd">13405000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-225" decimals="-6" id="f-1306" unitRef="usd">6986000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-226" decimals="-6" id="f-1307" unitRef="usd">8544000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-227" decimals="-6" id="f-1308" unitRef="usd">10306000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-228" decimals="-6" id="f-1309" unitRef="usd">5785000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-229" decimals="-6" id="f-1310" unitRef="usd">7111000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-230" decimals="-6" id="f-1311" unitRef="usd">10245000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-231" decimals="-6" id="f-1312" unitRef="usd">5911000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-232" decimals="-6" id="f-1313" unitRef="usd">6910000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-1314" unitRef="usd">60922000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-1315" unitRef="usd">26974000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-8" decimals="-6" id="f-1316" unitRef="usd">26914000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-237" decimals="-6" id="f-1322" unitRef="usd">47525000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-238" decimals="-6" id="f-1323" unitRef="usd">15005000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-239" decimals="-6" id="f-1324" unitRef="usd">10613000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-240" decimals="-6" id="f-1325" unitRef="usd">10447000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-241" decimals="-6" id="f-1326" unitRef="usd">9067000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-242" decimals="-6" id="f-1327" unitRef="usd">12462000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-243" decimals="-6" id="f-1328" unitRef="usd">1553000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-244" decimals="-6" id="f-1329" unitRef="usd">1544000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-245" decimals="-6" id="f-1330" unitRef="usd">2111000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-246" decimals="-6" id="f-1331" unitRef="usd">1091000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-247" decimals="-6" id="f-1332" unitRef="usd">903000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-248" decimals="-6" id="f-1333" unitRef="usd">566000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-249" decimals="-6" id="f-1334" unitRef="usd">306000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-250" decimals="-6" id="f-1335" unitRef="usd">455000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-251" decimals="-6" id="f-1336" unitRef="usd">1162000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-1" decimals="-6" id="f-1337" unitRef="usd">60922000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-7" decimals="-6" id="f-1338" unitRef="usd">26974000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-8" decimals="-6" id="f-1339" unitRef="usd">26914000000</us-gaap:Revenues>
+</xbrl>

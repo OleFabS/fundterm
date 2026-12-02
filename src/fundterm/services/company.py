@@ -248,10 +248,10 @@ class CompanyService:
         return await self.flight.run(url, load)
 
     async def _instance_documents(
-        self, cik: str, filing: dict, *, labels: bool = False
-    ) -> tuple[str, str | None]:
+        self, cik: str, filing: dict, *, labels: bool = False, presentation: bool = False
+    ) -> tuple[str, str | None, str | None]:
         if filing.get("isXBRL") != 1:
-            return "", None
+            return "", None, None
         directory = archive_dir(cik, filing["accessionNumber"])
         index_url = f"{directory}/index.json"
 
@@ -273,26 +273,32 @@ class CompanyService:
         index = await self.flight.run(index_url, load_index)
         name = instance_name(index, filing.get("primaryDocument", ""), filing["form"])
         if name is None:
-            return "", None
+            return "", None, None
         xml = await self._filing_document("xbrl_instance", f"{directory}/{name}")
-        label_name = name.removesuffix("_htm.xml") + "_lab.xml"
-        label_xml = None
-        if xml and labels:
-            names = sorted(
+
+        async def linkbase(kind: str, suffix: str) -> str | None:
+            expected = name.removesuffix("_htm.xml") + suffix
+            names = [
                 item["name"]
                 for item in index.get("directory", {}).get("item", [])
-                if item["name"].endswith("_lab.xml")
+                if item["name"].endswith(suffix)
                 and "/" not in item["name"]
                 and chr(92) not in item["name"]
-            )
-            if label_name not in names and len(names) == 1:
-                label_name = names[0]
-            if label_name in names:
-                label_xml = await self._filing_document("xbrl_label", f"{directory}/{label_name}")
-        return xml, label_xml
+            ]
+            if expected in names:
+                return await self._filing_document(kind, f"{directory}/{expected}")
+            if len(names) == 1:
+                return await self._filing_document(kind, f"{directory}/{names[0]}")
+            return None
+
+        label_xml = await linkbase("xbrl_label", "_lab.xml") if xml and labels else None
+        presentation_xml = (
+            await linkbase("xbrl_presentation", "_pre.xml") if xml and presentation else None
+        )
+        return xml, label_xml, presentation_xml
 
     async def _instance(self, cik: str, filing: dict) -> dict:
-        xml, _ = await self._instance_documents(cik, filing)
+        xml, _, _ = await self._instance_documents(cik, filing)
         try:
             return await asyncio.to_thread(parse_instance, xml, filing) if xml else {}
         except ParseError as error:

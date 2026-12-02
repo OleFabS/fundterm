@@ -62,6 +62,18 @@
       <endDate>2026-07-26</endDate>
     </period>
   </context>
+  <context id="c-241">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2026-04-27</startDate>
+      <endDate>2026-07-26</endDate>
+    </period>
+  </context>
   <context id="c-242">
     <entity>
       <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
@@ -81,6 +93,18 @@
       <segment>
         <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
         <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GraphicsSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-04-28</startDate>
+      <endDate>2025-07-27</endDate>
+    </period>
+  </context>
+  <context id="c-244">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
       </segment>
     </entity>
     <period>
@@ -114,6 +138,18 @@
       <endDate>2026-07-26</endDate>
     </period>
   </context>
+  <context id="c-247">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2026-01-26</startDate>
+      <endDate>2026-07-26</endDate>
+    </period>
+  </context>
   <context id="c-248">
     <entity>
       <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
@@ -133,6 +169,18 @@
       <segment>
         <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
         <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GraphicsSegmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2025-01-27</startDate>
+      <endDate>2025-07-27</endDate>
+    </period>
+  </context>
+  <context id="c-250">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0001045810</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
       </segment>
     </entity>
     <period>
@@ -585,20 +633,28 @@
   <us-gaap:OperatingIncomeLoss contextRef="c-5" decimals="-6" id="f-57" unitRef="usd">50078000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:Revenues contextRef="c-239" decimals="-6" id="f-950" unitRef="usd">88299000000</us-gaap:Revenues>
   <us-gaap:Revenues contextRef="c-240" decimals="-6" id="f-951" unitRef="usd">7922000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-241" decimals="-6" id="f-952" unitRef="usd">96221000000</us-gaap:Revenues>
   <us-gaap:OperatingIncomeLoss contextRef="c-239" decimals="-6" id="f-956" unitRef="usd">62696000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-240" decimals="-6" id="f-957" unitRef="usd">3899000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-241" decimals="-6" id="f-958" unitRef="usd">66595000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:Revenues contextRef="c-242" decimals="-6" id="f-959" unitRef="usd">41331000000</us-gaap:Revenues>
   <us-gaap:Revenues contextRef="c-243" decimals="-6" id="f-960" unitRef="usd">5412000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-244" decimals="-6" id="f-961" unitRef="usd">46743000000</us-gaap:Revenues>
   <us-gaap:OperatingIncomeLoss contextRef="c-242" decimals="-6" id="f-965" unitRef="usd">28363000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-243" decimals="-6" id="f-966" unitRef="usd">2242000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-244" decimals="-6" id="f-967" unitRef="usd">30605000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:Revenues contextRef="c-245" decimals="-6" id="f-968" unitRef="usd">162850000000</us-gaap:Revenues>
   <us-gaap:Revenues contextRef="c-246" decimals="-6" id="f-969" unitRef="usd">14987000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-247" decimals="-6" id="f-970" unitRef="usd">177837000000</us-gaap:Revenues>
   <us-gaap:OperatingIncomeLoss contextRef="c-245" decimals="-6" id="f-974" unitRef="usd">116031000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-246" decimals="-6" id="f-975" unitRef="usd">6840000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-247" decimals="-6" id="f-976" unitRef="usd">122871000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:Revenues contextRef="c-248" decimals="-6" id="f-977" unitRef="usd">80920000000</us-gaap:Revenues>
   <us-gaap:Revenues contextRef="c-249" decimals="-6" id="f-978" unitRef="usd">9885000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="c-250" decimals="-6" id="f-979" unitRef="usd">90805000000</us-gaap:Revenues>
   <us-gaap:OperatingIncomeLoss contextRef="c-248" decimals="-6" id="f-983" unitRef="usd">50417000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-249" decimals="-6" id="f-984" unitRef="usd">3882000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="c-250" decimals="-6" id="f-985" unitRef="usd">54299000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-259" decimals="-6" id="f-994" unitRef="usd">66595000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-260" decimals="-6" id="f-995" unitRef="usd">30605000000</us-gaap:OperatingIncomeLoss>
   <us-gaap:OperatingIncomeLoss contextRef="c-261" decimals="-6" id="f-996" unitRef="usd">122871000000</us-gaap:OperatingIncomeLoss>

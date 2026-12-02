@@ -79,3 +79,37 @@ def test_one_axis_block_suppresses_two_axis_versions(ticker: str) -> None:
         for row in rows
         if row["tag"] == "us-gaap:Revenues"
     )
+
+
+def test_nvda_consolidated_income_and_presentation_hierarchy() -> None:
+    xml = next(FIXTURES.glob("NVDA-2026-07-26-*_htm.xml"))
+    lab = xml.with_name(xml.name.replace("_htm.xml", "_lab.xml"))
+    pre = xml.with_name(xml.name.replace("_htm.xml", "_pre.xml"))
+    filing = {"accessionNumber": "0001045810-26-000075", "form": "10-Q", "filingDate": "2026-08-26"}
+    rows = parse_segments(
+        xml.read_text(), filing, lab.read_text(), pre.read_text(), include_totals=True
+    )
+    quarter = [r for r in rows if r["start"] == "2026-04-27" and r["end"] == "2026-07-26"]
+    assert {
+        r["val"] for r in quarter if r["axis"] is None and r["metric"] == "operating_income"
+    } == {63_734_000_000}
+    assert any(r["label"] == "United States" for r in quarter if r["axis"] == REGION)
+    assert any(
+        r["member"].endswith(":HyperscaleMember") and r["parents"] == ["nvda:DataCenterMember"]
+        for r in quarter
+        if r["axis"] == PRODUCT
+    )
+
+
+def test_uber_company_specific_segment_metric_uses_standard_label() -> None:
+    xml = next(FIXTURES.glob("UBER-2025-12-31-*_htm.xml"))
+    lab = xml.with_name(xml.name.replace("_htm.xml", "_lab.xml"))
+    filing = {"accessionNumber": "0001543151-26-000015", "form": "10-K", "filingDate": "2026-02-13"}
+    rows = parse_segments(xml.read_text(), filing, lab.read_text())
+    assert any(
+        r["metric_label"] == "Adjusted EBITDA"
+        and r["axis"] == BUSINESS
+        and r["member"].endswith(":MobilityMember")
+        and r["val"] == 7_899_000_000
+        for r in rows
+    )

@@ -12,8 +12,12 @@ def facts(ticker: str) -> list[dict]:
     result = []
     filings = {
         "2025-09-30": ("0001065280-25-000406", "10-Q", "2025-10-22"),
-        "2025-12-31": ("0001065280-26-000034", "10-K", "2026-01-23"),
         "2026-09-30": ("0001065280-26-000291", "10-Q", "2026-10-21"),
+        "2024-01-28": ("0001045810-24-000029", "10-K", "2024-02-21"),
+        "2026-01-25": ("0001045810-26-000021", "10-K", "2026-02-25"),
+        "2025-12-31": ("0001543151-26-000015", "10-K", "2026-02-13")
+        if ticker == "UBER"
+        else ("0001065280-26-000034", "10-K", "2026-01-23"),
         "2026-07-26": ("0001045810-26-000075", "10-Q", "2026-08-26"),
     }
     for xml in sorted(FIXTURES.glob(f"{ticker}-*_htm.xml")):
@@ -77,5 +81,9 @@ def test_filing_without_xbrl_makes_no_request() -> None:
 
     sec = AsyncMock()
     service = CompanyService(AsyncMock(), sec)
-    assert asyncio.run(service._instance_documents("1", {"isXBRL": 0}, labels=True)) == ("", None)
+    assert asyncio.run(service._instance_documents("1", {"isXBRL": 0}, labels=True)) == (
+        "",
+        None,
+        None,
+    )
     assert not sec.mock_calls
