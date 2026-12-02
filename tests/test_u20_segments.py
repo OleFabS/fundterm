@@ -189,6 +189,9 @@ def test_sec_cat_reportable_segments_reconcile():
         next(v["value"] for v in rows["Überleitung"]["values"] if v["end"] == "2026-09-30")
         == -1949000000
     )
+    assert (
+        next(v for v in rows["Überleitung"]["values"] if v["end"] == "2026-09-30")["parent"] is None
+    )
     assert not block["mismatches"]
 
 
