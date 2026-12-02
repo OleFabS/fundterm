@@ -917,13 +917,7 @@ def _merge_filings(
     rows = {
         name: row for name, row in rows.items() if any(value["value"] for value in row["values"])
     }
-    aliases = {
-        value["member"]: row["member"]
-        for row in rows.values()
-        if row["member"] != "reconciliation"
-        for value in row["values"]
-        if value["member"] is not None
-    }
+    aliases = {value["member"]: row["member"] for row in rows.values() for value in row["values"]}
     for row in rows.values():
         for value in row["values"]:
             value["parent"] = aliases.get(value["parent"])
