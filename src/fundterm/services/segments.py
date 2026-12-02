@@ -776,7 +776,9 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     )
 
 
-async def company_segments(company: CompanyService, ticker: str) -> dict:
+async def company_segments(
+    company: CompanyService, ticker: str, *, audit: dict | None = None
+) -> dict:
     match = await company.exact_match(ticker)
     cik = match["cik"]
 
@@ -808,15 +810,47 @@ async def company_segments(company: CompanyService, ticker: str) -> dict:
                 ):
                     continue
                 seen.add(accn)
-                xml, labels, presentation = await company._instance_documents(
-                    cik, filing, labels=True, presentation=True
-                )
+                try:
+                    xml, labels, presentation = await company._instance_documents(
+                        cik, filing, labels=True, presentation=True
+                    )
+                except SecError as error:
+                    if audit is None:
+                        raise
+                    audit.setdefault("failed_filings", []).append(
+                        {"accession": accn, "status": error.status}
+                    )
+                    continue
+                if audit is not None:
+                    if not xml:
+                        audit.setdefault("failed_filings", []).append({"accession": accn})
+                    elif "StatementBusinessSegmentsAxis" in xml:
+                        audit["tagged_segment_axis"] = True
                 if xml:
                     facts.extend(
                         await asyncio.to_thread(
                             parse_segments, xml, filing, labels, presentation, include_totals=True
                         )
                     )
+            if audit is not None:
+                fiscal_end = issuer.get("fiscal_year_end") or ""
+                consolidated = defaultdict(list)
+                for fact in facts:
+                    if fact["axis"] is None:
+                        consolidated[fact["metric"]].append(fact)
+                anchors = sorted(
+                    {
+                        (fact["start"], fact["end"])
+                        for series in consolidated.values()
+                        for fact in series
+                        if period(fact) == "annual"
+                    },
+                    reverse=True,
+                )
+                audit["consolidated"] = {
+                    metric: _series(series, fiscal_end, anchors)
+                    for metric, series in consolidated.items()
+                }
             blocks = await asyncio.to_thread(
                 build_segments, facts, issuer.get("fiscal_year_end") or ""
             )
@@ -828,6 +862,8 @@ async def company_segments(company: CompanyService, ticker: str) -> dict:
             raise
         result = {"version": SEGMENTS_VERSION, "blocks": blocks, "source": "SEC"}
         now = company.clock()
+        if audit is not None:
+            return {**result, "fetched_at": now, "stale": issuer["stale"]}
         await asyncio.to_thread(company.repo.put, "segments", cik, result, "SEC", now=now)
         return {**result, "fetched_at": now, "stale": issuer["stale"]}
 

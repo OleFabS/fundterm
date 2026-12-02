@@ -1,0 +1,178 @@
+"""Audit SEC segment blocks using a scratch copy of the fundterm database."""
+
+import argparse
+import asyncio
+import json
+from collections import Counter
+from itertools import combinations
+from pathlib import Path
+
+from fundterm.config import Config
+from fundterm.db.repo import Repository
+from fundterm.providers.sec.client import SecClient, SecError
+from fundterm.services.company import CompanyService
+from fundterm.services.segments import company_segments
+
+DEVELOPMENT = "NFLX UBER NVDA".split()
+COMPARISON = (
+    "AAPL MSFT AMZN GOOGL META TSLA AVGO AMD INTC QCOM ADBE CSCO COST PEP JPM CAT PFE DIS ASML TSM"
+).split()
+
+
+def cell(value):
+    return value["unit"], value["period"], value["end"]
+
+
+def differs(actual, expected):
+    return abs(actual - expected) > abs(expected) * 0.005
+
+
+def inspect_block(block, consolidated=()):
+    findings = []
+
+    def report(kind, key=None, difference=None, **details):
+        findings.append(dict(kind=kind, period=key, difference=difference, **details))
+
+    if block["warning"]:
+        if block["mismatches"]:
+            for value in block["mismatches"]:
+                report("warning", cell(value), value["difference"])
+        else:
+            report("warning")
+    rows = {row["member"]: {cell(value): value for value in row["values"]} for row in block["rows"]}
+    parents = {row["member"]: row["parent"] for row in block["rows"]}
+    totals = {cell(value): value for value in block["total"]["values"]}
+    company = {cell(value): value for value in consolidated}
+    periods = totals.keys() | {key for values in rows.values() for key in values}
+    for key in sorted(periods):
+        present = {member: values[key] for member, values in rows.items() if key in values}
+        value = totals.get(key)
+        if value and not present:
+            report("total_only", key, value["value"])
+        roots = {member: fact for member, fact in present.items() if parents[member] is None}
+        expected_roots = {
+            member
+            for member, values in rows.items()
+            if parents[member] is None
+            and any(unit == key[0] and cadence == key[1] for unit, cadence, _ in values)
+        }
+        if value and roots and expected_roots <= roots.keys():
+            actual = sum(fact["value"] for fact in roots.values())
+            if differs(actual, value["value"]):
+                report("total_difference", key, actual - value["value"])
+        for member, fact in present.items():
+            children = {name for name, parent in parents.items() if parent == member}
+            if children and children <= present.keys():
+                actual = sum(present[name]["value"] for name in children)
+                if differs(actual, fact["value"]):
+                    report("parent_difference", key, actual - fact["value"], member=member)
+        # A redundant subtotal at root level exposes overlapping layouts even without a total.
+        for member, fact in roots.items():
+            others = {
+                name: part
+                for name, part in roots.items()
+                if name != member and not set(part["accessions"]) & set(fact["accessions"])
+            }
+            if (
+                fact["value"]
+                and 2 <= len(others) <= 14
+                and any(
+                    sum(part["value"] for part in subset) == fact["value"]
+                    for size in range(2, len(others) + 1)
+                    for subset in combinations(others.values(), size)
+                )
+            ):
+                report("mixed_layout", key, 0, member=member)
+                break
+        if (
+            value
+            and block["fixed_member"]
+            and key in company
+            and value["value"] == company[key]["value"]
+            and value.get("member") != block["fixed_member"]
+        ):
+            report("fixed_total_equals_consolidated", key, 0)
+    return findings
+
+
+async def measure(database, identity_dir, tickers):
+    sec = SecClient(Config(identity_dir).read)
+    service = CompanyService(Repository(database), sec)
+    results = {}
+    try:
+        for ticker in tickers:
+            audit = {}
+            try:
+                payload = await company_segments(service, ticker, audit=audit)
+            except (SecError, LookupError) as error:
+                results[ticker] = {
+                    "error": type(error).__name__,
+                    "status": getattr(error, "status", None),
+                }
+                continue
+            blocks = payload["blocks"]
+            totals = audit.get("consolidated", {})
+            checked = []
+            for block in blocks:
+                metrics = {value["metric"] for row in block["rows"] for value in row["values"]}
+                consolidated = [value for metric in metrics for value in totals.get(metric, [])]
+                checked.append(
+                    {"title": block["title"], "findings": inspect_block(block, consolidated)}
+                )
+            results[ticker] = {
+                "clean": sum(not block["findings"] for block in checked),
+                "total": len(checked),
+                "tagged_segment_axis": audit.get("tagged_segment_axis", False),
+                "failed_filings": audit.get("failed_filings", []),
+                "blocks": checked,
+            }
+    finally:
+        await service.close()
+    return results
+
+
+def summarize(results):
+    return {
+        "clean": sum(result.get("clean", 0) for result in results.values()),
+        "total": sum(result.get("total", 0) for result in results.values()),
+        "tagged_without_block": [
+            ticker
+            for ticker, result in results.items()
+            if result.get("tagged_segment_axis") and result["total"] == 0
+        ],
+        "findings": dict(
+            Counter(
+                finding["kind"]
+                for result in results.values()
+                for block in result.get("blocks", [])
+                for finding in block["findings"]
+            )
+        ),
+        "companies": results,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-copy", required=True, type=Path)
+    parser.add_argument(
+        "--identity-dir", type=Path, default=Path.home() / "Library/Application Support/fundterm"
+    )
+    args = parser.parse_args()
+    if not args.db_copy.is_file():
+        parser.error("--db-copy must point to an existing scratch copy")
+    results = asyncio.run(measure(args.db_copy, args.identity_dir, DEVELOPMENT + COMPARISON))
+    print(
+        json.dumps(
+            {
+                group: summarize({ticker: results[ticker] for ticker in tickers})
+                for group, tickers in (("development", DEVELOPMENT), ("comparison", COMPARISON))
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
