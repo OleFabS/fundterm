@@ -78,10 +78,6 @@ function SegmentTable({ block, cadence, cik, latest }: {
               const detail = value && <>
                 {value.axis && <div>Achse: {value.axis}</div>}
                 {value.member && <div>Member: {value.member}</div>}
-                {value.parent && value.parent !== row.parent &&
-                  <div>Unterzeile von {block.rows.find(parent => parent.member === value.parent)?.label ?? value.parent}</div>}
-                {value.excluded_from_total && !row.label.endsWith(" (davon)") &&
-                  <div>Davon, ohne Anteil an der Summe</div>}
                 {value.fixed_member && <div>{value.fixed_axis}: {value.fixed_member}</div>}
                 {value.accessions.filter(Boolean).map(accession =>
                   <div key={accession}><a target="_blank" rel="noreferrer" href={

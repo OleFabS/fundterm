@@ -296,7 +296,7 @@ def test_nflx_rounded_dvd_is_too_imprecise_for_streaming_total():
     assert not _precise_enough([dvd], consolidated)
 
 
-def test_nflx_later_filing_replaces_older_quarterly_disclosure():
+def test_nflx_partial_annual_comparatives_keep_complete_quarterly_disclosure():
     raw = []
     for date, accn, form, filed in (
         ("20170331", "0001628280-17-003939", "10-Q", "2017-04-20"),
@@ -311,7 +311,14 @@ def test_nflx_later_filing_replaces_older_quarterly_disclosure():
             )
         )
     block = next(b for b in build_segments(raw, "1231") if b["title"] == "Umsatz nach Segment")
-    assert all(row["member"] != "nflx:DomesticDvdMember" for row in block["rows"])
+    dvd = next(row for row in block["rows"] if row["member"] == "nflx:DomesticDvdMember")
+    assert {v["end"]: v["value"] for v in dvd["values"] if v["period"] == "quarter"} == {
+        "2016-03-31": 144_747_000,
+        "2016-06-30": 138_732_000,
+        "2017-03-31": 120_394_000,
+        "2017-06-30": 114_737_000,
+    }
+    assert block["mismatches"] == []
 
 
 def test_restatement_drops_older_subtotal_when_components_replace_layout():
@@ -337,6 +344,32 @@ def test_restatement_drops_older_subtotal_when_components_replace_layout():
     assert rows["Rides"]["parent"] is None
     assert rows["Eats"]["parent"] is None
     assert block["total"]["values"] == []
+
+
+def test_reconciliation_skips_each_incomplete_quarter_of_the_same_layout():
+    from fundterm.services.segments import _complete
+
+    quarters = [
+        {
+            "unit": "USD",
+            "period": "quarter",
+            "start": f"2017-0{start}-01",
+            "end": f"2017-0{end}-{day}",
+            "fiscal_year": 2017,
+            "fiscal_quarter": q,
+        }
+        for q, start, end, day in ((1, 1, 3, 31), (2, 4, 6, 30), (3, 7, 9, 30))
+    ]
+    cells = {
+        (q["unit"], q["period"], q["start"], q["end"]): [
+            {**q, "row": row}
+            for row in (
+                ("domestic", "international", "dvd") if i == 2 else ("domestic", "international")
+            )
+        ]
+        for i, q in enumerate(quarters)
+    }
+    assert [_complete(cells, q) for q in quarters] == [False, False, True]
 
 
 def test_segment_rules_apply_to_custom_taxonomy():
@@ -369,6 +402,41 @@ def test_segment_rules_do_not_use_company_conditions():
                     for part in ast.walk(node)
                     if isinstance(part, ast.Constant) and isinstance(part.value, str)
                 )
+
+
+def test_parent_validation_reports_discrepancy_without_consolidated_total():
+    from fundterm.services.segments import _validate_hierarchy
+
+    def value(amount):
+        return dict(
+            unit="USD", period="quarter", start="2020-01-01", end="2020-03-31", value=amount
+        )
+
+    rows = {
+        "parent": dict(member="parent", parent=None, values=[value(-72)]),
+        "detail": dict(member="detail", parent="parent", values=[value(-124)]),
+    }
+    assert _validate_hierarchy(rows, [])[0]["difference"] == -52
+
+
+def test_parent_validation_hides_incomplete_detail_when_roots_reconcile():
+    from fundterm.services.segments import _validate_hierarchy
+
+    def value(amount):
+        return dict(
+            unit="USD", period="quarter", start="2020-01-01", end="2020-03-31", value=amount
+        )
+
+    rows = {
+        "parent": dict(member="parent", parent=None, values=[value(25)]),
+        "first": dict(member="first", parent="parent", values=[value(20)]),
+        "second": dict(member="second", parent="parent", values=[value(2)]),
+        "sibling": dict(member="sibling", parent=None, values=[value(5)]),
+    }
+    assert _validate_hierarchy(rows, [value(30)]) == []
+    assert not rows["first"]["values"]
+    assert not rows["second"]["values"]
+    assert rows["parent"]["values"][0]["value"] == 25
 
 
 def test_product_breakdown_includes_tagged_lease_revenue():
@@ -417,41 +485,26 @@ def test_segment_note_measure_transition_does_not_name_a_new_metric():
     assert {fact["metric"] for fact in facts} == {"operating_income"}
 
 
-def test_segment_layout_belongs_to_the_filing_reporting_each_period():
-    template = next(fact for fact in facts("NVDA") if fact["axis"] is None)
-    raw = []
-    for accession, filed, start, end, rows in (
-        ("first", "2024-05-01", "2024-01-01", "2024-03-31", {"Old": 60, "Other": 40}),
-        ("second", "2024-11-01", "2024-01-01", "2024-06-30", {"New": 60, "Other": 40}),
-        (
-            "second",
-            "2024-11-01",
-            "2024-07-01",
-            "2024-09-30",
-            {"New": 60, "Other": 40, "Child One": 35, "Child Two": 25},
-        ),
-    ):
-        for name, value in {"Total": 100, **rows}.items():
-            dimensionless = name == "Total"
-            raw.append(
-                {
-                    **template,
-                    "metric": "revenue",
-                    "axis": None if dimensionless else "us-gaap:StatementBusinessSegmentsAxis",
-                    "member": None if dimensionless else f"example:{name}",
-                    "label": name,
-                    "accn": accession,
-                    "form": "10-Q",
-                    "filed": filed,
-                    "start": start,
-                    "end": end,
-                    "val": value,
-                    "parents": ["example:New"] if name.startswith("Child") else [],
-                }
-            )
-    block = next(b for b in build_segments(raw, "1231") if b["title"] == "Umsatz nach Segment")
-    rows = {row["label"]: row for row in block["rows"]}
-    assert [v["end"] for v in rows["Old"]["values"]] == ["2024-03-31"]
-    assert [v["end"] for v in rows["New"]["values"]] == ["2024-09-30"]
-    assert rows["Child One"]["values"][0]["parent"] == "example:New"
-    assert all(v["end"] != "2024-06-30" for row in rows.values() for v in row["values"])
+def test_complete_older_layout_can_restore_a_custom_member():
+    from fundterm.services.segments import _latest_layout
+
+    def value(amount, filed):
+        return dict(
+            unit="USD",
+            start="2020-01-01",
+            end="2020-03-31",
+            val=amount,
+            filed=filed,
+            accn=filed,
+            form="10-Q",
+        )
+
+    old, new = "2020-05-01", "2021-05-01"
+    members = {
+        "harbor": [value(6, old), value(6, new)],
+        "orchard": [value(4, old)],
+    }
+    assert _latest_layout(members, [value(10, new)]) == {
+        "harbor": [value(6, old)],
+        "orchard": [value(4, old)],
+    }

@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 from fundterm.providers.sec.segments import parse_segments
@@ -156,74 +155,46 @@ def test_geographical_segments_complete_country_only_disclosure():
     assert not block["mismatches"]
 
 
-def sec_block(filing_name, accession, title, comparison, filed):
+def sec_block(filing_name, accession, title):
     folder = Path(__file__).parent / "fixtures/sec/u20"
     facts = parse_segments(
         (folder / f"{filing_name}_htm.xml").read_text(),
-        {"accessionNumber": accession, "form": "10-Q", "filingDate": filed},
+        {"accessionNumber": accession, "form": "10-Q", "filingDate": "2026-11-01"},
         (folder / f"{filing_name}_lab.xml").read_text(),
         (folder / f"{filing_name}_pre.xml").read_text(),
         include_totals=True,
     )
-    facts.extend(json.loads((folder / f"{comparison}-facts.json").read_text()))
     return next(block for block in build_segments(facts, "1231") if block["title"] == title)
 
 
 def test_sec_cat_reportable_segments_reconcile():
-    block = sec_block(
-        "cat-20260930", "cat-q3-2026", "Umsatz nach Segment", "cat-20240930", "2026-10-28"
-    )
+    block = sec_block("cat-20260930", "cat-q3-2026", "Umsatz nach Segment")
     rows = {row["label"]: row for row in block["rows"]}
     parent = "us-gaap:ReportableSegmentAggregationBeforeOtherOperatingSegmentMember"
-    assert {
-        row["label"]
-        for row in rows.values()
-        if any(v["end"] == "2026-09-30" and v["parent"] == parent for v in row["values"])
-    } == {
+    assert {row["label"] for row in rows.values() if row["parent"] == parent} == {
         "Construction Industries",
         "Power & Energy",
         "Resource Industries",
         "Financial Products",
     }
-    assert (
-        next(v["value"] for v in rows["Überleitung"]["values"] if v["end"] == "2026-09-30")
-        == -1949000000
-    )
+    assert rows["Überleitung"]["values"][0]["value"] == -1949000000
     assert not block["mismatches"]
 
 
 def test_sec_meta_us_is_a_subset():
-    block = sec_block(
-        "meta-20220930", "meta-q3-2022", "Umsatz nach Region", "meta-20230930", "2022-10-27"
-    )
+    block = sec_block("meta-20220930", "meta-q3-2022", "Umsatz nach Region")
     row = block["rows"][-1]
     assert row["label"] == "United States (davon)"
-    value = next(v for v in row["values"] if v["end"] == "2022-09-30")
-    assert value["value"] == 11290000000
-    assert value["accessions"] == ["0001326801-23-000103"]
-    assert value["excluded_from_total"]
+    assert row["values"][0]["value"] == 11290000000
     assert not block["mismatches"]
 
 
 def test_sec_tsla_product_layout_matches_the_numbers():
-    block = sec_block(
-        "tsla-20260930",
-        "tsla-q3-2026",
-        "Umsatz nach Produkt/Plattform",
-        "tsla-20250930",
-        "2026-10-22",
-    )
+    block = sec_block("tsla-20260930", "tsla-q3-2026", "Umsatz nach Produkt/Plattform")
     rows = {row["label"]: row for row in block["rows"]}
+    assert rows["Services And Other"]["parent"] is None
     assert (
-        next(v for v in rows["Services And Other"]["values"] if v["end"] == "2026-09-30")["parent"]
-        is None
-    )
-    assert (
-        next(
-            v
-            for v in rows["Energy Generation And Storage Sales"]["values"]
-            if v["end"] == "2026-09-30"
-        )["parent"]
+        rows["Energy Generation And Storage Sales"]["parent"]
         == rows["Energy Generation and Storage"]["member"]
     )
     assert not block["mismatches"]
@@ -252,40 +223,3 @@ def test_fixed_member_total_requires_rows_in_the_same_period():
     assert [(value["end"], value["value"]) for value in block["total"]["values"]] == [
         ("2026-09-30", 100)
     ]
-
-
-def test_region_excludes_country_when_reported_segments_form_the_geographic_rollup():
-    region = "srt:StatementGeographicalAxis"
-    block = next(
-        block
-        for block in build_segments(
-            [
-                example_fact("Total", 18_517, end="2026-10-24", start="2026-07-26"),
-                *[
-                    example_fact(label, value, axis, end="2026-10-24", start="2026-07-26", **extra)
-                    for label, value, axis, extra in (
-                        ("Americas", 11_506, BUSINESS, {}),
-                        ("Europe, Middle East, And Africa", 4_456, BUSINESS, {}),
-                        ("Asia Pacific, Japan, And China", 2_556, BUSINESS, {}),
-                        ("United States", 10_500, region, {"member": "country:US"}),
-                    )
-                ],
-            ]
-        )
-        if block["title"] == "Umsatz nach Region"
-    )
-    row = next(row for row in block["rows"] if row["member"] == "country:US")
-    assert row["values"][0]["excluded_from_total"]
-    assert not block["mismatches"]
-
-
-def test_all_zero_reported_reconciliation_is_omitted():
-    block = build_segments(
-        [
-            example_fact("Total", 100),
-            example_fact("Alpha", 60, BUSINESS),
-            example_fact("Beta", 40, BUSINESS),
-            example_fact("Corporate", 0, BUSINESS, member="srt:CorporateNonSegmentMember"),
-        ]
-    )[0]
-    assert all(row["member"] != "reconciliation" for row in block["rows"])

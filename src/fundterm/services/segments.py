@@ -21,7 +21,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 7
+SEGMENTS_VERSION = 6
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -34,21 +34,12 @@ def _segment_fact_rank(fact: dict) -> tuple:
     return filing_rank(fact), fact.get("operating_segments", False)
 
 
-def _series(
-    facts: list[dict],
-    fiscal_year_end: str,
-    anchors: list[tuple[str, str]],
-    layouts: dict[tuple, frozenset] | None = None,
-) -> list[dict]:
+def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, str]]) -> list[dict]:
     # Feed the selected facts through the Financials duration and subtraction rules.
     selected: dict[tuple[str, str, str], dict] = {}
     for fact in facts:
         key = fact["unit"], fact["start"], fact["end"]
-        previous = selected.get(key)
-        if previous is None or (_segment_fact_rank(fact), precision(fact.get("decimals"))) >= (
-            _segment_fact_rank(previous),
-            precision(previous.get("decimals")),
-        ):
+        if key not in selected or _segment_fact_rank(fact) >= _segment_fact_rank(selected[key]):
             selected[key] = fact
     units: dict[str, list[dict]] = defaultdict(list)
     for fact in selected.values():
@@ -66,23 +57,10 @@ def _series(
     values = [row for row in rows if row["period"] in {"annual", "quarter"}]
     if ltm:
         values.extend(ltm["values"])
-    output = []
     for row in values:
         derivation = row["derivation"]
         periods = derivation["periods"] if derivation else [(row["start"], row["end"])]
         sources = [selected[row["unit"], start, end] for start, end in periods]
-        if (
-            layouts is not None
-            and row["derived"]
-            and row["period"] == "quarter"
-            and len({fact["accn"] for fact in sources}) > 1
-        ):
-            memberships = {
-                layouts.get((fact["accn"], fact["unit"], fact["start"], fact["end"]))
-                for fact in sources
-            }
-            if len(memberships) != 1 or None in memberships:
-                continue
         source = sources[-1] if row["period"] == "ltm" else sources[0]
         row.update(
             tag=source["tag"],
@@ -96,8 +74,7 @@ def _series(
         )
         if derivation:
             derivation["tags"] = [fact["tag"] for fact in sources]
-        output.append(row)
-    return output
+    return values
 
 
 def _cell(value: dict) -> tuple:
@@ -195,7 +172,7 @@ def _hierarchy(
             if names <= values.keys()
             for key in set.intersection(*(set(values[name]) for name in names))
         ]
-        if not children.intersection(parents) and evidence and all(evidence):
+        if evidence and all(evidence):
             for child in sorted(children):
                 add(child, parent)
 
@@ -331,6 +308,187 @@ def _row_values(rows: list[dict]) -> dict[tuple, dict[str, float]]:
     return cells
 
 
+def _latest_layout(members: dict[str, list[dict]], totals: list[dict]) -> dict[str, list[dict]]:
+    layouts: dict[tuple, dict[tuple, dict[str, dict]]] = defaultdict(lambda: defaultdict(dict))
+    for name, series in members.items():
+        for fact in series:
+            key = fact["unit"], fact["start"], fact["end"]
+            layouts[key][filing_rank(fact)][name] = fact
+    consolidated = {}
+    for fact in sorted(totals, key=filing_rank):
+        consolidated[fact["unit"], fact["start"], fact["end"]] = fact["val"]
+
+    latest = {}
+    for key, filings in layouts.items():
+        newest = max(filings)
+        current = filings[newest]
+        total = consolidated.get(key)
+        if total is not None and not _close(sum(fact["val"] for fact in current.values()), total):
+            for rank in sorted(filings, reverse=True):
+                earlier = filings[rank]
+                if (
+                    current.keys() < earlier.keys()
+                    and all(fact["val"] == earlier[name]["val"] for name, fact in current.items())
+                    and _close(sum(fact["val"] for fact in earlier.values()), total)
+                ):
+                    newest = rank
+                    break
+        latest[key] = newest
+
+    return {
+        name: selected
+        for name, series in members.items()
+        if (
+            selected := [
+                fact
+                for fact in series
+                if filing_rank(fact) == latest[fact["unit"], fact["start"], fact["end"]]
+            ]
+        )
+    }
+
+
+def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
+    # Comparative restatements can replace an entire layout while leaving
+    # older facts in the history. Keep older layouts in periods where the
+    # newer filing has no complete partition.
+    latest: dict[tuple, list[tuple[str, dict]]] = defaultdict(list)
+    for name, row in rows.items():
+        if row["parent"] is None:
+            for value in row["values"]:
+                latest[_cell(value)].append((name, value))
+    superseded: dict[str, set[tuple]] = defaultdict(set)
+    for total_value in total:
+        key = _cell(total_value)
+        same_period = latest.get(key, [])
+        if len(same_period) < 3 or _close(
+            sum(value["value"] for _, value in same_period), total_value["value"]
+        ):
+            continue
+        filed = max(value["filed"] or "" for _, value in same_period)
+        recent = [(name, value) for name, value in same_period if value["filed"] == filed]
+        if len(recent) < 2 or not _close(
+            sum(value["value"] for _, value in recent), total_value["value"]
+        ):
+            continue
+        recent_names = {name for name, _ in recent}
+        for name, _ in same_period:
+            if name not in recent_names:
+                superseded[name].add(key)
+    # An annual restatement can also invalidate a quarter derived from
+    # a different breakdown of the prior nine months.
+    annual_changes = {
+        (unit, start, end)
+        for keys in superseded.values()
+        for unit, period_kind, start, end in keys
+        if period_kind == "annual"
+    }
+    for name, row in list(rows.items()):
+        keys = superseded.get(name, set())
+        if row["parent"] is None:
+            row["values"] = [
+                value
+                for value in row["values"]
+                if _cell(value) not in keys
+                and not any(
+                    (value["unit"], start, end) in annual_changes
+                    for start, end in (value["derivation"] or {}).get("periods", [])
+                )
+            ]
+        if not row["values"] and not any(
+            child["parent"] == row["member"] for child in rows.values()
+        ):
+            del rows[name]
+
+
+def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
+    key = _cell(reference)
+    current = cells.get(key, [])
+    if not current:
+        return False
+    years = {"annual": 1, "quarter": 4}
+    cadence = years.get(reference["period"])
+    year = reference["fiscal_year"]
+    if reference["period"] == "ltm":
+        # A rolling period has no adjacent LTM column. Its constituent
+        # fiscal year and current quarter tell us which rows are expected.
+        expected = {
+            value["row"]
+            for other in cells.values()
+            for value in other
+            if value["unit"] == reference["unit"]
+            and (
+                (value["period"] == "quarter" and value["end"] == reference["end"])
+                or (
+                    value["period"] == "annual"
+                    and reference["start"] <= value["end"] <= reference["end"]
+                )
+            )
+        }
+        return expected <= {value["row"] for value in current}
+    if not cadence or year is None:
+        return True
+
+    def index(value: dict) -> int:
+        return value["fiscal_year"] * cadence + (value.get("fiscal_quarter") or 0)
+
+    neighbors = set()
+    current_names = {value["row"] for value in current}
+    for other in cells.values():
+        comparison = other[0]
+        if (
+            reference["period"] == "quarter"
+            and comparison["unit"] == reference["unit"]
+            and comparison["period"] in {"quarter", "annual"}
+            and comparison["fiscal_year"] == year
+        ):
+            other_names = {value["row"] for value in other}
+            if current_names < other_names:
+                return False
+        for value in other:
+            if (
+                value["unit"] == reference["unit"]
+                and value["period"] == reference["period"]
+                and value["fiscal_year"] is not None
+                and abs(index(value) - index(reference)) == 1
+            ):
+                neighbors.add(value["row"])
+    return neighbors <= current_names
+
+
+def _validate_hierarchy(rows: dict[str, dict], total: list[dict]) -> list[dict]:
+    children: dict[str, list[dict]] = defaultdict(list)
+    cells = {
+        row["member"]: {_cell(value): value for value in row["values"]} for row in rows.values()
+    }
+    for row in rows.values():
+        if row["parent"]:
+            children[row["parent"]].append(row)
+    totals = {_cell(value): value["value"] for value in total}
+    mismatches = []
+    for parent, group in children.items():
+        parent_cells = cells[parent]
+        common = set(parent_cells).intersection(*(cells[row["member"]] for row in group))
+        invalid = []
+        for key in sorted(common):
+            target = parent_cells[key]
+            summed = sum(cells[row["member"]][key]["value"] for row in group)
+            if summed != target["value"]:
+                invalid.append((key, target, summed - target["value"]))
+        for key, target, difference in invalid:
+            roots_total = sum(
+                cells[row["member"]].get(key, {}).get("value", 0)
+                for row in rows.values()
+                if row["parent"] is None
+            )
+            if key in totals and _close(roots_total, totals[key]):
+                for row in group:
+                    row["values"] = [value for value in row["values"] if _cell(value) != key]
+            else:
+                mismatches.append({**target, "difference": difference})
+    return mismatches
+
+
 def _reconcile(
     rows: dict[str, dict],
     total: list[dict],
@@ -351,7 +509,7 @@ def _reconcile(
     mismatches = []
     for value in total:
         key = _cell(value)
-        if key not in cells:
+        if not _complete(cells, value):
             continue
         parts = cells[key]
         summed = sum(part["value"] for part in parts)
@@ -370,8 +528,9 @@ def _reconcile(
             and _close(summed + reversed_total, target)
         ):
             adjustment_total = reversed_total
-        accepted_adjustments = adjustments and _close(summed + adjustment_total, target)
-        if accepted_adjustments:
+        if adjustments and (
+            segment_revenue or (result and _close(summed + adjustment_total, target))
+        ):
             adjustment = adjustments[0]
             if len(adjustments) > 1 or adjustment["value"] != adjustment_total:
                 adjustment = {
@@ -385,7 +544,7 @@ def _reconcile(
                 }
             accepted.append(adjustment)
             summed += adjustment_total
-        if summed != target and (result or (segment_revenue and not accepted_adjustments)):
+        if summed != target and (result or (segment_revenue and not adjustments)):
             derived.append(
                 {
                     **value,
@@ -487,21 +646,15 @@ def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
     for row in rows.values():
         by_parent[row["parent"]].append(row)
 
-    seen = set()
-
     def visit(parent: str | None) -> Iterator[dict]:
         group = sorted(by_parent[parent], key=lambda row: row["label"])
         for row in sorted(
             group, key=lambda row: (not row.get("excluded_from_total"), _latest(row)), reverse=True
         ):
-            if row["member"] not in seen:
-                seen.add(row["member"])
-                yield row
-                yield from visit(row["member"])
+            yield row
+            yield from visit(row["member"])
 
-    ordered = list(visit(None))
-    ordered.extend(row for row in rows.values() if row["member"] not in seen)
-    return ordered
+    return list(visit(None))
 
 
 def _complete_geography(groups: dict, totals: list[dict]) -> None:
@@ -579,9 +732,7 @@ def _complete_geography(groups: dict, totals: list[dict]) -> None:
                     break
 
 
-def _filing_blocks(
-    facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, str]]
-) -> list[dict]:
+def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     totals: dict[str, list[dict]] = defaultdict(list)
     groups: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for fact in facts:
@@ -592,6 +743,15 @@ def _filing_blocks(
             fixed = _name(fact["fixed_label"]) if fact["fixed_member"] else None
             groups[metric, axis, fact["fixed_axis"], fixed][_name(fact["label"])].append(fact)
     _complete_geography(groups, totals["revenue"])
+    anchors = sorted(
+        {
+            (fact["start"], fact["end"])
+            for fact in facts
+            if fact["axis"] is None and period(fact) == "annual"
+        }
+        or {(fact["start"], fact["end"]) for fact in facts if period(fact) == "annual"},
+        reverse=True,
+    )
     blocks = []
     singles = set()
     business: dict[str, list[dict]] = defaultdict(list)
@@ -600,7 +760,12 @@ def _filing_blocks(
     ):
         if fixed and (metric, axis) in singles:
             continue
-        members = _merge_member_labels(members)
+        raw_members = _merge_member_labels(members)
+        members = (
+            _latest_layout(raw_members, totals[metric] if AXES[axis] == "business" else [])
+            if AXES[axis] != "region"
+            else raw_members
+        )
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
@@ -616,7 +781,6 @@ def _filing_blocks(
         total = consolidated
         total_member = None
         total_label = "Konzern gesamt"
-        fixed_total_facts: list[dict] = []
         if fixed:
             fixed_groups = groups.get((metric, fixed_axis, None, None), {})
             fixed_facts = [
@@ -699,9 +863,8 @@ def _filing_blocks(
             values = _without_imprecise_q4(
                 _series(series, fiscal_year_end, anchors), consolidated_cells
             )
-            if not any(fact["val"] for fact in series) or (
-                values
-                and all(total_by_cell.get(_cell(value)) == value["value"] for value in values)
+            if not any(value["value"] for value in values) or all(
+                total_by_cell.get(_cell(value)) == value["value"] for value in values
             ):
                 continue
             latest = max(series, key=filing_rank)
@@ -743,7 +906,8 @@ def _filing_blocks(
                 ),
             ]
         for block_title, partition in partitions:
-            block_total = total
+            if AXES[axis] == "region" and not fixed:
+                _remove_superseded_layouts(partition, total)
             if metric == "revenue" and AXES[axis] == "product":
                 partition = _without_residuals(partition, total)
                 segment_cells = _row_values(business[metric])
@@ -760,35 +924,28 @@ def _filing_blocks(
                         ]
                     )
                 }
-                block_total = [value for value in total if _cell(value) not in duplicate]
+                total = [value for value in total if _cell(value) not in duplicate]
             if not fixed and AXES[axis] == "business":
                 business[metric].extend(partition.values())
+            total = _without_incomplete_ltm(partition, total)
+            hierarchy_mismatches = _validate_hierarchy(partition, total)
             if metric == "revenue":
-                _mark_subsets(partition, block_total, active_members)
+                _mark_subsets(partition, total, active_members)
             accepted, bridge, mismatches = _reconcile(
                 partition,
-                block_total,
+                total,
                 corporate,
                 result,
                 metric == "revenue" and AXES[axis] == "business",
             )
             periods = Counter(_cell(value) for row in partition.values() for value in row["values"])
             if accepted and corporate:
-                periods.update(_cell(value) for value in accepted if value["value"])
-            if not partition or (fixed and len(partition) < 2):
+                periods.update(map(_cell, accepted))
+            if max(periods.values(), default=0) < 2:
                 continue
-            if (
-                not fixed
-                and any(
-                    other[0] == metric and other[1] == axis and other[2] is not None
-                    for other in groups
-                )
-                and max(periods.values(), default=0) < 2
-            ):
-                continue
-            if not fixed and max(periods.values(), default=0) >= 2:
+            if not fixed:
                 singles.add((metric, axis))
-            if any(value["value"] for value in chain(accepted, bridge)):
+            if accepted or bridge:
                 partition["bridge"] = {
                     "member": "reconciliation",
                     "label": "Überleitung",
@@ -798,20 +955,15 @@ def _filing_blocks(
             visible_periods = {
                 _cell(value) for row in partition.values() for value in row["values"]
             }
-            visible_total = [value for value in block_total if _cell(value) in visible_periods]
+            visible_total = [value for value in total if _cell(value) in visible_periods]
             blocks.append(
                 {
                     "tag": newest["tag"],
-                    "metric": metric,
                     "axis": axis,
                     "fixed_axis": fixed_axis,
                     "fixed_member": newest["fixed_member"],
                     "title": block_title,
                     "rows": _ordered_rows(partition),
-                    "raw_rows": {
-                        name: active_members[name] for name in partition if name in active_members
-                    },
-                    "raw_total": fixed_total_facts if fixed else raw_total,
                     "total": {
                         "member": total_member,
                         "label": total_label,
@@ -819,157 +971,14 @@ def _filing_blocks(
                     },
                     "warning": "Mehr als 14 Member; Aufteilungen wurden nicht geprüft."
                     if oversized
+                    else "Eine Oberzeile weicht von der Summe ihrer Unterzeilen ab."
+                    if hierarchy_mismatches
                     else WARNING
                     if mismatches
                     else None,
-                    "mismatches": mismatches,
+                    "mismatches": [*mismatches, *hierarchy_mismatches],
                 }
             )
-    return blocks
-
-
-def _merge_filings(
-    history: list[dict], fiscal_year_end: str, anchors: list[tuple[str, str]]
-) -> dict | None:
-    owners = {
-        _cell(value): index
-        for index, block in enumerate(history)
-        for row in block["rows"]
-        for value in row["values"]
-        if value["period"] != "ltm"
-    }
-    rows: dict[str, dict] = {}
-    totals: list[dict] = []
-    mismatches: list[dict] = []
-    warning = None
-    for index, block in enumerate(history):
-        selected = {key for key, owner in owners.items() if owner == index}
-        if not selected:
-            continue
-        totals.extend(value for value in block["total"]["values"] if _cell(value) in selected)
-        mismatches.extend(value for value in block["mismatches"] if _cell(value) in selected)
-        if block["warning"] and block["warning"] != WARNING:
-            warning = block["warning"]
-        for row in block["rows"]:
-            values = [
-                {
-                    **value,
-                    "parent": row["parent"],
-                    "excluded_from_total": row.get("excluded_from_total", False),
-                }
-                for value in row["values"]
-                if _cell(value) in selected
-            ]
-            if not values:
-                continue
-            name = _name(row["label"].removesuffix(" (davon)"))
-            previous = rows.get(name, {})
-            rows[name] = {**row, "values": [*previous.get("values", []), *values]}
-    layouts = {}
-    raw_owners = {}
-    for block in history:
-        members_by_duration = defaultdict(set)
-        for series in block["raw_rows"].values():
-            for fact in series:
-                duration = fact["unit"], fact["start"], fact["end"]
-                members_by_duration[(fact["accn"], *duration)].add(fact["member"])
-                raw_owners[duration] = fact["accn"]
-        layouts.update({key: frozenset(names) for key, names in members_by_duration.items()})
-    raw_rows: dict[str, list[dict]] = defaultdict(list)
-    raw_totals: list[dict] = []
-    for block in history:
-        for name, series in block["raw_rows"].items():
-            raw_rows[name].extend(
-                fact
-                for fact in series
-                if raw_owners[fact["unit"], fact["start"], fact["end"]] == fact["accn"]
-            )
-        raw_totals.extend(
-            fact
-            for fact in block["raw_total"]
-            if raw_owners.get((fact["unit"], fact["start"], fact["end"])) == fact["accn"]
-        )
-    additional_totals = {
-        _cell(value): value
-        for value in _series(raw_totals, fiscal_year_end, anchors, layouts)
-        if value["derived"] and _cell(value) not in owners
-    }
-    relationships = {
-        (fact["accn"], name): (row["parent"], row.get("excluded_from_total", False))
-        for block in history
-        for row in block["rows"]
-        if (name := _name(row["label"].removesuffix(" (davon)"))) in block["raw_rows"]
-        for fact in block["raw_rows"][name][:1]
-    }
-    for name, series in raw_rows.items():
-        name = _name(name)
-        if name not in rows:
-            continue
-        row = rows[name]
-        for value in _without_imprecise_q4(
-            _series(series, fiscal_year_end, anchors, layouts), additional_totals
-        ):
-            if value["derived"] and _cell(value) not in owners:
-                parent, excluded = relationships.get((value["accessions"][0], name), (None, False))
-                row["values"].append({**value, "parent": parent, "excluded_from_total": excluded})
-    visible = {_cell(value) for row in rows.values() for value in row["values"]}
-    totals.extend(value for key, value in additional_totals.items() if key in visible)
-    rows = {
-        name: row for name, row in rows.items() if any(value["value"] for value in row["values"])
-    }
-    aliases = {value["member"]: row["member"] for row in rows.values() for value in row["values"]}
-    for row in rows.values():
-        for value in row["values"]:
-            value["parent"] = aliases.get(value["parent"])
-        parents = {value["parent"] for value in row["values"]}
-        row["parent"] = next(iter(parents)) if len(parents) == 1 else None
-        row["excluded_from_total"] = all(value["excluded_from_total"] for value in row["values"])
-        if not row["excluded_from_total"]:
-            row["label"] = row["label"].removesuffix(" (davon)")
-    totals = _without_incomplete_ltm(rows, totals)
-    visible = {_cell(value) for row in rows.values() for value in row["values"]}
-    totals = [value for value in totals if _cell(value) in visible]
-    latest = history[-1]
-    return {
-        **{
-            key: value
-            for key, value in latest.items()
-            if key not in {"raw_rows", "raw_total", "metric"}
-        },
-        "rows": _ordered_rows(rows),
-        "total": {**latest["total"], "values": totals},
-        "mismatches": mismatches,
-        "warning": warning or (WARNING if mismatches else None),
-    }
-
-
-def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
-    anchors = sorted(
-        {
-            (fact["start"], fact["end"])
-            for fact in facts
-            if fact["axis"] is None and period(fact) == "annual"
-        }
-        or {(fact["start"], fact["end"]) for fact in facts if period(fact) == "annual"},
-        reverse=True,
-    )
-    filings = defaultdict(list)
-    for fact in facts:
-        filings[fact["accn"]].append(fact)
-
-    histories: dict[tuple, list[dict]] = defaultdict(list)
-    for filing in sorted(
-        filings.values(), key=lambda filing: (filing[0]["filed"] or "", filing[0]["accn"])
-    ):
-        for block in _filing_blocks(filing, fiscal_year_end, anchors):
-            key = block["metric"], block["axis"], block["fixed_axis"], block["title"]
-            histories[key].append(block)
-
-    blocks = [
-        merged
-        for history in histories.values()
-        if (merged := _merge_filings(history, fiscal_year_end, anchors)) is not None
-    ]
     order = (*TITLES.values(), "Umsatz nach Land", "Betriebsergebnis nach Segment")
     return sorted(
         blocks,
