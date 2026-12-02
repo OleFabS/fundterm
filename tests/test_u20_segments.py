@@ -1,0 +1,70 @@
+from fundterm.services.segments import build_segments
+
+BUSINESS = "us-gaap:StatementBusinessSegmentsAxis"
+PRODUCT = "srt:ProductOrServiceAxis"
+
+
+def example_fact(label, amount, axis=None, **extra):
+    return {
+        "metric": "revenue",
+        "axis": axis,
+        "fixed_axis": None,
+        "fixed_member": None,
+        "fixed_label": None,
+        "member": f"example:{label}Member" if axis else None,
+        "label": label,
+        "unit": "USD",
+        "val": amount,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "filed": "2026-11-01",
+        "form": "10-Q",
+        "accn": "example",
+        "tag": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+        **extra,
+    }
+
+
+def test_segment_subtotal_and_derived_reconciliation():
+    block = build_segments(
+        [
+            example_fact("Total", 90),
+            example_fact("Group", 100, BUSINESS),
+            example_fact("Alpha", 55, BUSINESS),
+            example_fact("Beta", 45, BUSINESS),
+        ]
+    )[0]
+    rows = {row["label"]: row for row in block["rows"]}
+    assert rows["Alpha"]["parent"] == rows["Group"]["member"]
+    assert rows["Beta"]["parent"] == rows["Group"]["member"]
+    adjustment = rows["Überleitung"]["values"][0]
+    assert adjustment["value"] == -10
+    assert adjustment["derived"]
+    assert not block["mismatches"]
+
+
+def test_product_difference_is_not_a_derived_reconciliation():
+    block = build_segments(
+        [
+            example_fact("Total", 90),
+            example_fact("Alpha", 55, PRODUCT),
+            example_fact("Beta", 45, PRODUCT),
+        ]
+    )[0]
+    assert all(row["label"] != "Überleitung" for row in block["rows"])
+    assert block["mismatches"][0]["difference"] == 10
+
+
+def test_segment_reconciliation_combines_reported_adjustments():
+    block = build_segments(
+        [
+            example_fact("Total", 90),
+            example_fact("Alpha", 55, BUSINESS),
+            example_fact("Beta", 45, BUSINESS),
+            example_fact("Eliminations", -12, BUSINESS, member="srt:IntersegmentEliminationMember"),
+            example_fact("Corporate", 2, BUSINESS, member="srt:CorporateNonSegmentMember"),
+        ]
+    )[0]
+    adjustment = next(row for row in block["rows"] if row["label"] == "Überleitung")["values"][0]
+    assert adjustment["value"] == -10
+    assert not adjustment.get("derived")

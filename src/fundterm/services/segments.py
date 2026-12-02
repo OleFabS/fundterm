@@ -472,14 +472,20 @@ def _validate_hierarchy(rows: dict[str, dict], total: list[dict]) -> list[dict]:
 
 
 def _reconcile(
-    rows: dict[str, dict], total: list[dict], corporate: list[dict], result: bool
+    rows: dict[str, dict],
+    total: list[dict],
+    corporate: list[dict],
+    result: bool,
+    segment_revenue: bool = False,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     cells: dict[tuple, list[dict]] = defaultdict(list)
     for name, row in rows.items():
         if row["parent"] is None:
             for value in row["values"]:
                 cells[_cell(value)].append({**value, "row": name})
-    reported = {_cell(value): value for value in corporate}
+    reported: dict[tuple, list[dict]] = defaultdict(list)
+    for value in corporate:
+        reported[_cell(value)].append(value)
     accepted = []
     derived = []
     mismatches = []
@@ -490,11 +496,25 @@ def _reconcile(
         parts = cells[key]
         summed = sum(part["value"] for part in parts)
         target = value["value"]
-        adjustment = reported.get(key)
-        if result and adjustment and _close(summed + adjustment["value"], target):
+        adjustments = reported[key]
+        adjustment_total = sum(part["value"] for part in adjustments)
+        if adjustments and (
+            segment_revenue or (result and _close(summed + adjustment_total, target))
+        ):
+            adjustment = adjustments[0]
+            if len(adjustments) > 1:
+                adjustment = {
+                    **adjustment,
+                    "value": adjustment_total,
+                    "accessions": list(
+                        dict.fromkeys(
+                            accession for part in adjustments for accession in part["accessions"]
+                        )
+                    ),
+                }
             accepted.append(adjustment)
-            summed += adjustment["value"]
-        elif result and summed != target:
+            summed += adjustment_total
+        if summed != target and (result or (segment_revenue and not adjustments)):
             derived.append(
                 {
                     **value,
@@ -660,7 +680,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             total_label = f"{newest['fixed_label']} gesamt"
             title += f" · {newest['fixed_label']}"
         rows = {}
-        corporate = None
+        corporate = []
         for name, series in members.items():
             values = _without_imprecise_q4(
                 _series(series, fiscal_year_end, anchors), consolidated_cells
@@ -676,8 +696,11 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 "values": values,
                 "parent": None,
             }
-            if latest["member"].endswith(":CorporateNonSegmentMember"):
-                corporate = row
+            if latest["member"].split(":")[-1] in {
+                "CorporateNonSegmentMember",
+                "IntersegmentEliminationMember",
+            }:
+                corporate.extend(values)
             else:
                 rows[name] = row
         active_members = {name: members[name] for name in rows}
@@ -728,7 +751,11 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 business[metric].extend(partition.values())
             hierarchy_mismatches = _validate_hierarchy(partition, total)
             accepted, bridge, mismatches = _reconcile(
-                partition, total, corporate["values"] if corporate else [], result
+                partition,
+                total,
+                corporate,
+                result,
+                metric == "revenue" and AXES[axis] == "business",
             )
             periods = Counter(_cell(value) for row in partition.values() for value in row["values"])
             if accepted and corporate:

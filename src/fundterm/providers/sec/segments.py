@@ -168,7 +168,10 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str,
                 if axis == CONSOLIDATION and member.endswith(":OperatingSegmentsMember"):
                     operating_segments = True
                     continue
-                if axis == CONSOLIDATION and member.endswith(":CorporateNonSegmentMember"):
+                if axis == CONSOLIDATION and member.split(":")[-1] in {
+                    "CorporateNonSegmentMember",
+                    "IntersegmentEliminationMember",
+                }:
                     axis = "us-gaap:StatementBusinessSegmentsAxis"
                 if axis not in AXES or axis in axes:
                     return None
