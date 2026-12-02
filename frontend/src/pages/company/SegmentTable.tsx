@@ -54,7 +54,7 @@ function SegmentTable({ block, cadence, cik, latest }: {
         cells.set(key, value);
       }
       byUnit.set(value.unit, cells);
-      columns.set(key, value);
+      if (row !== block.total) columns.set(key, value);
     }
     const units = byUnit.size ? [...byUnit.entries()] : [["", new Map<string, SegmentValue>()] as const];
     return units.map(([unit, cells]) => ({ row, unit, cells }));

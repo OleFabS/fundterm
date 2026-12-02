@@ -1,0 +1,88 @@
+<xbrl
+  xml:lang="en-US"
+  xmlns="http://www.xbrl.org/2003/instance"
+  xmlns:country="http://xbrl.sec.gov/country/2020-01-31"
+  xmlns:dei="http://xbrl.sec.gov/dei/2020-01-31"
+  xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+  xmlns:link="http://www.xbrl.org/2003/linkbase"
+  xmlns:srt="http://fasb.org/srt/2020-01-31"
+  xmlns:uber="http://www.uber.com/20200930"
+  xmlns:us-gaap="http://fasb.org/us-gaap/2020-01-31"
+  xmlns:utr="http://www.xbrl.org/2009/utr"
+  xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="i68f1b573078d487db61a794ba848e4b9_D20190701-20190930">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</ns1:explicitMember>
+                <ns1:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:MobilityMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2019-07-01</ns0:startDate>
+            <ns0:endDate>2019-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="if5360a4b3ba44dab8339f2d0e2906e41_D20190701-20190930">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</ns1:explicitMember>
+                <ns1:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:DeliveryMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2019-07-01</ns0:startDate>
+            <ns0:endDate>2019-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="i535ce66fc4594211a05dda37f7bcf8d2_D20190701-20190930">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</ns1:explicitMember>
+                <ns1:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2019-07-01</ns0:startDate>
+            <ns0:endDate>2019-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="ia417f714be8949199d2f0b4614ed8695_D20190701-20190930">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</ns1:explicitMember>
+                <ns1:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2019-07-01</ns0:startDate>
+            <ns0:endDate>2019-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="i6f52a799441f4082a7c7475a6af08d46_D20190701-20190930">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</ns1:explicitMember>
+                <ns1:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">us-gaap:AllOtherSegmentsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2019-07-01</ns0:startDate>
+            <ns0:endDate>2019-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:unit xmlns:ns0="http://www.xbrl.org/2003/instance" id="usd">
+        <ns0:measure>iso4217:USD</ns0:measure>
+    </ns0:unit>
+<ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization xmlns:ns0="http://www.uber.com/20200930" contextRef="i68f1b573078d487db61a794ba848e4b9_D20190701-20190930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdiZDRkMDc4ODAwMzRlNDM4YTVmOTdmZDNjZjNjMGFmL3NlYzo3YmQ0ZDA3ODgwMDM0ZTQzOGE1Zjk3ZmQzY2YzYzBhZl84Mi9mcmFnOmU2Y2E3NzI1ZTI5NjRiYTNhMjdkZjQ0YTQ5Yzg3M2JiL3RhYmxlOjcxMmFiNDdlMzE1YzRiNmJiODU0OWJjMWQ2MGRmNGY0L3RhYmxlcmFuZ2U6NzEyYWI0N2UzMTVjNGI2YmI4NTQ5YmMxZDYwZGY0ZjRfMy0yLTEtMS0w_5cbb8998-968d-4295-8b29-4ffb1c6bc20d" unitRef="usd">631000000</ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization>
+<ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization xmlns:ns0="http://www.uber.com/20200930" contextRef="if5360a4b3ba44dab8339f2d0e2906e41_D20190701-20190930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdiZDRkMDc4ODAwMzRlNDM4YTVmOTdmZDNjZjNjMGFmL3NlYzo3YmQ0ZDA3ODgwMDM0ZTQzOGE1Zjk3ZmQzY2YzYzBhZl84Mi9mcmFnOmU2Y2E3NzI1ZTI5NjRiYTNhMjdkZjQ0YTQ5Yzg3M2JiL3RhYmxlOjcxMmFiNDdlMzE1YzRiNmJiODU0OWJjMWQ2MGRmNGY0L3RhYmxlcmFuZ2U6NzEyYWI0N2UzMTVjNGI2YmI4NTQ5YmMxZDYwZGY0ZjRfNC0yLTEtMS0w_c242bae6-1e21-4d72-9e43-3aa0797ac784" unitRef="usd">-316000000</ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization>
+<ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization xmlns:ns0="http://www.uber.com/20200930" contextRef="i535ce66fc4594211a05dda37f7bcf8d2_D20190701-20190930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdiZDRkMDc4ODAwMzRlNDM4YTVmOTdmZDNjZjNjMGFmL3NlYzo3YmQ0ZDA3ODgwMDM0ZTQzOGE1Zjk3ZmQzY2YzYzBhZl84Mi9mcmFnOmU2Y2E3NzI1ZTI5NjRiYTNhMjdkZjQ0YTQ5Yzg3M2JiL3RhYmxlOjcxMmFiNDdlMzE1YzRiNmJiODU0OWJjMWQ2MGRmNGY0L3RhYmxlcmFuZ2U6NzEyYWI0N2UzMTVjNGI2YmI4NTQ5YmMxZDYwZGY0ZjRfNS0yLTEtMS0w_2cbe1051-c812-4527-a46d-522c3e90dba1" unitRef="usd">-81000000</ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization>
+<ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization xmlns:ns0="http://www.uber.com/20200930" contextRef="ia417f714be8949199d2f0b4614ed8695_D20190701-20190930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdiZDRkMDc4ODAwMzRlNDM4YTVmOTdmZDNjZjNjMGFmL3NlYzo3YmQ0ZDA3ODgwMDM0ZTQzOGE1Zjk3ZmQzY2YzYzBhZl84Mi9mcmFnOmU2Y2E3NzI1ZTI5NjRiYTNhMjdkZjQ0YTQ5Yzg3M2JiL3RhYmxlOjcxMmFiNDdlMzE1YzRiNmJiODU0OWJjMWQ2MGRmNGY0L3RhYmxlcmFuZ2U6NzEyYWI0N2UzMTVjNGI2YmI4NTQ5YmMxZDYwZGY0ZjRfNi0yLTEtMS0w_d913ece9-5e44-459e-ae6b-73683dd9de32" unitRef="usd">-124000000</ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization>
+<ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization xmlns:ns0="http://www.uber.com/20200930" contextRef="i6f52a799441f4082a7c7475a6af08d46_D20190701-20190930" decimals="-6" id="id3VybDovL2RvY3MudjEvZG9jOjdiZDRkMDc4ODAwMzRlNDM4YTVmOTdmZDNjZjNjMGFmL3NlYzo3YmQ0ZDA3ODgwMDM0ZTQzOGE1Zjk3ZmQzY2YzYzBhZl84Mi9mcmFnOmU2Y2E3NzI1ZTI5NjRiYTNhMjdkZjQ0YTQ5Yzg3M2JiL3RhYmxlOjcxMmFiNDdlMzE1YzRiNmJiODU0OWJjMWQ2MGRmNGY0L3RhYmxlcmFuZ2U6NzEyYWI0N2UzMTVjNGI2YmI4NTQ5YmMxZDYwZGY0ZjRfNy0yLTEtMS0w_bb9ea743-ead9-4ab3-8cf8-bf261c99fc35" unitRef="usd">-72000000</ns0:AdjustedEarningsBeforeInterestTaxesDepreciationandAmortization>
+</xbrl>

@@ -20,7 +20,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 4
+SEGMENTS_VERSION = 5
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -330,36 +330,6 @@ def _latest_layout(members: dict[str, list[dict]], totals: list[dict]) -> dict[s
     }
 
 
-def _historical_parents(
-    raw: dict[str, list[dict]], current: dict[str, list[dict]]
-) -> dict[str, tuple[str, str]]:
-    """Recognize a reported subtotal whose restatement lists its components."""
-
-    def periods(series: list[dict]) -> dict[tuple, float]:
-        return {
-            (fact["unit"], fact["start"], fact["end"]): fact["val"]
-            for fact in sorted(series, key=filing_rank)
-        }
-
-    result = {}
-    filings = _filing_values(raw)
-    for parent in raw:
-        subtotal = periods(raw[parent])
-        for detail in reversed(list(filings.values())):
-            for first, second in combinations(
-                sorted((detail.keys() & current.keys()) - {parent}), 2
-            ):
-                common = subtotal.keys() & detail[first].keys() & detail[second].keys()
-                if len(common) >= 2 and all(
-                    subtotal[key] == detail[first][key] + detail[second][key] for key in common
-                ):
-                    result[parent] = first, second
-                    break
-            if parent in result:
-                break
-    return result
-
-
 def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
     # Comparative restatements can replace an entire layout while leaving
     # older facts in the history. Keep older layouts in periods where the
@@ -468,6 +438,39 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
     return neighbors <= current_names
 
 
+def _validate_hierarchy(rows: dict[str, dict], total: list[dict]) -> list[dict]:
+    children: dict[str, list[dict]] = defaultdict(list)
+    cells = {
+        row["member"]: {_cell(value): value for value in row["values"]} for row in rows.values()
+    }
+    for row in rows.values():
+        if row["parent"]:
+            children[row["parent"]].append(row)
+    totals = {_cell(value): value["value"] for value in total}
+    mismatches = []
+    for parent, group in children.items():
+        parent_cells = cells[parent]
+        common = set(parent_cells).intersection(*(cells[row["member"]] for row in group))
+        invalid = []
+        for key in sorted(common):
+            target = parent_cells[key]
+            summed = sum(cells[row["member"]][key]["value"] for row in group)
+            if summed != target["value"]:
+                invalid.append((key, target, summed - target["value"]))
+        for key, target, difference in invalid:
+            roots_total = sum(
+                cells[row["member"]].get(key, {}).get("value", 0)
+                for row in rows.values()
+                if row["parent"] is None
+            )
+            if key in totals and _close(roots_total, totals[key]):
+                for row in group:
+                    row["values"] = [value for value in row["values"] if _cell(value) != key]
+            else:
+                mismatches.append({**target, "difference": difference})
+    return mismatches
+
+
 def _reconcile(
     rows: dict[str, dict], total: list[dict], corporate: list[dict], result: bool
 ) -> tuple[list[dict], list[dict], list[dict]]:
@@ -565,10 +568,6 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             if AXES[axis] != "region"
             else raw_members
         )
-        historical = {}
-        if metric != "revenue" and AXES[axis] == "business":
-            historical = _historical_parents(raw_members, members)
-            members.update({name: raw_members[name] for name in historical})
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
@@ -684,9 +683,6 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         active_members = {name: members[name] for name in rows}
         filings = _filing_values(active_members)
         parents = _hierarchy(active_members, filings) if metric == "revenue" else {}
-        for parent, children in historical.items():
-            if parent in rows:
-                parents.update({child: parent for child in children if child in rows})
         for child, parent in parents.items():
             rows[child]["parent"] = rows[parent]["member"]
         land, oversized = (
@@ -730,6 +726,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 total = [value for value in total if _cell(value) not in duplicate]
             if not fixed and AXES[axis] == "business":
                 business[metric].extend(partition.values())
+            hierarchy_mismatches = _validate_hierarchy(partition, total)
             accepted, bridge, mismatches = _reconcile(
                 partition, total, corporate["values"] if corporate else [], result
             )
@@ -747,6 +744,10 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                     "parent": None,
                     "values": sorted([*accepted, *bridge], key=_cell),
                 }
+            visible_periods = {
+                _cell(value) for row in partition.values() for value in row["values"]
+            }
+            visible_total = [value for value in total if fixed or _cell(value) in visible_periods]
             blocks.append(
                 {
                     "tag": newest["tag"],
@@ -755,13 +756,19 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                     "fixed_member": newest["fixed_member"],
                     "title": block_title,
                     "rows": _ordered_rows(partition),
-                    "total": {"member": total_member, "label": total_label, "values": total},
+                    "total": {
+                        "member": total_member,
+                        "label": total_label,
+                        "values": visible_total,
+                    },
                     "warning": "Mehr als 14 Member; Aufteilungen wurden nicht geprüft."
                     if oversized
+                    else "Eine Oberzeile weicht von der Summe ihrer Unterzeilen ab."
+                    if hierarchy_mismatches
                     else WARNING
                     if mismatches
                     else None,
-                    "mismatches": mismatches,
+                    "mismatches": [*mismatches, *hierarchy_mismatches],
                 }
             )
     order = (*TITLES.values(), "Umsatz nach Land", "Betriebsergebnis nach Segment")

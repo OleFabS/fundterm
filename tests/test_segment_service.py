@@ -324,7 +324,7 @@ def test_nflx_partial_annual_comparatives_keep_complete_quarterly_disclosure():
     assert block["mismatches"] == []
 
 
-def test_restatement_preserves_reported_subtotal_with_signed_components():
+def test_restatement_drops_older_subtotal_when_components_replace_layout():
     raw = parse_segments(
         (FIXTURES / "uber-2019-03-31-note.xml").read_text(),
         {"accessionNumber": "0001628280-19-007524", "form": "10-Q", "filingDate": "2019-05-30"},
@@ -343,7 +343,9 @@ def test_restatement_preserves_reported_subtotal_with_signed_components():
             )
     block = next(b for b in build_segments(raw, "1231") if "Contribution Profit" in b["title"])
     rows = {r["label"]: r for r in block["rows"]}
-    assert rows["Rides"]["parent"] == rows["Eats"]["parent"] == rows["Core Platform"]["member"]
+    assert "Core Platform" not in rows
+    assert rows["Rides"]["parent"] is None
+    assert rows["Eats"]["parent"] is None
     assert block["total"]["values"] == []
 
 
@@ -403,3 +405,109 @@ def test_segment_rules_do_not_use_company_conditions():
                     for part in ast.walk(node)
                     if isinstance(part, ast.Constant) and isinstance(part.value, str)
                 )
+
+
+def test_parent_validation_reports_discrepancy_without_consolidated_total():
+    from fundterm.services.segments import _validate_hierarchy
+
+    def value(amount):
+        return dict(
+            unit="USD", period="quarter", start="2020-01-01", end="2020-03-31", value=amount
+        )
+
+    rows = {
+        "parent": dict(member="parent", parent=None, values=[value(-72)]),
+        "detail": dict(member="detail", parent="parent", values=[value(-124)]),
+    }
+    assert _validate_hierarchy(rows, [])[0]["difference"] == -52
+
+
+def test_parent_validation_hides_incomplete_detail_when_roots_reconcile():
+    from fundterm.services.segments import _validate_hierarchy
+
+    def value(amount):
+        return dict(
+            unit="USD", period="quarter", start="2020-01-01", end="2020-03-31", value=amount
+        )
+
+    rows = {
+        "parent": dict(member="parent", parent=None, values=[value(25)]),
+        "first": dict(member="first", parent="parent", values=[value(20)]),
+        "second": dict(member="second", parent="parent", values=[value(2)]),
+        "sibling": dict(member="sibling", parent=None, values=[value(5)]),
+    }
+    assert _validate_hierarchy(rows, [value(30)]) == []
+    assert not rows["first"]["values"]
+    assert not rows["second"]["values"]
+    assert rows["parent"]["values"][0]["value"] == 25
+
+
+def test_product_breakdown_includes_tagged_lease_revenue():
+    for slug, accession, end, amount in (
+        ("rides-2018q3", "0001543151-19-000017", "2018-09-30", 31_000_000),
+        ("rides-2019q1", "0001543151-20-000022", "2019-03-31", 10_000_000),
+    ):
+        facts = parse_segments(
+            (FIXTURES / f"u20-fourth-{slug}.xml").read_text(),
+            {"accessionNumber": accession, "form": "10-Q", "filingDate": end},
+            include_totals=True,
+        )
+        block = next(b for b in build_segments(facts, "1231") if "Produkt" in b["title"])
+        rows = {r["label"]: r for r in block["rows"]}
+        rides = rows["Rides"]
+        detail = rows["Vehicle Solutions"]
+        assert detail["parent"] == rides["member"]
+        assert detail["values"][0]["value"] == amount
+        assert block["mismatches"] == []
+
+
+def test_separate_operating_segments_are_not_subtotals():
+    facts = parse_segments(
+        (FIXTURES / "u20-fourth-ebitda-2019q3.xml").read_text(),
+        {"accessionNumber": "0001628280-20-015936", "form": "10-Q", "filingDate": "2020-11-06"},
+    )
+    block = next(b for b in build_segments(facts, "1231") if "EBITDA" in b["title"])
+    rows = {r["member"]: r for r in block["rows"]}
+    assert rows["us-gaap:AllOtherSegmentsMember"]["values"][0]["value"] == -72_000_000
+    assert rows["uber:ATGAndOtherTechnologyProgramsMember"]["parent"] is None
+
+
+def test_segment_note_measure_transition_does_not_name_a_new_metric():
+    xml = (
+        (FIXTURES / "uber-2019-03-31-note.xml")
+        .read_text()
+        .replace(
+            "operating performance measure is contribution profit (loss).",
+            "operating performance measure from Segment Adjusted EBITDA "
+            "to Segment Operating Income.",
+        )
+    )
+    facts = parse_segments(
+        xml, {"accessionNumber": "example", "form": "10-Q", "filingDate": "2026-05-01"}
+    )
+    assert {fact["metric"] for fact in facts} == {"operating_income"}
+
+
+def test_complete_older_layout_can_restore_a_custom_member():
+    from fundterm.services.segments import _latest_layout
+
+    def value(amount, filed):
+        return dict(
+            unit="USD",
+            start="2020-01-01",
+            end="2020-03-31",
+            val=amount,
+            filed=filed,
+            accn=filed,
+            form="10-Q",
+        )
+
+    old, new = "2020-05-01", "2021-05-01"
+    members = {
+        "harbor": [value(6, old), value(6, new)],
+        "orchard": [value(4, old)],
+    }
+    assert _latest_layout(members, [value(10, new)]) == {
+        "harbor": [value(6, old)],
+        "orchard": [value(4, old)],
+    }

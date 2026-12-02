@@ -30,11 +30,15 @@ METRICS = {
     for namespace, tags in (("us-gaap", concept.gaap), ("ifrs-full", concept.ifrs))
     for tag in tags
 }
+LEASE_REVENUE_TAGS = {
+    "us-gaap:OperatingLeaseLeaseIncome",
+    "us-gaap:OperatingLeasesIncomeStatementMinimumLeaseRevenue",
+}
 SEGMENT_RESULT = re.compile(
     r"EBITDA|EarningsBeforeInterest|OperatingIncome|Profit|Contribution", re.IGNORECASE
 )
 EBITDA_LABEL = re.compile(
-    r"Earnings Before Interest[\W]+Taxes[\W]+Depreciation[\W]+(?:and[\W]+)?Amortization",
+    r"Earnings Before Interest[\W]+Taxes[\W]+Depreciation[\W]*(?:and[\W]+)?Amortization",
     re.IGNORECASE,
 )
 CURRENCY = re.compile(r"[A-Z]{3}")
@@ -177,7 +181,7 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str,
 def _note_metric(text: str) -> str:
     note = " ".join(re.sub(r"<[^>]*>", " ", unescape(text)).split())
     match = re.search(
-        r"operating performance measure (?:is )?(?:segment )?([^.!?]{1,70})(?=[.!?])",
+        r"operating performance measure(?: is |: *)(?:segment )?([^.!?]{1,70})(?=[.!?])",
         note,
         re.IGNORECASE,
     )
@@ -247,13 +251,20 @@ def parse_segments(
         tag = f"{prefix}:{local}"
         start, end, axes, operating_segments = context_period
         metric = METRICS.get(tag)
+        if tag in LEASE_REVENUE_TAGS and {AXES[axis] for axis in axes} == {"product"}:
+            metric = "revenue"
         business = any(AXES[axis] == "business" for axis in axes)
         table_label = metric_labels.get(tag, "") if business else ""
         metric_label = None
         if "ebitda" in table_label.casefold():
             metric = "adjusted ebitda" if "adjusted" in table_label.casefold() else "ebitda"
             metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else "EBITDA"
-        elif business and operating_segments and metric == "operating_income" and note_metric:
+        elif (
+            business
+            and operating_segments
+            and metric == "operating_income"
+            and note_metric.casefold() not in {"", "operating income", "income from operations"}
+        ):
             metric = note_metric.casefold()
             metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else note_metric
         elif metric is None:

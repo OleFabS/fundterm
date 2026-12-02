@@ -1,0 +1,121 @@
+<xbrl
+  xmlns="http://www.xbrl.org/2003/instance"
+  xmlns:country="http://xbrl.sec.gov/country/2017-01-31"
+  xmlns:dei="http://xbrl.sec.gov/dei/2019-01-31"
+  xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+  xmlns:link="http://www.xbrl.org/2003/linkbase"
+  xmlns:srt="http://fasb.org/srt/2019-01-31"
+  xmlns:uber="http://www.uber.com/20190930"
+  xmlns:us-gaap="http://fasb.org/us-gaap/2019-01-31"
+  xmlns:utreg="http://www.xbrl.org/2009/utr"
+  xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_RidesharingMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:RidesharingMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_VehicleSolutionsMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:VehicleSolutionsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:OtherRevenueMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_RidesMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:RidesMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_EatsMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:EatsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_FreightMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:FreightMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_OtherBetsMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:OtherBetsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:context xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:ns1="http://xbrl.org/2006/xbrldi" id="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_ATGAndOtherTechnologyProgramsMember">
+        <ns0:entity>
+            <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+            <ns0:segment>
+                <ns1:explicitMember dimension="srt:ProductOrServiceAxis">uber:ATGAndOtherTechnologyProgramsMember</ns1:explicitMember>
+            </ns0:segment>
+        </ns0:entity>
+        <ns0:period>
+            <ns0:startDate>2018-07-01</ns0:startDate>
+            <ns0:endDate>2018-09-30</ns0:endDate>
+        </ns0:period>
+    </ns0:context>
+<ns0:unit xmlns:ns0="http://www.xbrl.org/2003/instance" id="usd">
+        <ns0:measure>iso4217:USD</ns0:measure>
+    </ns0:unit>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_RidesharingMember" decimals="-6" id="d33706347e906-wk-Fact-AE2441CEB4A855518CC53B584FB6192E" unitRef="usd">2371000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:OperatingLeasesIncomeStatementMinimumLeaseRevenue xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_VehicleSolutionsMember" decimals="-6" id="d33706347e985-wk-Fact-C2279699D3D752579046B4785171D598" unitRef="usd">31000000</ns0:OperatingLeasesIncomeStatementMinimumLeaseRevenue>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember" decimals="-6" id="d33706347e1067-wk-Fact-051F9656C6B254178D96BD6C3F648CFF" unitRef="usd">23000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_RidesMember" decimals="-6" id="d33706347e1149-wk-Fact-F41C9C1588CB57D2A4AB0FE21831F49E" unitRef="usd">2425000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_EatsMember" decimals="-6" id="d33706347e1232-wk-Fact-420A8D10A8A8827FD47764A5AFAD3908" unitRef="usd">394000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_FreightMember" decimals="-6" id="d33706347e1315-wk-Fact-D602B383991EDF90BBE764A65E9C237B" unitRef="usd">122000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_OtherBetsMember" decimals="-6" id="d33706347e1398-wk-Fact-4C2FCB47C22508B5740464A70310CAE7" unitRef="usd">3000000</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+<ns0:RevenueFromContractWithCustomerExcludingAssessedTax xmlns:ns0="http://fasb.org/us-gaap/2019-01-31" contextRef="FD2018Q3QTD_srt_ProductOrServiceAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d33706347e1483-wk-Fact-91EBBC59F6703872B63C64A78BDEF78D" unitRef="usd">0</ns0:RevenueFromContractWithCustomerExcludingAssessedTax>
+</xbrl>
