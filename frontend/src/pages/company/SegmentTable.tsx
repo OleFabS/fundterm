@@ -1,0 +1,91 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api, type FinancialValue, type SegmentBlock } from "../../api/client";
+import { FinancialCell } from "./FinancialCell";
+import { periodLabel } from "./financialData";
+
+type Cadence = "annual" | "quarter";
+
+export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) {
+  const [cadence, setCadence] = useState<Cadence>("annual");
+  const result = useQuery({
+    queryKey: ["segments", ticker], queryFn: ({ signal }) => api.segments(ticker, signal),
+  });
+
+  if (result.isPending) return <p role="status">SEC-Segmente werden geladen …</p>;
+  if (result.isError) return <p role="alert">SEC-Segmente: {result.error.message}</p>;
+  if (result.data.blocks.length === 0) return <p className="notice">Keine SEC-Segmentdaten verfügbar.</p>;
+
+  const latest = result.data.blocks.flatMap(block => block.total.values)
+    .reduce((end, value) => value.end > end ? value.end : end, "");
+  return <section className="financials segment-tables" aria-label="SEC-Segmente">
+    {result.data.stale && <p className="notice" role="status">SEC-Segmente aus dem Cache.</p>}
+    <div className="financial-toolbar">
+      <div className="segmented" role="group" aria-label="Zeitraum der Segmente">
+        <button type="button" className="control" aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>Jährlich</button>
+        <button type="button" className="control" aria-pressed={cadence === "quarter"} onClick={() => setCadence("quarter")}>Quartalsweise</button>
+      </div>
+    </div>
+    {result.data.blocks.map(block => <SegmentTable
+      key={JSON.stringify([block.tag, block.axis, block.fixed_axis, block.fixed_member])}
+      block={block} cadence={cadence} cik={cik} latest={latest}
+    />)}
+  </section>;
+}
+
+function SegmentTable({ block, cadence, cik, latest }: {
+  block: SegmentBlock; cadence: Cadence; cik: string; latest: string;
+}) {
+  const allRows = [...block.rows, block.total];
+  const columns = new Map<string, FinancialValue>();
+  const rowUnits = allRows.flatMap(row => {
+    const byUnit = new Map<string, Map<string, FinancialValue>>();
+    for (const value of row.values) {
+      if (value.period !== cadence && !(cadence === "annual" && value.period === "ltm" && value.end === latest)) continue;
+      const key = value.period === "ltm" ? "LTM" : value.end;
+      const cells = byUnit.get(value.unit) ?? new Map<string, FinancialValue>();
+      const previous = cells.get(key);
+      if (!previous || (previous.derived && !value.derived) ||
+        (previous.derived === value.derived && (previous.filed ?? "") < (value.filed ?? ""))) {
+        cells.set(key, value);
+      }
+      byUnit.set(value.unit, cells);
+      columns.set(key, value);
+    }
+    const units = byUnit.size ? [...byUnit.entries()] : [["", new Map<string, FinancialValue>()] as const];
+    return units.map(([unit, cells]) => ({ row, unit, cells }));
+  });
+  const ordered = [...columns.entries()].sort(([a], [b]) => b.localeCompare(a));
+  return <section className="segment-block" aria-label={block.title}>
+    <h2>{block.title}</h2>
+    <p className="segment-tag"><small>{block.tag}</small></p>
+    {block.warning && <p className="notice">{block.warning}</p>}
+    {ordered.length === 0 ? <p className="notice">Keine Werte für diesen Zeitraum verfügbar.</p> :
+      <div className="table-scroll" tabIndex={0} aria-label={block.title}>
+        <table>
+          <thead><tr><th scope="col">Kennzahl</th>{ordered.map(([key, column]) =>
+            <th key={key} scope="col">{periodLabel(column, cadence)}<small>{column.end}</small></th>,
+          )}</tr></thead>
+          <tbody>{rowUnits.map(({ row, unit, cells }) => <tr key={JSON.stringify([row.member, unit])}>
+            <th scope="row">{row.label} <small>{unit}</small></th>
+            {ordered.map(([key]) => {
+              const value = cells.get(key);
+              const detail = value && <>
+                {row.member && <>
+                  <div>Achse: {block.axis}</div>
+                  <div>Member: {row.member}</div>
+                  {block.fixed_member && <div>{block.fixed_axis}: {block.fixed_member}</div>}
+                </>}
+                {value.accessions.filter(Boolean).map(accession =>
+                  <div key={accession}><a target="_blank" rel="noreferrer" href={
+                    `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll("-", "")}/${accession}-index.html`
+                  }>SEC-Filing {accession}</a></div>,
+                )}
+              </>;
+              return <td key={key}><FinancialCell value={value && { ...value, tag: block.tag.split(":")[1] }} detail={detail} /></td>;
+            })}
+          </tr>)}</tbody>
+        </table>
+      </div>}
+  </section>;
+}

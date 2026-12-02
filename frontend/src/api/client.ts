@@ -27,6 +27,19 @@ export type FinancialValue = {
   derived: boolean;
   derivation: { operation: "subtract" | "ltm"; formula?: string; periods: [string | null, string][]; tags: string[] } | null;
 };
+type SegmentRow = { member: string | null; label: string; values: FinancialValue[] };
+export type SegmentBlock = {
+  title: string;
+  tag: string;
+  axis: string;
+  fixed_axis: string | null;
+  fixed_member: string | null;
+  rows: SegmentRow[];
+  total: SegmentRow;
+  warning: string | null;
+  mismatches: FinancialValue[];
+};
+export type Segments = Freshness & { blocks: SegmentBlock[] };
 export type Financials = Freshness & {
   values: FinancialValue[];
   ltm?: { end: string; values: FinancialValue[] } | null;
@@ -140,6 +153,8 @@ export const api = {
     request<Company>(`/company/${encodeURIComponent(ticker)}`, signal),
   financials: (ticker: string, signal?: AbortSignal) =>
     request<Financials>(`/company/${encodeURIComponent(ticker)}/financials`, signal),
+  segments: (ticker: string, signal?: AbortSignal) =>
+    request<Segments>(`/company/${encodeURIComponent(ticker)}/segments`, signal),
   prices: (ticker: string, signal?: AbortSignal) =>
     request<Prices>(`/company/${encodeURIComponent(ticker)}/prices`, signal),
   analysts: (ticker: string, signal?: AbortSignal) =>

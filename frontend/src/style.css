@@ -190,3 +190,8 @@ tbody tr:last-child > * { border-bottom: 0; }
 .source-text mark { background: var(--accent); color: #111713; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 700px) { .kpi-editor li { grid-template-columns: 1fr; } }
+
+.segment-tables { margin-bottom: 32px; }
+.segment-block { margin: 0 0 24px; }
+.segment-block h2 { margin-bottom: 4px; }
+.segment-tag { margin: 0 0 10px; }
