@@ -277,7 +277,7 @@ class CompanyService:
         xml = await self._filing_document("xbrl_instance", f"{directory}/{name}")
 
         async def linkbase(kind: str, suffix: str) -> str | None:
-            expected = name.removesuffix("_htm.xml") + suffix
+            expected = name.removesuffix("_htm.xml").removesuffix(".xml") + suffix
             names = [
                 item["name"]
                 for item in index.get("directory", {}).get("item", [])

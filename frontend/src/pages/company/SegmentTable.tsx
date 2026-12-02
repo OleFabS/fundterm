@@ -36,7 +36,7 @@ export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) 
 function SegmentTable({ block, cadence, cik, latest }: {
   block: SegmentBlock; cadence: Cadence; cik: string; latest: string;
 }) {
-  const allRows = [...block.rows, block.total];
+  const allRows = block.total.values.length ? [...block.rows, block.total] : block.rows;
   const columns = new Map<string, SegmentValue>();
   const depths = new Map<string, number>();
   for (const row of block.rows) {

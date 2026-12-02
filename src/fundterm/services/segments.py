@@ -19,7 +19,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 2
+SEGMENTS_VERSION = 3
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -251,7 +251,7 @@ def _without_residuals(rows: dict[str, dict], total: list[dict]) -> dict[str, di
             continue
         for size in range(2, len(values) + 1):
             for names in combinations(values, size):
-                if _close(sum(values[name] for name in names), target["value"]):
+                if sum(values[name] for name in names) == target["value"]:
                     used.update(names)
     if not used:
         return rows
@@ -290,6 +290,59 @@ def _latest_layout(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
             ]
         )
     }
+
+
+def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
+    # Comparative restatements can replace an entire layout while leaving
+    # older facts in the history. Keep older layouts in periods where the
+    # newer filing has no complete partition.
+    latest: dict[tuple, list[tuple[str, dict]]] = defaultdict(list)
+    for name, row in rows.items():
+        if row["parent"] is None:
+            for value in row["values"]:
+                latest[_cell(value)].append((name, value))
+    superseded: dict[str, set[tuple]] = defaultdict(set)
+    for total_value in total:
+        key = _cell(total_value)
+        same_period = latest.get(key, [])
+        if len(same_period) < 3 or _close(
+            sum(value["value"] for _, value in same_period), total_value["value"]
+        ):
+            continue
+        filed = max(value["filed"] or "" for _, value in same_period)
+        recent = [(name, value) for name, value in same_period if value["filed"] == filed]
+        if len(recent) < 2 or not _close(
+            sum(value["value"] for _, value in recent), total_value["value"]
+        ):
+            continue
+        recent_names = {name for name, _ in recent}
+        for name, _ in same_period:
+            if name not in recent_names:
+                superseded[name].add(key)
+    # An annual restatement can also invalidate a quarter derived from
+    # a different breakdown of the prior nine months.
+    annual_changes = {
+        (unit, start, end)
+        for keys in superseded.values()
+        for unit, period_kind, start, end in keys
+        if period_kind == "annual"
+    }
+    for name, row in list(rows.items()):
+        keys = superseded.get(name, set())
+        if row["parent"] is None:
+            row["values"] = [
+                value
+                for value in row["values"]
+                if _cell(value) not in keys
+                and not any(
+                    (value["unit"], start, end) in annual_changes
+                    for start, end in (value["derivation"] or {}).get("periods", [])
+                )
+            ]
+        if not row["values"] and not any(
+            child["parent"] == row["member"] for child in rows.values()
+        ):
+            del rows[name]
 
 
 def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
@@ -427,7 +480,8 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     ):
         if fixed and (metric, axis) in singles:
             continue
-        members = _latest_layout(_merge_member_labels(members))
+        raw_members = _merge_member_labels(members)
+        members = _latest_layout(raw_members) if AXES[axis] != "region" else raw_members
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
@@ -443,19 +497,77 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         total_member = None
         total_label = "Konzern gesamt"
         if fixed:
+            fixed_groups = groups.get((metric, fixed_axis, None, None), {})
             fixed_facts = [
                 fact
-                for series in groups.get((metric, fixed_axis, None, None), {}).values()
+                for series in fixed_groups.values()
                 for fact in series
                 if _name(fact["label"]) == fixed or fact["member"] == newest["fixed_member"]
             ]
             fixed_total = _series(fixed_facts, fiscal_year_end, anchors)
-            if fixed_total:
-                combined = {_cell(value): value for value in total}
-                combined.update({_cell(value): value for value in fixed_total})
-                total = list(combined.values())
-                total_member = newest["fixed_member"]
-                total_label = f"{newest['fixed_label']} gesamt"
+            alternatives = {name: series for name, series in fixed_groups.items() if name != fixed}
+            if fixed == "streaming":
+                alternatives = {
+                    name: series for name, series in alternatives.items() if name == "dvd"
+                }
+                # Older filings report DVD as a business segment and give a more
+                # precise amount than the subsequently filed rounded product note.
+                for (other_metric, other_axis, other_fixed, _), other in groups.items():
+                    if (
+                        other_metric == metric
+                        and AXES[other_axis] == "business"
+                        and not other_fixed
+                    ):
+                        alternatives.update(
+                            {
+                                name: series
+                                for name, series in other.items()
+                                if name == "domesticdvd"
+                            }
+                        )
+            by_member = {
+                name: {_cell(value): value for value in _series(series, fiscal_year_end, anchors)}
+                for name, series in alternatives.items()
+            }
+            combined = {_cell(value): value for value in fixed_total}
+            for value in consolidated:
+                key = _cell(value)
+                if key in combined:
+                    continue
+                parts_by_member = {
+                    name: cells[key] for name, cells in by_member.items() if key in cells
+                }
+                if "domesticdvd" in by_member:
+                    dvd = parts_by_member.pop("domesticdvd", None)
+                    if dvd is not None:
+                        parts_by_member["dvd"] = dvd
+                required = by_member.keys() - {"domesticdvd"}
+                if not required and "domesticdvd" in by_member:
+                    required = {"dvd"}
+                if not required or not required <= parts_by_member.keys():
+                    continue
+                parts = list(parts_by_member.values())
+                combined[key] = {
+                    **value,
+                    "value": value["value"] - sum(part["value"] for part in parts),
+                    "derived": True,
+                    "member": newest["fixed_member"],
+                    "accessions": list(
+                        dict.fromkeys(
+                            value["accessions"]
+                            + [acc for part in parts for acc in part["accessions"]]
+                        )
+                    ),
+                    "derivation": {
+                        "operation": "subtract",
+                        "formula": "Konzernumsatz − übrige Member",
+                        "periods": [],
+                        "tags": [value["tag"], *(part["tag"] for part in parts)],
+                    },
+                }
+            total = list(combined.values())
+            total_member = newest["fixed_member"]
+            total_label = f"{newest['fixed_label']} gesamt"
             title += f" · {newest['fixed_label']}"
         rows = {}
         corporate = None
@@ -501,6 +613,8 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 ),
             ]
         for block_title, partition in partitions:
+            if AXES[axis] == "region" and not fixed:
+                _remove_superseded_layouts(partition, total)
             if metric == "revenue" and AXES[axis] == "product":
                 partition = _without_residuals(partition, total)
                 segment_cells = _row_values(business[metric])

@@ -11,6 +11,8 @@ FIXTURES = Path(__file__).parent / "fixtures/sec/segments"
 def facts(ticker: str) -> list[dict]:
     result = []
     filings = {
+        "2018-12-31": ("0001065280-19-000043", "10-K", "2019-01-29"),
+        "2019-03-31": ("0001065280-19-000157", "10-Q", "2019-04-22"),
         "2019-12-31": ("0001543151-20-000010", "10-K", "2020-03-02"),
         "2020-03-31": ("0001543151-20-000022", "10-Q", "2020-05-08"),
         "2021-03-31": ("0001543151-21-000029", "10-Q", "2021-05-06"),
@@ -231,3 +233,26 @@ def test_uber_historical_operating_income_tag_is_adjusted_ebitda() -> None:
     assert annual["value"] == 2_071_000_000
     assert annual["tag"] == "us-gaap:OperatingIncomeLoss"
     assert not any(row["label"] == "Überleitung" for row in block["rows"])
+
+
+def test_nflx_historical_segments_and_streaming_total() -> None:
+    blocks = build_segments(facts("NFLX"), "1231")
+    business = next(block for block in blocks if block["title"] == "Umsatz nach Segment")
+    year = {
+        row["label"]: value["value"]
+        for row in business["rows"]
+        for value in row["values"]
+        if value["period"] == "annual" and value["end"] == "2018-12-31"
+    }
+    assert len(year) == 3
+    assert sum(year.values()) == 15_794_341_000
+    streaming = next(
+        block for block in blocks if block["title"] == "Umsatz nach Region · Streaming"
+    )
+    total = next(
+        value
+        for value in streaming["total"]["values"]
+        if value["period"] == "annual" and value["end"] == "2018-12-31"
+    )
+    assert total["value"] == 15_428_752_000
+    assert total["derived"]

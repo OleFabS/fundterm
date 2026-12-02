@@ -1,0 +1,103 @@
+<xbrli:xbrl xmlns:us-gaap="http://fasb.org/us-gaap/2018-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:nflx="http://www.netflix.com/20190331">
+  <xbrli:context id="FD2019Q1YTD">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2019-01-01</xbrli:startDate>
+      <xbrli:endDate>2019-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2018Q1QTD">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2018-01-01</xbrli:startDate>
+      <xbrli:endDate>2018-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2019Q1YTD_us-gaap_StatementBusinessSegmentsAxis_nflx_InternationalStreamingMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:InternationalStreamingMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2019-01-01</xbrli:startDate>
+      <xbrli:endDate>2019-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2019Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticStreamingMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:DomesticStreamingMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2019-01-01</xbrli:startDate>
+      <xbrli:endDate>2019-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_InternationalStreamingMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:InternationalStreamingMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2018-01-01</xbrli:startDate>
+      <xbrli:endDate>2018-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticDvdMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:DomesticDvdMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2018-01-01</xbrli:startDate>
+      <xbrli:endDate>2018-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2019Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticDvdMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:DomesticDvdMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2019-01-01</xbrli:startDate>
+      <xbrli:endDate>2019-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:context id="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticStreamingMember">
+    <xbrli:entity>
+      <xbrli:identifier scheme="http://www.sec.gov/CIK">0001065280</xbrli:identifier>
+      <xbrli:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nflx:DomesticStreamingMember</xbrldi:explicitMember>
+      </xbrli:segment>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2018-01-01</xbrli:startDate>
+      <xbrli:endDate>2018-03-31</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <xbrli:unit id="usd">
+    <xbrli:measure>iso4217:USD</xbrli:measure>
+  </xbrli:unit>
+  <us-gaap:Revenues contextRef="FD2018Q1QTD" decimals="-3" id="Fact-93B481A82BF1530DAAB7A801FEAD3F3A" unitRef="usd">3700856000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticDvdMember" decimals="-3" id="Fact-948CDBF302F75DC28ED5756A54B50FBD" unitRef="usd">98751000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticStreamingMember" decimals="-3" id="Fact-3CE994396DBA5C3AB6A042D3B4E65B7A" unitRef="usd">1820019000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_InternationalStreamingMember" decimals="-3" id="Fact-12672A04984550149C6144D4DC977A9F" unitRef="usd">1782086000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticDvdMember" decimals="-3" id="Fact-F58F956373785D68A91064BA77122131" unitRef="usd">80688000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q1QTD_us-gaap_StatementBusinessSegmentsAxis_nflx_DomesticStreamingMember" decimals="-3" id="Fact-ACFAD455BD7B536CA83CAF1403D71ED5" unitRef="usd">2073555000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q1YTD" decimals="-3" id="Fact-F17EC3298D635C0592EB62F896D46467" unitRef="usd">4520992000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q1YTD_us-gaap_StatementBusinessSegmentsAxis_nflx_InternationalStreamingMember" decimals="-3" id="Fact-8794345A669550E39C264F8282CC5032" unitRef="usd">2366749000</us-gaap:Revenues>
+</xbrli:xbrl>

@@ -35,19 +35,26 @@ def instance_name(index: dict, primary: str, form: str) -> str | None:
     stem, dot, extension = primary.rpartition(".")
     if not dot or "/" in primary or "\\" in primary:
         return None
-    names = {
+    documents = {
         item["name"]
         for item in index.get("directory", {}).get("item", [])
-        if item["name"].endswith("_htm.xml")
-        and "/" not in item["name"]
-        and "\\" not in item["name"]
+        if "/" not in item["name"] and "\\" not in item["name"]
     }
+    names = {name for name in documents if name.endswith("_htm.xml")}
     expected = f"{stem}_{extension}.xml"
     if expected in names:
         return expected
     # Some 6-K cover reports embed the only XBRL financials in an exhibit.
     if form == "6-K" and len(names) == 1:
         return next(iter(names))
+    if form.removesuffix("/A") in {"10-K", "10-Q", "20-F", "40-F"}:
+        standalone = {
+            name
+            for name in documents
+            if name.endswith(".xml") and name.removesuffix(".xml") + ".xsd" in documents
+        }
+        if len(standalone) == 1:
+            return standalone.pop()
     return None
 
 
