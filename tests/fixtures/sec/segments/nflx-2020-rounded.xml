@@ -1,0 +1,154 @@
+<ns0:xbrl xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2020-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xml:lang="en-US" xmlns:country="http://xbrl.sec.gov/country/2020-01-31" xmlns:dei="http://xbrl.sec.gov/dei/2020-01-31" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:nflx="http://www.netflix.com/20201231" xmlns:srt="http://fasb.org/srt/2020-01-31" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ns0:context id="i0d883c24c5684358a8d9bd5cb272e84f_D20200101-20201231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-01-01</ns0:startDate>
+      <ns0:endDate>2020-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="ice64fb25ccdb4af589ab7a15decdf354_D20190101-20191231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i128a43bd98494eeaa6125ad7a99d3279_D20180101-20181231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i3cff7262f8834ee0b9f62d89274741b8_D20200101-20201231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:DVDMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-01-01</ns0:startDate>
+      <ns0:endDate>2020-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i75fc70990af741a590c081e82e5ded9d_D20190101-20191231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:DVDMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="ifbb6c2aad0b442a5b7d479f06f3a43f7_D20180101-20181231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">nflx:DVDMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i70cce937b2ef4b4caff0e2380f48ca89_D20201001-20201231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-10-01</ns0:startDate>
+      <ns0:endDate>2020-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i11edf12fced94dc686f03055554ecfc5_D20200701-20200930">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-07-01</ns0:startDate>
+      <ns0:endDate>2020-09-30</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i528f76381c004feab07679fa5f77e3ad_D20200401-20200630">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-04-01</ns0:startDate>
+      <ns0:endDate>2020-06-30</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i13e1dded5c8243f592c806f6d4d7b1fd_D20200101-20200331">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2020-01-01</ns0:startDate>
+      <ns0:endDate>2020-03-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i65f012a78beb41a2bce161cae6a96f91_D20191001-20191231">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-10-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i67273c0816b6462695b04d498857fa89_D20190701-20190930">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-07-01</ns0:startDate>
+      <ns0:endDate>2019-09-30</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="i7aaa7c9f1f07481d85823d455bf5bdb7_D20190401-20190630">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-04-01</ns0:startDate>
+      <ns0:endDate>2019-06-30</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="ic7ecf53fcc3c415b97ad98e78d17aeb2_D20190101-20190331">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001065280</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-03-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:unit id="usd">
+    <ns0:measure>iso4217:USD</ns0:measure>
+  </ns0:unit>
+  <us-gaap:Revenues contextRef="i0d883c24c5684358a8d9bd5cb272e84f_D20200101-20201231" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xMDkvZnJhZzpiMDkyYzU0NmEyYjg0NTkzODU4ZmE5Yzk4NzVmOGU2My90YWJsZTo4ODZkY2UxOWQ2YTc0ODc4YWU1ZTg3N2Q4NmNhZjc0YS90YWJsZXJhbmdlOjg4NmRjZTE5ZDZhNzQ4NzhhZTVlODc3ZDg2Y2FmNzRhXzItMi0xLTEtMA_d7b62e19-a4f1-4d83-bc99-5d9abcef1107" unitRef="usd">24996056000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="ice64fb25ccdb4af589ab7a15decdf354_D20190101-20191231" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xMDkvZnJhZzpiMDkyYzU0NmEyYjg0NTkzODU4ZmE5Yzk4NzVmOGU2My90YWJsZTo4ODZkY2UxOWQ2YTc0ODc4YWU1ZTg3N2Q4NmNhZjc0YS90YWJsZXJhbmdlOjg4NmRjZTE5ZDZhNzQ4NzhhZTVlODc3ZDg2Y2FmNzRhXzItNC0xLTEtMA_2e83d9ee-dbf9-42b2-bf02-057479c6b2c8" unitRef="usd">20156447000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i128a43bd98494eeaa6125ad7a99d3279_D20180101-20181231" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xMDkvZnJhZzpiMDkyYzU0NmEyYjg0NTkzODU4ZmE5Yzk4NzVmOGU2My90YWJsZTo4ODZkY2UxOWQ2YTc0ODc4YWU1ZTg3N2Q4NmNhZjc0YS90YWJsZXJhbmdlOjg4NmRjZTE5ZDZhNzQ4NzhhZTVlODc3ZDg2Y2FmNzRhXzItNi0xLTEtMA_b5c64975-488f-4e13-9505-d2d492ff2639" unitRef="usd">15794341000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i3cff7262f8834ee0b9f62d89274741b8_D20200101-20201231" decimals="-8" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNTY5L2ZyYWc6ZjY0NDY1ZWQ1OGQyNDRjMGJhMzU2OGNkOGUwN2M1OGYvdGV4dHJlZ2lvbjpmNjQ0NjVlZDU4ZDI0NGMwYmEzNTY4Y2Q4ZTA3YzU4Zl8yMTk5MDIzMjU4Mjc3_b8e92ca4-37f3-4f04-940b-d00d8a73171a" unitRef="usd">200000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i75fc70990af741a590c081e82e5ded9d_D20190101-20191231" decimals="-8" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNTY5L2ZyYWc6ZjY0NDY1ZWQ1OGQyNDRjMGJhMzU2OGNkOGUwN2M1OGYvdGV4dHJlZ2lvbjpmNjQ0NjVlZDU4ZDI0NGMwYmEzNTY4Y2Q4ZTA3YzU4Zl8yMTk5MDIzMjU4Mjkx_6b60a886-8909-46ee-a71b-e8d3ed68ab0b" unitRef="usd">300000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="ifbb6c2aad0b442a5b7d479f06f3a43f7_D20180101-20181231" decimals="-8" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNTY5L2ZyYWc6ZjY0NDY1ZWQ1OGQyNDRjMGJhMzU2OGNkOGUwN2M1OGYvdGV4dHJlZ2lvbjpmNjQ0NjVlZDU4ZDI0NGMwYmEzNTY4Y2Q4ZTA3YzU4Zl8yMTk5MDIzMjU4MzA1_fe7af2d3-af9f-49ca-9fe4-06dcc5202538" unitRef="usd">400000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i70cce937b2ef4b4caff0e2380f48ca89_D20201001-20201231" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8zLTEtMS0xLTM5MTE_86f0aa75-4fec-473a-815b-a6b812de79e7" unitRef="usd">6644442000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i11edf12fced94dc686f03055554ecfc5_D20200701-20200930" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8zLTMtMS0xLTM5MTE_de19dd54-54ba-42d4-aefd-0da22c5fae2d" unitRef="usd">6435637000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i528f76381c004feab07679fa5f77e3ad_D20200401-20200630" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8zLTUtMS0xLTM5MTE_8e346a3d-3a41-4691-a4dc-c47e1fa75f11" unitRef="usd">6148286000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i13e1dded5c8243f592c806f6d4d7b1fd_D20200101-20200331" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8zLTctMS0xLTM5MTE_3d3be813-f9ae-446f-a577-94552763a1c1" unitRef="usd">5767691000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i65f012a78beb41a2bce161cae6a96f91_D20191001-20191231" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8xMC0xLTEtMS0zOTEx_dfb64de9-118d-4804-bf18-31d0aa48e3c5" unitRef="usd">5467434000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i67273c0816b6462695b04d498857fa89_D20190701-20190930" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8xMC0zLTEtMS0zOTEx_d5a41524-52ad-4d8d-aeee-df31fb5c612b" unitRef="usd">5244905000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="i7aaa7c9f1f07481d85823d455bf5bdb7_D20190401-20190630" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8xMC01LTEtMS0zOTEx_da9c433d-64db-4a35-a580-a84950a081a2" unitRef="usd">4923116000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="ic7ecf53fcc3c415b97ad98e78d17aeb2_D20190101-20190331" decimals="-3" id="id3VybDovL2RvY3MudjEvZG9jOmNhMmU5ZDYwMjUzMTRlOGNhY2I3YjM2MWJkMzFiNGQ0L3NlYzpjYTJlOWQ2MDI1MzE0ZThjYWNiN2IzNjFiZDMxYjRkNF8xNjEzL2ZyYWc6NjJlMDczZDQ3OTgxNDM4ZTg2NjdiNzZmOTE0MWFiNTIvdGFibGU6YzA1ZTUxY2IwNzk5NGEwNzk0ODdhYmI3M2FmMTMwNDgvdGFibGVyYW5nZTpjMDVlNTFjYjA3OTk0YTA3OTQ4N2FiYjczYWYxMzA0OF8xMC03LTEtMS0zOTEx_b2b41d74-1a14-453b-b2a7-4dda26b64eab" unitRef="usd">4520992000</us-gaap:Revenues>
+</ns0:xbrl>

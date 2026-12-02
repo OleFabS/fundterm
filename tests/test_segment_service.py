@@ -269,3 +269,30 @@ def test_uber_quarterly_segment_note_names_management_measure():
         and fact["metric"] == "adjusted ebitda"
         for fact in facts
     )
+
+
+def test_segment_parser_prefers_more_precise_duplicate():
+    xml = (FIXTURES / "uber-2019-03-31-note.xml").read_text()
+    original = next(line for line in xml.splitlines() if ">427000000<" in line)
+    rounded = original.replace("427000000", "400000000").replace('decimals="-6"', 'decimals="-8"')
+    parsed = parse_segments(
+        xml.replace(original, original + "\n" + rounded),
+        {"accessionNumber": "test", "form": "10-Q", "filingDate": "2019-05-30"},
+    )
+    q1 = [fact for fact in parsed if fact["end"] == "2018-03-31"]
+    assert [(fact["val"], fact["decimals"]) for fact in q1] == [(427_000_000, "-6")]
+
+
+def test_nflx_rounded_dvd_is_too_imprecise_for_streaming_total():
+    from fundterm.services.segments import _precise_enough
+
+    raw = parse_segments(
+        (FIXTURES / "nflx-2020-rounded.xml").read_text(),
+        {"accessionNumber": "0001065280-21-000040", "form": "10-K", "filingDate": "2021-01-28"},
+        include_totals=True,
+    )
+    annual = [fact for fact in raw if fact["start"] == "2020-01-01" and fact["end"] == "2020-12-31"]
+    dvd = next(fact for fact in annual if fact["member"] == "nflx:DVDMember")
+    consolidated = next(fact for fact in annual if fact["member"] is None)
+    assert (dvd["decimals"], consolidated["decimals"]) == ("-8", "-3")
+    assert not _precise_enough([dvd], consolidated)

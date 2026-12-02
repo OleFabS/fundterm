@@ -69,6 +69,10 @@ def taxonomy(uri: str) -> str:
     return ""
 
 
+def precision(decimals: str | None) -> float:
+    return float(decimals) if decimals is not None else -float("inf")
+
+
 def unit_name(unit: ET.Element) -> str:
     def measures(node: ET.Element) -> str:
         return "*".join(

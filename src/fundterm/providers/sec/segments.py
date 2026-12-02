@@ -9,7 +9,7 @@ from typing import cast
 from xml.etree import ElementTree as ET
 
 from fundterm.providers.sec.concepts import CONCEPTS
-from fundterm.providers.sec.instances import XBRL, taxonomy, unit_name
+from fundterm.providers.sec.instances import XBRL, precision, taxonomy, unit_name
 
 DIM = "{http://xbrl.org/2006/xbrldi}"
 LINK = "{http://www.xbrl.org/2003/linkbase}"
@@ -225,7 +225,17 @@ def parse_segments(
     units = {unit.get("id"): unit_name(unit) for unit in root.findall(XBRL + "unit")}
     rows = []
     singles: dict[tuple[str, str], set[str]] = defaultdict(set)
+    numeric_facts: dict[tuple, ET.Element] = {}
     for node in root:
+        if node.get("contextRef") not in contexts or node.get("unitRef") not in units:
+            continue
+        key = node.tag, node.get("contextRef"), node.get("unitRef")
+        previous = numeric_facts.get(key)
+        if previous is None or precision(node.get("decimals")) > precision(
+            previous.get("decimals")
+        ):
+            numeric_facts[key] = node
+    for node in numeric_facts.values():
         uri, _, local = node.tag.lstrip("{").partition("}")
         prefix = taxonomy(uri) or prefixes.get(uri)
         context_period = contexts.get(node.get("contextRef"))
@@ -282,6 +292,7 @@ def parse_segments(
             "start": start,
             "end": end,
             "val": val,
+            "decimals": node.get("decimals"),
             "accn": filing["accessionNumber"],
             "form": filing["form"],
             "filed": filing["filingDate"],

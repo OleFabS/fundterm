@@ -8,6 +8,7 @@ from itertools import chain, combinations
 from xml.etree.ElementTree import ParseError
 
 from fundterm.providers.sec.client import SecError
+from fundterm.providers.sec.instances import precision
 from fundterm.providers.sec.normalize import (
     PERIODIC_FORMS,
     filing_rank,
@@ -58,6 +59,7 @@ def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, st
         source = sources[-1] if row["period"] == "ltm" else sources[0]
         row.update(
             tag=source["tag"],
+            decimals=min((fact.get("decimals") for fact in sources), key=precision),
             namespace=source["tag"].split(":")[0],
             metric=source["metric"],
             axis=source["axis"],
@@ -72,6 +74,21 @@ def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, st
 
 def _cell(value: dict) -> tuple:
     return value["unit"], value["period"], value["start"], value["end"]
+
+
+def _precise_enough(parts: list[dict], target: dict) -> bool:
+    return all(
+        precision(part.get("decimals")) >= precision(target.get("decimals")) for part in parts
+    )
+
+
+def _without_imprecise_q4(values: list[dict], totals: dict[tuple, dict]) -> list[dict]:
+    return [
+        value
+        for value in values
+        if not (value["derived"] and value.get("fiscal_quarter") == 4)
+        or _precise_enough([value], totals.get(_cell(value), {}))
+    ]
 
 
 def _latest(row: dict) -> tuple:
@@ -492,7 +509,8 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             title = f"{name} nach Segment"
         raw_total = totals[metric]
         consolidated = _series(raw_total, fiscal_year_end, anchors)
-        total_by_cell = {_cell(value): value["value"] for value in consolidated}
+        consolidated_cells = {_cell(value): value for value in consolidated}
+        total_by_cell = {cell: value["value"] for cell, value in consolidated_cells.items()}
         total = consolidated
         total_member = None
         total_label = "Konzern gesamt"
@@ -504,7 +522,9 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 for fact in series
                 if _name(fact["label"]) == fixed or fact["member"] == newest["fixed_member"]
             ]
-            fixed_total = _series(fixed_facts, fiscal_year_end, anchors)
+            fixed_total = _without_imprecise_q4(
+                _series(fixed_facts, fiscal_year_end, anchors), consolidated_cells
+            )
             alternatives = {name: series for name, series in fixed_groups.items() if name != fixed}
             if fixed == "streaming":
                 alternatives = {
@@ -547,6 +567,8 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 if not required or not required <= parts_by_member.keys():
                     continue
                 parts = list(parts_by_member.values())
+                if not _precise_enough(parts, value):
+                    continue
                 combined[key] = {
                     **value,
                     "value": value["value"] - sum(part["value"] for part in parts),
@@ -572,7 +594,9 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         rows = {}
         corporate = None
         for name, series in members.items():
-            values = _series(series, fiscal_year_end, anchors)
+            values = _without_imprecise_q4(
+                _series(series, fiscal_year_end, anchors), consolidated_cells
+            )
             if not any(value["value"] for value in values) or all(
                 total_by_cell.get(_cell(value)) == value["value"] for value in values
             ):
