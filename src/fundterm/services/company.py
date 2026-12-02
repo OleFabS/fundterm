@@ -231,36 +231,70 @@ class CompanyService:
         )
         return page
 
-    async def _instance(self, cik: str, filing: dict) -> dict:
-        accession = filing["accessionNumber"]
-        directory = archive_dir(cik, accession)
-        try:
-            index_url = f"{directory}/index.json"
-            cached = await asyncio.to_thread(self.repo.get, "filing_index", index_url)
-            if cached is None:
-                index = await self.sec.json(index_url)
-                await asyncio.to_thread(
-                    self.repo.put, "filing_index", index_url, index, "SEC", now=self.clock()
-                )
-            else:
-                index = cached.value
-            name = instance_name(index, filing.get("primaryDocument", ""), filing["form"])
-            if name is None:
-                return {}
-            xml_url = f"{directory}/{name}"
-            cached = await asyncio.to_thread(self.repo.get, "xbrl_instance", xml_url)
+    async def _filing_document(self, kind: str, url: str) -> str:
+        async def load() -> str:
+            cached = await asyncio.to_thread(self.repo.get, kind, url)
             if cached is not None:
-                return await asyncio.to_thread(parse_instance, cached.value, filing)
-            xml = (await self.sec.get(xml_url)).text
-            instance = await asyncio.to_thread(parse_instance, xml, filing)
+                return cached.value
+            try:
+                xml = (await self.sec.get(url)).text
+            except SecError as error:
+                if error.status != 404:
+                    raise
+                xml = ""
+            await asyncio.to_thread(self.repo.put, kind, url, xml, "SEC", now=self.clock())
+            return xml
+
+        return await self.flight.run(url, load)
+
+    async def _instance_documents(
+        self, cik: str, filing: dict, *, labels: bool = False
+    ) -> tuple[str, str | None]:
+        if filing.get("isXBRL") != 1:
+            return "", None
+        directory = archive_dir(cik, filing["accessionNumber"])
+        index_url = f"{directory}/index.json"
+
+        async def load_index() -> dict:
+            cached = await asyncio.to_thread(self.repo.get, "filing_index", index_url)
+            if cached is not None:
+                return cached.value
+            try:
+                index = await self.sec.json(index_url)
+            except SecError as error:
+                if error.status != 404:
+                    raise
+                index = {}
             await asyncio.to_thread(
-                self.repo.put, "xbrl_instance", xml_url, xml, "SEC", now=self.clock()
+                self.repo.put, "filing_index", index_url, index, "SEC", now=self.clock()
             )
-            return instance
-        except SecError as error:
-            if error.status != 404:
-                raise
-            return {}
+            return index
+
+        index = await self.flight.run(index_url, load_index)
+        name = instance_name(index, filing.get("primaryDocument", ""), filing["form"])
+        if name is None:
+            return "", None
+        xml = await self._filing_document("xbrl_instance", f"{directory}/{name}")
+        label_name = name.removesuffix("_htm.xml") + "_lab.xml"
+        label_xml = None
+        if xml and labels:
+            names = sorted(
+                item["name"]
+                for item in index.get("directory", {}).get("item", [])
+                if item["name"].endswith("_lab.xml")
+                and "/" not in item["name"]
+                and chr(92) not in item["name"]
+            )
+            if label_name not in names and len(names) == 1:
+                label_name = names[0]
+            if label_name in names:
+                label_xml = await self._filing_document("xbrl_label", f"{directory}/{label_name}")
+        return xml, label_xml
+
+    async def _instance(self, cik: str, filing: dict) -> dict:
+        xml, _ = await self._instance_documents(cik, filing)
+        try:
+            return await asyncio.to_thread(parse_instance, xml, filing) if xml else {}
         except ParseError as error:
             raise SecError("Ungültige XBRL-Instanz von SEC.") from error
 
