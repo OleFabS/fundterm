@@ -262,6 +262,7 @@ def test_uber_quarterly_segment_note_names_management_measure():
     facts = parse_segments(
         (FIXTURES / "uber-2019-03-31-note.xml").read_text(),
         {"accessionNumber": "0001628280-19-007524", "form": "10-Q", "filingDate": "2019-05-30"},
+        presentation_xml=(FIXTURES / "uber-2019-03-31-note-pre.xml").read_text(),
     )
     assert any(
         fact["end"] == "2018-03-31"
@@ -296,3 +297,77 @@ def test_nflx_rounded_dvd_is_too_imprecise_for_streaming_total():
     consolidated = next(fact for fact in annual if fact["member"] is None)
     assert (dvd["decimals"], consolidated["decimals"]) == ("-8", "-3")
     assert not _precise_enough([dvd], consolidated)
+
+
+def test_nflx_partial_annual_comparatives_keep_complete_quarterly_disclosure():
+    raw = []
+    for date, accn, form, filed in (
+        ("20170331", "0001628280-17-003939", "10-Q", "2017-04-20"),
+        ("20170630", "0001065280-17-000046", "10-Q", "2017-07-20"),
+        ("20181231", "0001065280-19-000043", "10-K", "2019-01-29"),
+    ):
+        raw.extend(
+            parse_segments(
+                (FIXTURES / f"nflx-{date}-historical.xml").read_text(),
+                {"accessionNumber": accn, "form": form, "filingDate": filed},
+                include_totals=True,
+            )
+        )
+    block = next(b for b in build_segments(raw, "1231") if b["title"] == "Umsatz nach Segment")
+    dvd = next(row for row in block["rows"] if row["member"] == "nflx:DomesticDvdMember")
+    assert {v["end"]: v["value"] for v in dvd["values"] if v["period"] == "quarter"} == {
+        "2016-03-31": 144_747_000,
+        "2016-06-30": 138_732_000,
+        "2017-03-31": 120_394_000,
+        "2017-06-30": 114_737_000,
+    }
+    assert block["mismatches"] == []
+
+
+def test_restatement_preserves_reported_subtotal_with_signed_components():
+    raw = parse_segments(
+        (FIXTURES / "uber-2019-03-31-note.xml").read_text(),
+        {"accessionNumber": "0001628280-19-007524", "form": "10-Q", "filingDate": "2019-05-30"},
+    )
+    for subtotal in list(raw):
+        for label, amount in (("Rides", 477_000_000), ("Eats", subtotal["val"] - 477_000_000)):
+            raw.append(
+                {
+                    **subtotal,
+                    "member": f"uber:{label}Member",
+                    "label": label,
+                    "accn": "0001543151-19-000017",
+                    "filed": "2019-11-05",
+                    "val": amount,
+                }
+            )
+    block = next(b for b in build_segments(raw, "1231") if "EBITDA" in b["title"])
+    rows = {r["label"]: r for r in block["rows"]}
+    assert rows["Rides"]["parent"] == rows["Eats"]["parent"] == rows["Core Platform"]["member"]
+    assert block["total"]["values"] == []
+
+
+def test_reconciliation_skips_each_incomplete_quarter_of_the_same_layout():
+    from fundterm.services.segments import _complete
+
+    quarters = [
+        {
+            "unit": "USD",
+            "period": "quarter",
+            "start": f"2017-0{start}-01",
+            "end": f"2017-0{end}-{day}",
+            "fiscal_year": 2017,
+            "fiscal_quarter": q,
+        }
+        for q, start, end, day in ((1, 1, 3, 31), (2, 4, 6, 30), (3, 7, 9, 30))
+    ]
+    cells = {
+        (q["unit"], q["period"], q["start"], q["end"]): [
+            {**q, "row": row}
+            for row in (
+                ("domestic", "international", "dvd") if i == 2 else ("domestic", "international")
+            )
+        ]
+        for i, q in enumerate(quarters)
+    }
+    assert [_complete(cells, q) for q in quarters] == [False, False, True]

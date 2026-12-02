@@ -20,7 +20,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 3
+SEGMENTS_VERSION = 4
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -290,12 +290,33 @@ def _row_values(rows: list[dict]) -> dict[tuple, dict[str, float]]:
     return cells
 
 
-def _latest_layout(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
-    latest: dict[tuple, tuple] = {}
-    for series in members.values():
+def _latest_layout(members: dict[str, list[dict]], totals: list[dict]) -> dict[str, list[dict]]:
+    layouts: dict[tuple, dict[tuple, dict[str, dict]]] = defaultdict(lambda: defaultdict(dict))
+    for name, series in members.items():
         for fact in series:
             key = fact["unit"], fact["start"], fact["end"]
-            latest[key] = max(latest.get(key, ()), filing_rank(fact))
+            layouts[key][filing_rank(fact)][name] = fact
+    consolidated = {}
+    for fact in sorted(totals, key=filing_rank):
+        consolidated[fact["unit"], fact["start"], fact["end"]] = fact["val"]
+
+    latest = {}
+    for key, filings in layouts.items():
+        newest = max(filings)
+        current = filings[newest]
+        total = consolidated.get(key)
+        if total is not None and not _close(sum(fact["val"] for fact in current.values()), total):
+            for rank in sorted(filings, reverse=True):
+                earlier = filings[rank]
+                if (
+                    current.keys() < earlier.keys()
+                    and all(fact["val"] == earlier[name]["val"] for name, fact in current.items())
+                    and _close(sum(fact["val"] for fact in earlier.values()), total)
+                ):
+                    newest = rank
+                    break
+        latest[key] = newest
+
     return {
         name: selected
         for name, series in members.items()
@@ -307,6 +328,36 @@ def _latest_layout(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
             ]
         )
     }
+
+
+def _historical_parents(
+    raw: dict[str, list[dict]], current: dict[str, list[dict]]
+) -> dict[str, tuple[str, str]]:
+    """Recognize a reported subtotal whose restatement lists its components."""
+
+    def periods(series: list[dict]) -> dict[tuple, float]:
+        return {
+            (fact["unit"], fact["start"], fact["end"]): fact["val"]
+            for fact in sorted(series, key=filing_rank)
+        }
+
+    result = {}
+    filings = _filing_values(raw)
+    for parent in raw:
+        subtotal = periods(raw[parent])
+        for detail in reversed(list(filings.values())):
+            for first, second in combinations(
+                sorted((detail.keys() & current.keys()) - {parent}), 2
+            ):
+                common = subtotal.keys() & detail[first].keys() & detail[second].keys()
+                if len(common) >= 2 and all(
+                    subtotal[key] == detail[first][key] + detail[second][key] for key in common
+                ):
+                    result[parent] = first, second
+                    break
+            if parent in result:
+                break
+    return result
 
 
 def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
@@ -394,7 +445,18 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
         return value["fiscal_year"] * cadence + (value.get("fiscal_quarter") or 0)
 
     neighbors = set()
+    current_names = {value["row"] for value in current}
     for other in cells.values():
+        comparison = other[0]
+        if (
+            reference["period"] == "quarter"
+            and comparison["unit"] == reference["unit"]
+            and comparison["period"] in {"quarter", "annual"}
+            and comparison["fiscal_year"] == year
+        ):
+            other_names = {value["row"] for value in other}
+            if current_names < other_names:
+                return False
         for value in other:
             if (
                 value["unit"] == reference["unit"]
@@ -403,7 +465,7 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
                 and abs(index(value) - index(reference)) == 1
             ):
                 neighbors.add(value["row"])
-    return neighbors <= {value["row"] for value in current}
+    return neighbors <= current_names
 
 
 def _reconcile(
@@ -498,7 +560,15 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         if fixed and (metric, axis) in singles:
             continue
         raw_members = _merge_member_labels(members)
-        members = _latest_layout(raw_members) if AXES[axis] != "region" else raw_members
+        members = (
+            _latest_layout(raw_members, totals[metric] if AXES[axis] == "business" else [])
+            if AXES[axis] != "region"
+            else raw_members
+        )
+        historical = {}
+        if metric == "adjusted ebitda" and AXES[axis] == "business":
+            historical = _historical_parents(raw_members, members)
+            members.update({name: raw_members[name] for name in historical})
         newest = max(chain.from_iterable(members.values()), key=filing_rank)
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
@@ -615,6 +685,9 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         active_members = {name: members[name] for name in rows}
         filings = _filing_values(active_members)
         parents = _hierarchy(active_members, filings) if metric == "revenue" else {}
+        for parent, children in historical.items():
+            if parent in rows:
+                parents.update({child: parent for child in children if child in rows})
         for child, parent in parents.items():
             rows[child]["parent"] = rows[parent]["member"]
         land, oversized = (
