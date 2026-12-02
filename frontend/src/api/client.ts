@@ -28,6 +28,8 @@ export type FinancialValue = {
   derivation: { operation: "subtract" | "ltm"; formula?: string; periods: [string | null, string][]; tags: string[] } | null;
 };
 export type SegmentValue = FinancialValue & {
+  parent?: string | null;
+  excluded_from_total?: boolean;
   axis: string | null;
   member: string | null;
   fixed_axis: string | null;
