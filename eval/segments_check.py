@@ -3,7 +3,9 @@
 import argparse
 import asyncio
 import json
+import sys
 from collections import Counter
+from datetime import date
 from itertools import combinations
 from pathlib import Path
 
@@ -50,11 +52,18 @@ def inspect_block(block, consolidated=()):
         if value and not present:
             report("total_only", key, value["value"])
         roots = {member: fact for member, fact in present.items() if parents[member] is None}
+        end = date.fromisoformat(key[2])
+        distance = {"annual": 370, "quarter": 105, "ltm": 0}.get(key[1], 0)
         expected_roots = {
             member
             for member, values in rows.items()
             if parents[member] is None
-            and any(unit == key[0] and cadence == key[1] for unit, cadence, _ in values)
+            and any(
+                unit == key[0]
+                and cadence == key[1]
+                and abs((date.fromisoformat(other_end) - end).days) <= distance
+                for unit, cadence, other_end in values
+            )
         }
         if value and roots and expected_roots <= roots.keys():
             actual = sum(fact["value"] for fact in roots.values())
@@ -64,9 +73,24 @@ def inspect_block(block, consolidated=()):
             children = {name for name, parent in parents.items() if parent == member}
             if children and children <= present.keys():
                 actual = sum(present[name]["value"] for name in children)
-                if differs(actual, fact["value"]):
+                if actual != fact["value"]:
                     report("parent_difference", key, actual - fact["value"], member=member)
         # A redundant subtotal at root level exposes overlapping layouts even without a total.
+        amounts = [part["value"] for part in roots.values()]
+        target = value["value"] if value else 0
+        if (
+            target
+            and 4 <= len(amounts) <= 14
+            and not differs(sum(amounts), 2 * target)
+            and any(
+                not differs(sum(partition), target)
+                and not differs(sum(amounts) - sum(partition), target)
+                for size in range(2, len(amounts) - 1)
+                for partition in combinations(amounts, size)
+            )
+        ):
+            report("mixed_layout", key, sum(amounts) - target)
+            continue
         for member, fact in roots.items():
             others = {
                 name: part
@@ -89,7 +113,6 @@ def inspect_block(block, consolidated=()):
             and block["fixed_member"]
             and key in company
             and value["value"] == company[key]["value"]
-            and value.get("member") != block["fixed_member"]
         ):
             report("fixed_total_equals_consolidated", key, 0)
     return findings
@@ -101,6 +124,7 @@ async def measure(database, identity_dir, tickers):
     results = {}
     try:
         for ticker in tickers:
+            print(f"Prüfe {ticker}", file=sys.stderr, flush=True)
             audit = {}
             try:
                 payload = await company_segments(service, ticker, audit=audit)
@@ -122,6 +146,9 @@ async def measure(database, identity_dir, tickers):
             results[ticker] = {
                 "clean": sum(not block["findings"] for block in checked),
                 "total": len(checked),
+                "clean_ratio": sum(not block["findings"] for block in checked) / len(checked)
+                if checked
+                else None,
                 "tagged_segment_axis": audit.get("tagged_segment_axis", False),
                 "failed_filings": audit.get("failed_filings", []),
                 "blocks": checked,
@@ -132,9 +159,13 @@ async def measure(database, identity_dir, tickers):
 
 
 def summarize(results):
+    clean = sum(result.get("clean", 0) for result in results.values())
+    total = sum(result.get("total", 0) for result in results.values())
     return {
-        "clean": sum(result.get("clean", 0) for result in results.values()),
-        "total": sum(result.get("total", 0) for result in results.values()),
+        "clean": clean,
+        "total": total,
+        "clean_ratio": clean / total if total else None,
+        "without_block": [ticker for ticker, result in results.items() if result.get("total") == 0],
         "tagged_without_block": [
             ticker
             for ticker, result in results.items()
