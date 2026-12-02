@@ -21,7 +21,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 5
+SEGMENTS_VERSION = 6
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
