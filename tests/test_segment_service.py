@@ -13,6 +13,7 @@ def facts(ticker: str) -> list[dict]:
     filings = {
         "2025-09-30": ("0001065280-25-000406", "10-Q", "2025-10-22"),
         "2026-09-30": ("0001065280-26-000291", "10-Q", "2026-10-21"),
+        "2022-01-30": ("0001045810-22-000036", "10-K", "2022-03-18"),
         "2024-01-28": ("0001045810-24-000029", "10-K", "2024-02-21"),
         "2026-01-25": ("0001045810-26-000021", "10-K", "2026-02-25"),
         "2025-12-31": ("0001543151-26-000015", "10-K", "2026-02-13")
@@ -23,11 +24,13 @@ def facts(ticker: str) -> list[dict]:
     for xml in sorted(FIXTURES.glob(f"{ticker}-*_htm.xml")):
         accn, form, filed = filings[xml.name[5:15]]
         lab = xml.with_name(xml.name.replace("_htm.xml", "_lab.xml"))
+        pre = xml.with_name(xml.name.replace("_htm.xml", "_pre.xml"))
         result.extend(
             parse_segments(
                 xml.read_text(),
                 {"accessionNumber": accn, "form": form, "filingDate": filed},
                 lab.read_text(),
+                pre.read_text() if pre.exists() else None,
                 include_totals=True,
             )
         )
@@ -87,3 +90,83 @@ def test_filing_without_xbrl_makes_no_request() -> None:
         None,
     )
     assert not sec.mock_calls
+
+
+def test_nvda_merges_revenue_tags_and_renamed_business_member() -> None:
+    raw = facts("NVDA")
+    assert {r["tag"] for r in raw if r["metric"] == "revenue" and r["axis"] is not None} >= {
+        "us-gaap:Revenues",
+        "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+    }
+    blocks = [b for b in build_segments(raw, "0125") if b["title"] == "Umsatz nach Segment"]
+    assert len(blocks) == 1
+    (row,) = [r for r in blocks[0]["rows"] if r["label"] == "Compute & Networking"]
+    assert {v["tag"] for v in row["values"]} >= {
+        "us-gaap:Revenues",
+        "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+    }
+
+
+def test_nvda_reconciles_income_using_dimensionless_total() -> None:
+    block = next(
+        b
+        for b in build_segments(facts("NVDA"), "0125")
+        if b["title"] == "Betriebsergebnis nach Segment"
+    )
+    bridge = next(r for r in block["rows"] if r["label"] == "Überleitung")
+    quarter = next(
+        v for v in bridge["values"] if v["period"] == "quarter" and v["end"] == "2026-07-26"
+    )
+    assert quarter["value"] == -2_861_000_000
+    assert quarter["derived"]
+    assert quarter["derivation"]["formula"] == "Konzernwert − Segmentsumme"
+    assert not any(
+        v["period"] == "quarter" and v["end"] == "2026-07-26"
+        for row in block["rows"]
+        if (row["member"] or "").endswith(":CorporateNonSegmentMember")
+        for v in row["values"]
+    )
+
+
+def test_nvda_product_hierarchy_from_presentation_and_values() -> None:
+    block = next(
+        b
+        for b in build_segments(facts("NVDA"), "0125")
+        if b["title"] == "Umsatz nach Produkt/Plattform"
+    )
+    rows = {r["member"].split(":")[-1]: r for r in block["rows"]}
+    assert {
+        rows[m]["parent"]
+        for m in (
+            "HyperscaleMember",
+            "AICloudsIndustrialEnterpriseMember",
+            "ComputeMember",
+            "NetworkingMember",
+        )
+    } == {rows["DataCenterMember"]["member"]}
+    assert block["warning"] is None
+
+
+def test_uber_splits_geography_and_names_segment_ebitda() -> None:
+    blocks = {b["title"]: b for b in build_segments(facts("UBER"), "1231")}
+    for title, count in (("Umsatz nach Region", 4), ("Umsatz nach Land", 3)):
+        block = blocks[title]
+        assert len(block["rows"]) == count
+        assert block["warning"] is None
+        assert any(v["value"] == 52_017_000_000 for v in block["total"]["values"])
+    ebitda = blocks["Adjusted EBITDA nach Segment"]
+    mobility = next(r for r in ebitda["rows"] if r["member"].endswith(":MobilityMember"))
+    assert any(
+        v["fiscal_year"] == 2025 and v["period"] == "annual" and v["value"] == 7_899_000_000
+        for v in mobility["values"]
+    )
+
+
+def test_nflx_uses_streaming_total_and_drops_redundant_blocks() -> None:
+    blocks = build_segments(facts("NFLX"), "1231")
+    (regional,) = [b for b in blocks if "nach Region" in b["title"]]
+    assert regional["title"] == "Umsatz nach Region · Streaming"
+    assert regional["total"]["member"] == "nflx:StreamingMember"
+    assert regional["warning"] is None
+    assert not any("Produkt/Plattform · " in b["title"] for b in blocks)
+    assert not any(r["label"] == "Reportable Segment" for b in blocks for r in b["rows"])

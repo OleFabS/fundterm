@@ -1,8 +1,10 @@
 """Build SEC segment histories and reconcile them with consolidated facts."""
 
 import asyncio
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from itertools import chain, combinations
 from xml.etree.ElementTree import ParseError
 
 from fundterm.providers.sec.client import SecError
@@ -17,7 +19,7 @@ from fundterm.providers.sec.segments import AXES, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 1
+SEGMENTS_VERSION = 2
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -27,28 +29,44 @@ WARNING = "Die Summe der Zeilen weicht um mehr als 0,5 % vom Konzernwert ab."
 
 
 def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, str]]) -> list[dict]:
-    # Each series is one exact XBRL tag and a flow, so use the same duration,
-    # deduplication and subtraction rules as Financials without mixing tags.
-    units: dict[str, list[dict]] = defaultdict(list)
+    # Feed the selected facts through the Financials duration and subtraction rules.
+    selected: dict[tuple[str, str, str], dict] = {}
     for fact in facts:
+        key = fact["unit"], fact["start"], fact["end"]
+        if key not in selected or filing_rank(fact) >= filing_rank(selected[key]):
+            selected[key] = fact
+    units: dict[str, list[dict]] = defaultdict(list)
+    for fact in selected.values():
         units[fact["unit"]].append(fact)
     payload = {"facts": {"us-gaap": {"Revenues": {"units": units}}}}
     rows = normalize(payload, fiscal_year_end, include_ytd=True)
-    tag = facts[0]["tag"]
     for row in rows:
         year, quarter, end = fiscal_period(row, anchors, fiscal_year_end)
-        row.update(tag=tag, namespace=tag.split(":")[0], fiscal_year=year, fiscal_year_end=end)
+        row.update(fiscal_year=year, fiscal_year_end=end)
         if row["period"] == "quarter":
             row["fiscal_quarter"] = quarter
-        if row["derivation"]:
-            row["derivation"]["tags"] = [tag, tag]
+
     ltm = trailing_twelve_months(rows)
+    values = [row for row in rows if row["period"] in {"annual", "quarter"}]
     if ltm:
-        for value in ltm["values"]:
-            value["derivation"]["tags"] = [tag] * 3
-    return [row for row in rows if row["period"] in {"annual", "quarter"}] + (
-        ltm["values"] if ltm else []
-    )
+        values.extend(ltm["values"])
+    for row in values:
+        derivation = row["derivation"]
+        periods = derivation["periods"] if derivation else [(row["start"], row["end"])]
+        sources = [selected[row["unit"], start, end] for start, end in periods]
+        source = sources[-1] if row["period"] == "ltm" else sources[0]
+        row.update(
+            tag=source["tag"],
+            namespace=source["tag"].split(":")[0],
+            metric=source["metric"],
+            axis=source["axis"],
+            member=source["member"],
+            fixed_axis=source["fixed_axis"],
+            fixed_member=source["fixed_member"],
+        )
+        if derivation:
+            derivation["tags"] = [fact["tag"] for fact in sources]
+    return values
 
 
 def _cell(value: dict) -> tuple:
@@ -56,89 +74,475 @@ def _cell(value: dict) -> tuple:
 
 
 def _latest(row: dict) -> tuple:
-    values = row["values"]
-    if not values:
+    if not row["values"]:
         return "", 0
-    latest = max(values, key=lambda value: (value["end"], value["period"] == "quarter"))
+    latest = max(row["values"], key=lambda value: (value["end"], value["period"] == "quarter"))
     return latest["end"], latest["value"]
+
+
+def _name(label: str) -> str:
+    return "".join(char for char in label.casefold().replace("&", "and") if char.isalnum())
+
+
+def _root(name: str, parents: dict[str, str]) -> str:
+    while name in parents:
+        name = parents[name]
+    return name
+
+
+def _merge_member_labels(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    # Taxonomy updates can change a label without changing the QName. Join
+    # those names as well as different QNames whose normalized labels agree.
+    aliases: dict[str, str] = {}
+    seen: dict[str, str] = {}
+    for name, facts in members.items():
+        for fact in facts:
+            previous = seen.setdefault(fact["member"], name)
+            if previous != name:
+                first, second = _root(previous, aliases), _root(name, aliases)
+                if first != second:
+                    aliases[second] = first
+    merged: dict[str, list[dict]] = defaultdict(list)
+    for name, facts in members.items():
+        merged[_root(name, aliases)].extend(facts)
+    return merged
+
+
+def _close(value: float, total: float) -> bool:
+    return abs(value - total) <= abs(total) * 0.005
+
+
+def _filing_values(members: dict[str, list[dict]]) -> dict[str, dict[str, dict[tuple, float]]]:
+    filings: dict[str, dict[str, dict[tuple, float]]] = {}
+    for name, facts in members.items():
+        for fact in facts:
+            values = filings.setdefault(fact["accn"], {}).setdefault(name, {})
+            values[fact["unit"], fact["start"], fact["end"]] = fact["val"]
+    return filings
+
+
+def _hierarchy(
+    members: dict[str, list[dict]], filings: dict[str, dict[str, dict[tuple, float]]]
+) -> dict[str, str]:
+    aliases = {fact["member"]: name for name, facts in members.items() for fact in facts}
+    parents: dict[str, str] = {}
+
+    def add(child: str, parent: str) -> None:
+        ancestor = parent
+        while ancestor in parents:
+            ancestor = parents[ancestor]
+        if child != ancestor and child not in parents:
+            parents[child] = parent
+
+    for name, facts in members.items():
+        for fact in sorted(facts, key=filing_rank, reverse=True):
+            for member in fact.get("parents", []):
+                if member in aliases:
+                    add(name, aliases[member])
+
+    # The outer members appear in the same filing as their components.
+    # Require the equality in every interval all of them share.
+    for values in reversed(list(filings.values())):
+        for parent, reference in values.items():
+            for cell, total in reference.items():
+                if total <= 0:
+                    continue
+                candidates = [
+                    name
+                    for name, series in values.items()
+                    if name != parent and name not in parents and 0 < series.get(cell, 0) < total
+                ]
+                matching = _components(candidates, values, cell, total)
+                for parts in matching:
+                    common = reference.keys() & set.intersection(
+                        *(set(values[name]) for name in parts)
+                    )
+                    if all(
+                        sum(values[name][key] for name in parts) == reference[key] for key in common
+                    ):
+                        for child in parts:
+                            add(child, parent)
+                        break
+    return parents
+
+
+def _components(
+    names: list[str], values: dict[str, dict[tuple, float]], cell: tuple, total: float
+) -> Iterator[tuple[str, ...]]:
+    for size in range(2, len(names) + 1):
+        for parts in combinations(names, size):
+            if sum(values[name][cell] for name in parts) == total:
+                yield parts
+
+
+def _partitions(
+    members: dict[str, list[dict]],
+    filings: dict[str, dict[str, dict[tuple, float]]],
+    totals: list[dict],
+    parents: dict[str, str],
+) -> tuple[set[str], bool]:
+    top = set(members) - parents.keys()
+    countries = {
+        name for name in top if any(f["member"].startswith("country:") for f in members[name])
+    }
+    oversized = False
+    land: set[str] = set()
+    observations = []
+    for fact in sorted(totals, key=filing_rank, reverse=True):
+        values = filings.get(fact["accn"], {})
+        cell = fact["unit"], fact["start"], fact["end"]
+        available = {
+            name: values[name][cell] for name in sorted(top & values.keys()) if cell in values[name]
+        }
+        if len(available) > 14:
+            oversized = True
+            continue
+        observations.append((available, fact["val"]))
+        if not land:
+            land = _partition(available, fact["val"], countries)
+    if not land or oversized:
+        return set(), oversized
+
+    if countries:
+        land.update(countries)
+        # Earlier filings sometimes used one residual country line, such
+        # as Non-US, instead of naming a second country.
+        for available, total in observations:
+            explicit = available.keys() & countries
+            if len(explicit) != 1:
+                continue
+            country_total = sum(available[name] for name in explicit)
+            land.update(
+                name
+                for name, value in available.items()
+                if name not in explicit and _close(country_total + value, total)
+            )
+    return land, False
+
+
+def _partition(values: dict[str, float], total: float, countries: set[str]) -> set[str]:
+    if len(values) < 4 or not _close(sum(values.values()), total * 2):
+        return set()
+    for size in range(2, len(values) - 1):
+        for names in combinations(values, size):
+            land = set(names)
+            regions = values.keys() - land
+            if countries and (not land & countries or regions & countries):
+                continue
+            if _close(sum(values[name] for name in land), total) and _close(
+                sum(values[name] for name in regions), total
+            ):
+                return land
+    return set()
+
+
+def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None:
+    # Comparative restatements can replace an entire layout while leaving
+    # older facts in the history. Keep older layouts in periods where the
+    # newer filing has no complete partition.
+    latest: dict[tuple, list[tuple[str, dict]]] = defaultdict(list)
+    for name, row in rows.items():
+        if row["parent"] is None:
+            for value in row["values"]:
+                latest[_cell(value)].append((name, value))
+    superseded: dict[str, set[tuple]] = defaultdict(set)
+    for total_value in total:
+        key = _cell(total_value)
+        same_period = latest.get(key, [])
+        if len(same_period) < 3 or _close(
+            sum(value["value"] for _, value in same_period), total_value["value"]
+        ):
+            continue
+        filed = max(value["filed"] or "" for _, value in same_period)
+        recent = [(name, value) for name, value in same_period if value["filed"] == filed]
+        if len(recent) < 2 or not _close(
+            sum(value["value"] for _, value in recent), total_value["value"]
+        ):
+            continue
+        recent_names = {name for name, _ in recent}
+        for name, _ in same_period:
+            if name not in recent_names:
+                superseded[name].add(key)
+    # An annual restatement can also invalidate a quarter derived from
+    # a different breakdown of the prior nine months.
+    annual_changes = {
+        (unit, start, end)
+        for keys in superseded.values()
+        for unit, period_kind, start, end in keys
+        if period_kind == "annual"
+    }
+    for name, row in list(rows.items()):
+        keys = superseded.get(name, set())
+        if row["parent"] is None:
+            row["values"] = [
+                value
+                for value in row["values"]
+                if _cell(value) not in keys
+                and not any(
+                    (value["unit"], start, end) in annual_changes
+                    for start, end in (value["derivation"] or {}).get("periods", [])
+                )
+            ]
+        if not row["values"] and not any(
+            child["parent"] == row["member"] for child in rows.values()
+        ):
+            del rows[name]
+
+
+def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
+    key = _cell(reference)
+    current = cells.get(key, [])
+    if not current:
+        return False
+    years = {"annual": 1, "quarter": 4}
+    cadence = years.get(reference["period"])
+    year = reference["fiscal_year"]
+    if reference["period"] == "ltm":
+        # A rolling period has no adjacent LTM column. Its constituent
+        # fiscal year and current quarter tell us which rows are expected.
+        expected = {
+            value["row"]
+            for other in cells.values()
+            for value in other
+            if value["unit"] == reference["unit"]
+            and (
+                (value["period"] == "quarter" and value["end"] == reference["end"])
+                or (
+                    value["period"] == "annual"
+                    and reference["start"] <= value["end"] <= reference["end"]
+                )
+            )
+        }
+        return expected <= {value["row"] for value in current}
+    if not cadence or year is None:
+        return True
+
+    def index(value: dict) -> int:
+        return value["fiscal_year"] * cadence + (value.get("fiscal_quarter") or 0)
+
+    neighbors = set()
+    for other in cells.values():
+        for value in other:
+            if (
+                value["unit"] == reference["unit"]
+                and value["period"] == reference["period"]
+                and value["fiscal_year"] is not None
+                and abs(index(value) - index(reference)) == 1
+            ):
+                neighbors.add(value["row"])
+    return neighbors <= {value["row"] for value in current}
+
+
+def _reconcile(
+    rows: dict[str, dict], total: list[dict], corporate: list[dict], result: bool
+) -> tuple[list[dict], list[dict], list[dict]]:
+    cells: dict[tuple, list[dict]] = defaultdict(list)
+    for name, row in rows.items():
+        if row["parent"] is None:
+            for value in row["values"]:
+                cells[_cell(value)].append({**value, "row": name})
+    reported = {_cell(value): value for value in corporate}
+    accepted = []
+    derived = []
+    mismatches = []
+    for value in total:
+        key = _cell(value)
+        if not _complete(cells, value):
+            continue
+        parts = cells[key]
+        summed = sum(part["value"] for part in parts)
+        target = value["value"]
+        adjustment = reported.get(key)
+        if result and adjustment and _close(summed + adjustment["value"], target):
+            accepted.append(adjustment)
+            summed += adjustment["value"]
+        elif result and summed != target:
+            derived.append(
+                {
+                    **value,
+                    "value": target - summed,
+                    "member": None,
+                    "derived": True,
+                    "accessions": list(
+                        dict.fromkeys(
+                            value["accessions"]
+                            + [accession for part in parts for accession in part["accessions"]]
+                        )
+                    ),
+                    "derivation": {
+                        "operation": "subtract",
+                        "formula": "Konzernwert − Segmentsumme",
+                        "periods": [],
+                        "tags": [],
+                    },
+                }
+            )
+            summed = target
+        if not _close(summed, target):
+            mismatches.append({**value, "difference": summed - target})
+    return accepted, derived, mismatches
+
+
+def _ordered_rows(rows: dict[str, dict]) -> list[dict]:
+    by_parent: dict[str | None, list[dict]] = defaultdict(list)
+    for row in rows.values():
+        by_parent[row["parent"]].append(row)
+
+    def visit(parent: str | None) -> Iterator[dict]:
+        group = sorted(by_parent[parent], key=lambda row: row["label"])
+        for row in sorted(group, key=_latest, reverse=True):
+            yield row
+            yield from visit(row["member"])
+
+    return list(visit(None))
 
 
 def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     totals: dict[str, list[dict]] = defaultdict(list)
     groups: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for fact in facts:
-        tag, axis = fact["tag"], fact["axis"]
+        metric, axis = fact["metric"].casefold(), fact["axis"]
         if axis is None:
-            totals[tag].append(fact)
+            totals[metric].append(fact)
         else:
-            groups[tag, axis, fact["fixed_axis"], fact["fixed_member"]][fact["member"]].append(fact)
-    anchor_facts = [
-        fact for series in totals.values() for fact in series if period(fact) == "annual"
-    ]
+            fixed = _name(fact["fixed_label"]) if fact["fixed_member"] else None
+            groups[metric, axis, fact["fixed_axis"], fixed][_name(fact["label"])].append(fact)
     anchors = sorted(
         {
             (fact["start"], fact["end"])
-            for fact in (anchor_facts or facts)
-            if period(fact) == "annual"
-        },
+            for fact in facts
+            if fact["axis"] is None and period(fact) == "annual"
+        }
+        or {(fact["start"], fact["end"]) for fact in facts if period(fact) == "annual"},
         reverse=True,
     )
     blocks = []
-    for (tag, axis, fixed_axis, fixed_member), members in groups.items():
-        rows = []
-        latest_fact = max((fact for series in members.values() for fact in series), key=filing_rank)
-        metric = latest_fact["metric"]
-        title = TITLES.get((metric, AXES[axis]))
-        if title is None:
-            title = (
-                "Betriebsergebnis nach Segment"
-                if metric == "operating_income"
-                else "Segmentkennzahl"
-            )
-        if fixed_member:
-            title += f" · {latest_fact['fixed_label']}"
-        sums: dict[tuple, int | float] = defaultdict(int)
-        for member, series in members.items():
-            label = max(series, key=filing_rank)["label"]
-            values = _series(series, fiscal_year_end, anchors)
-            if not values:
-                continue
-            rows.append({"member": member, "label": label, "values": values})
-            for value in values:
-                sums[_cell(value)] += value["value"]
-        if not rows:
+    singles = set()
+    for (metric, axis, fixed_axis, fixed), members in sorted(
+        groups.items(), key=lambda item: item[0][2] is not None
+    ):
+        if fixed and (metric, axis) in singles:
             continue
-        total = _series(totals[tag], fiscal_year_end, anchors) if totals[tag] else []
-        mismatches = [
-            value
-            for value in total
-            if _cell(value) in sums
-            and abs(sums[_cell(value)] - value["value"]) > abs(value["value"]) * 0.005
-        ]
-        rows.sort(key=lambda row: row["label"])
-        rows.sort(key=_latest, reverse=True)
-        blocks.append(
-            {
-                "tag": tag,
-                "axis": axis,
-                "fixed_axis": fixed_axis,
-                "fixed_member": fixed_member,
-                "title": title,
-                "rows": rows,
-                "total": {"member": None, "label": "Konzern gesamt", "values": total},
-                "warning": WARNING if mismatches else None,
-                "mismatches": mismatches,
+        members = _merge_member_labels(members)
+        newest = max(chain.from_iterable(members.values()), key=filing_rank)
+        title = TITLES.get((metric, AXES[axis]))
+        result = metric != "revenue" and AXES[axis] == "business"
+        if title is None:
+            if not result:
+                continue
+            name = newest["metric_label"] or "Betriebsergebnis"
+            title = f"{name} nach Segment"
+        raw_total = totals[metric]
+        consolidated = _series(raw_total, fiscal_year_end, anchors)
+        total_by_cell = {_cell(value): value["value"] for value in consolidated}
+        total = consolidated
+        total_member = None
+        total_label = "Konzern gesamt"
+        if fixed:
+            fixed_facts = [
+                fact
+                for series in groups.get((metric, fixed_axis, None, None), {}).values()
+                for fact in series
+                if _name(fact["label"]) == fixed or fact["member"] == newest["fixed_member"]
+            ]
+            fixed_total = _series(fixed_facts, fiscal_year_end, anchors)
+            if fixed_total:
+                combined = {_cell(value): value for value in total}
+                combined.update({_cell(value): value for value in fixed_total})
+                total = list(combined.values())
+                total_member = newest["fixed_member"]
+                total_label = f"{newest['fixed_label']} gesamt"
+            title += f" · {newest['fixed_label']}"
+        rows = {}
+        corporate = None
+        for name, series in members.items():
+            values = _series(series, fiscal_year_end, anchors)
+            if not values or all(
+                total_by_cell.get(_cell(value)) == value["value"] for value in values
+            ):
+                continue
+            latest = max(series, key=filing_rank)
+            row = {
+                "member": latest["member"],
+                "label": latest["label"],
+                "values": values,
+                "parent": None,
             }
+            if latest["member"].endswith(":CorporateNonSegmentMember"):
+                corporate = row
+            else:
+                rows[name] = row
+        active_members = {name: members[name] for name in rows}
+        filings = _filing_values(active_members)
+        parents = _hierarchy(active_members, filings) if metric == "revenue" else {}
+        for child, parent in parents.items():
+            rows[child]["parent"] = rows[parent]["member"]
+        land, oversized = (
+            _partitions(active_members, filings, raw_total, parents)
+            if not fixed
+            else (set(), False)
         )
-    order = {
-        title: index
-        for index, title in enumerate(
-            (*TITLES.values(), "Betriebsergebnis nach Segment", "Segmentkennzahl")
-        )
-    }
+        partitions = [(title, rows)]
+        if land:
+            partitions = [
+                (
+                    title,
+                    {name: row for name, row in rows.items() if _root(name, parents) not in land},
+                ),
+                (
+                    "Umsatz nach Land"
+                    if AXES[axis] == "region"
+                    else f"{title} · zweite Aufteilung",
+                    {name: row for name, row in rows.items() if _root(name, parents) in land},
+                ),
+            ]
+        for block_title, partition in partitions:
+            if metric == "revenue":
+                _remove_superseded_layouts(partition, total)
+            accepted, bridge, mismatches = _reconcile(
+                partition, total, corporate["values"] if corporate else [], result
+            )
+            periods = Counter(_cell(value) for row in partition.values() for value in row["values"])
+            if accepted and corporate:
+                partition["corporate"] = {**corporate, "values": accepted}
+                periods.update(map(_cell, accepted))
+            if max(periods.values(), default=0) < 2:
+                continue
+            if not fixed:
+                singles.add((metric, axis))
+            if bridge:
+                partition["bridge"] = {
+                    "member": "reconciliation",
+                    "label": "Überleitung",
+                    "parent": None,
+                    "values": bridge,
+                }
+            blocks.append(
+                {
+                    "tag": newest["tag"],
+                    "axis": axis,
+                    "fixed_axis": fixed_axis,
+                    "fixed_member": newest["fixed_member"],
+                    "title": block_title,
+                    "rows": _ordered_rows(partition),
+                    "total": {"member": total_member, "label": total_label, "values": total},
+                    "warning": "Mehr als 14 Member; Aufteilungen wurden nicht geprüft."
+                    if oversized
+                    else WARNING
+                    if mismatches
+                    else None,
+                    "mismatches": mismatches,
+                }
+            )
+    order = (*TITLES.values(), "Umsatz nach Land", "Betriebsergebnis nach Segment")
     return sorted(
         blocks,
-        key=lambda block: (order[block["title"].split(" · ", 1)[0]], block["title"], block["tag"]),
+        key=lambda block: (
+            next(
+                (i for i, title in enumerate(order) if block["title"].startswith(title)), len(order)
+            ),
+            block["title"],
+        ),
     )
 
 
@@ -174,11 +578,13 @@ async def company_segments(company: CompanyService, ticker: str) -> dict:
                 ):
                     continue
                 seen.add(accn)
-                xml, labels, _ = await company._instance_documents(cik, filing, labels=True)
+                xml, labels, presentation = await company._instance_documents(
+                    cik, filing, labels=True, presentation=True
+                )
                 if xml:
                     facts.extend(
                         await asyncio.to_thread(
-                            parse_segments, xml, filing, labels, include_totals=True
+                            parse_segments, xml, filing, labels, presentation, include_totals=True
                         )
                     )
             blocks = await asyncio.to_thread(
