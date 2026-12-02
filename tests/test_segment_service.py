@@ -191,3 +191,26 @@ def test_restatement_replaces_members_for_the_reported_period() -> None:
     )
     block = next(b for b in build_segments(raw) if b["title"] == "Umsatz nach Segment")
     assert all(row["label"] != "Retired Segment" for row in block["rows"])
+
+
+def test_product_details_and_zero_rows_do_not_enter_reconciliation() -> None:
+    raw = facts("UBER")
+    template = next(
+        value for value in raw if value["axis"] is None and value["metric"] == "revenue"
+    )
+    raw = [{**template, "val": 100}]
+    for name, value in (("Main", 60), ("Second", 40), ("Fee", 5), ("Zero", 0)):
+        raw.append(
+            {
+                **template,
+                "axis": "srt:ProductOrServiceAxis",
+                "member": f"uber:{name}Member",
+                "label": name,
+                "fixed_label": None,
+                "parents": [],
+                "val": value,
+            }
+        )
+    block = build_segments(raw, "1231")[0]
+    assert {row["label"] for row in block["rows"]} == {"Main", "Second"}
+    assert block["warning"] is None

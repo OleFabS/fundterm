@@ -237,6 +237,42 @@ def _partition(values: dict[str, float], total: float, countries: set[str]) -> s
     return set()
 
 
+def _without_residuals(rows: dict[str, dict], total: list[dict]) -> dict[str, dict]:
+    cells: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for name, row in rows.items():
+        if row["parent"] is None:
+            for value in row["values"]:
+                if value["period"] != "ltm" and value["value"]:
+                    cells[_cell(value)][name] = value["value"]
+    used: set[str] = set()
+    for target in total:
+        values = cells.get(_cell(target), {})
+        if not 2 <= len(values) <= 14:
+            continue
+        for size in range(2, len(values) + 1):
+            for names in combinations(values, size):
+                if _close(sum(values[name] for name in names), target["value"]):
+                    used.update(names)
+    if not used:
+        return rows
+    removed = {
+        row["member"] for name, row in rows.items() if not row["parent"] and name not in used
+    }
+    return {
+        name: row
+        for name, row in rows.items()
+        if row["member"] not in removed and row["parent"] not in removed
+    }
+
+
+def _row_values(rows: list[dict]) -> dict[tuple, dict[str, float]]:
+    cells: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for row in rows:
+        for value in row["values"]:
+            cells[_cell(value)][_name(row["label"])] = value["value"]
+    return cells
+
+
 def _latest_layout(members: dict[str, list[dict]]) -> dict[str, list[dict]]:
     latest: dict[tuple, tuple] = {}
     for series in members.values():
@@ -385,8 +421,9 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
     )
     blocks = []
     singles = set()
+    business: dict[str, list[dict]] = defaultdict(list)
     for (metric, axis, fixed_axis, fixed), members in sorted(
-        groups.items(), key=lambda item: item[0][2] is not None
+        groups.items(), key=lambda item: (item[0][2] is not None, AXES[item[0][1]] != "business")
     ):
         if fixed and (metric, axis) in singles:
             continue
@@ -424,7 +461,7 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
         corporate = None
         for name, series in members.items():
             values = _series(series, fiscal_year_end, anchors)
-            if not values or all(
+            if not any(value["value"] for value in values) or all(
                 total_by_cell.get(_cell(value)) == value["value"] for value in values
             ):
                 continue
@@ -464,6 +501,25 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 ),
             ]
         for block_title, partition in partitions:
+            if metric == "revenue" and AXES[axis] == "product":
+                partition = _without_residuals(partition, total)
+                segment_cells = _row_values(business[metric])
+                product_cells = _row_values(list(partition.values()))
+                duplicate = {
+                    key for key, values in product_cells.items() if values == segment_cells.get(key)
+                }
+                partition = {
+                    name: {**row, "values": values}
+                    for name, row in partition.items()
+                    if (
+                        values := [
+                            value for value in row["values"] if _cell(value) not in duplicate
+                        ]
+                    )
+                }
+                total = [value for value in total if _cell(value) not in duplicate]
+            if not fixed and AXES[axis] == "business":
+                business[metric].extend(partition.values())
             accepted, bridge, mismatches = _reconcile(
                 partition, total, corporate["values"] if corporate else [], result
             )
