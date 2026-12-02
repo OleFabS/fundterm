@@ -1,0 +1,573 @@
+<ns0:xbrl xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2019-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:country="http://xbrl.sec.gov/country/2017-01-31" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:srt="http://fasb.org/srt/2019-01-31" xmlns:uber="http://www.uber.com/20191231">
+  <ns0:context id="FD2019Q4YTD">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:OtherRevenueMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:OtherRevenueMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:RidesharingMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:RidesharingMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:RidesharingMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">uber:OtherRevenueMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:ATGAndOtherTechnologyProgramsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:FreightMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:OtherBetsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:EatsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-01-01</ns0:startDate>
+      <ns0:endDate>2017-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2018-01-01</ns0:startDate>
+      <ns0:endDate>2018-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001543151</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">uber:RidesMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2019-01-01</ns0:startDate>
+      <ns0:endDate>2019-12-31</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:unit id="usd">
+    <ns0:measure>iso4217:USD</ns0:measure>
+  </ns0:unit>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD" decimals="-6" id="d21216644e1035-wk-Fact-104CD9F5DA95A25662FF15C3FD21797B" unitRef="usd">7932000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD" decimals="-6" id="d21216644e1054-wk-Fact-5AE46AAA7C115CFEA7BE6B373FFE91B9" unitRef="usd">11270000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD" decimals="-6" id="d21216644e1074-wk-Fact-861E6CAE5CD15D8BA0924BDAEB494916" unitRef="usd">14147000000</us-gaap:Revenues>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD" decimals="-6" id="d21216644e1601-wk-Fact-B35354A9F437487C12DC15C402C450FB" unitRef="usd">-4080000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD" decimals="-6" id="d21216644e1621-wk-Fact-6C278B14F1F35D209E8E96E43328B1C6" unitRef="usd">-3033000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD" decimals="-6" id="d21216644e1641-wk-Fact-6D9D19C9B4EC5C3AB0065A1BA4DA7054" unitRef="usd">-8596000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember" decimals="-6" id="d21241517e1041-wk-Fact-91CE2B17FC030A6AE2043393A6FB1AA9" unitRef="usd">6888000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2018Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember" decimals="-6" id="d21241517e1060-wk-Fact-F53E736BCD1C5D42AE8C2FF8638A9E61" unitRef="usd">9182000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2019Q4YTD_srt_ProductOrServiceAxis_uber_RidesharingMember" decimals="-6" id="d21241517e1080-wk-Fact-467A566725F35A07A9C7A37B62370CE1" unitRef="usd">10612000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember" decimals="-6" id="d21241517e1166-wk-Fact-F4D7EA4D2C3A933A7D543393AB4ADFD7" unitRef="usd">45000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember" decimals="-6" id="d21241517e1185-wk-Fact-6577E7131DBA53A9ABAA974A92791514" unitRef="usd">112000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD_srt_ProductOrServiceAxis_uber_OtherRevenueMember" decimals="-6" id="d21241517e1204-wk-Fact-A93928E32DB65F1B9B174DA0FB7C1808" unitRef="usd">112000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21241517e1230-wk-Fact-DD1B6C4AA0F38F1CE37B3393ADE903A4" unitRef="usd">7278000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21241517e1249-wk-Fact-350D8FC891B35D2EA94EA861EDC0AEA4" unitRef="usd">9437000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21241517e1268-wk-Fact-4DB7FBD97E2D5C2EA9B1D40FA9824FA4" unitRef="usd">10745000000</us-gaap:Revenues>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21241517e1294-wk-Fact-B774B23F6CF64A57443A3393AFB6948E" unitRef="usd">587000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21241517e1313-wk-Fact-678F73FD66CC526685F3320570DDCCB9" unitRef="usd">1460000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21241517e1332-wk-Fact-EA274583C699521F9841935F0EED36BB" unitRef="usd">2510000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21241517e1358-wk-Fact-085DA3E147CFB554B42B3393B1D50DA6" unitRef="usd">67000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21241517e1377-wk-Fact-B3EE5A7AADE257F4BE51D921F3990B85" unitRef="usd">356000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21241517e1396-wk-Fact-7827BD91767D57668A8B034E09237022" unitRef="usd">731000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21241517e1424-wk-Fact-445CE9E269F33A78BDB83393B39E34C0" unitRef="usd">0</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21241517e1443-wk-Fact-BFD32053FFE85A42B17C9B5B360DDDC4" unitRef="usd">17000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21241517e1462-wk-Fact-90702BFD38E75D188420DE9DB0CC71A8" unitRef="usd">119000000</us-gaap:Revenues>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21241517e1490-wk-Fact-F35C885C61871DED56133393B5616A84" unitRef="usd">0</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2018Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21241517e1509-wk-Fact-FCF095BAA60255CA85EC629B46C36B10" unitRef="usd">0</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2019Q4YTD_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21241517e1528-wk-Fact-AF1B5C18853450D6B8D2D772650F4213" unitRef="usd">42000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD" decimals="-6" id="d21241517e1559-wk-Fact-104CD9F5DA95A25662FF15C3FD21797B" unitRef="usd">7932000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD" decimals="-6" id="d21241517e1578-wk-Fact-5AE46AAA7C115CFEA7BE6B373FFE91B9" unitRef="usd">11270000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD" decimals="-6" id="d21241517e1598-wk-Fact-861E6CAE5CD15D8BA0924BDAEB494916" unitRef="usd">14147000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD" decimals="-6" id="d21241517e2072-wk-Fact-104CD9F5DA95A25662FF15C3FD21797B" unitRef="usd">7932000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD" decimals="-6" id="d21241517e2091-wk-Fact-5AE46AAA7C115CFEA7BE6B373FFE91B9" unitRef="usd">11270000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD" decimals="-6" id="d21241517e2111-wk-Fact-861E6CAE5CD15D8BA0924BDAEB494916" unitRef="usd">14147000000</us-gaap:Revenues>
+  <us-gaap:SegmentReportingDisclosureTextBlock contextRef="FD2019Q4YTD" id="TextSelection-99F9118C12B952D98AD3CC2450A53152-0-wk-Fact-7ECC9BD574FE57EAB058FF516FB18BB5">&lt;/span&gt;&lt;/div&gt;&lt;div style="line-height:120%;padding-bottom:8px;text-align:justify;text-indent:24px;font-size:10pt;"&gt;&lt;span style="font-family:inherit;font-size:10pt;"&gt;The Company’s segment operating performance measure is segment adjusted EBITDA.</us-gaap:SegmentReportingDisclosureTextBlock>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21279690e1310-wk-Fact-4FA6B76DC0050C1CBF183384DFD7ECA4" unitRef="usd">388000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21279690e1329-wk-Fact-27AC498063735EA3B1678DB43D35F8DF" unitRef="usd">1541000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_RidesMember" decimals="-6" id="d21279690e1348-wk-Fact-B6A22DE679445431B44663F25AD66164" unitRef="usd">2071000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21279690e1368-wk-Fact-FD8CE585EE334E7F4E933384E46D9876" unitRef="usd">-355000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21279690e1388-wk-Fact-7C665E72177D563287E5D2DB3A4AB492" unitRef="usd">-601000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_EatsMember" decimals="-6" id="d21279690e1407-wk-Fact-B4C71680A1D556E79E187A53045D2C08" unitRef="usd">-1372000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21279690e1434-wk-Fact-99FAB19F760EA8A5B06F3384E8D2018D" unitRef="usd">-39000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21279690e1454-wk-Fact-1EFC0B853D3A5F418E5799C6E6DA5689" unitRef="usd">-102000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_FreightMember" decimals="-6" id="d21279690e1473-wk-Fact-08BC072B014259FDB94DB9AB604E9E20" unitRef="usd">-217000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21279690e1500-wk-Fact-85BE7DA84456F4D5FD3D3384EC3E5A14" unitRef="usd">-1000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21279690e1520-wk-Fact-DB4E72D001E859B29AFEAFBF556DD248" unitRef="usd">-50000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_OtherBetsMember" decimals="-6" id="d21279690e1539-wk-Fact-7E7723A14DCD578DB847F70D80588020" unitRef="usd">-251000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21279690e1566-wk-Fact-C7CC4E9C9417664354053384EF2AF969" unitRef="usd">-543000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21279690e1586-wk-Fact-E9E750B5F60352D8996B73E09EA57438" unitRef="usd">-537000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_uber_ATGAndOtherTechnologyProgramsMember" decimals="-6" id="d21279690e1605-wk-Fact-9E85C82C9E7E57929D3D44F427AB2D46" unitRef="usd">-499000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember" decimals="-6" id="d21279690e1632-wk-Fact-D8ABA5900808C6D6D18A3384F415F6E4" unitRef="usd">-550000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember" decimals="-6" id="d21279690e1652-wk-Fact-91E929CB84705C1FBDCC9BCC805EE8A2" unitRef="usd">251000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD_srt_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember" decimals="-6" id="d21279690e1670-wk-Fact-B7158165282C5E67A58CD679855F1965" unitRef="usd">-268000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2017Q4YTD" decimals="-6" id="d21279690e2491-wk-Fact-B35354A9F437487C12DC15C402C450FB" unitRef="usd">-4080000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q4YTD" decimals="-6" id="d21279690e2511-wk-Fact-6C278B14F1F35D209E8E96E43328B1C6" unitRef="usd">-3033000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2019Q4YTD" decimals="-6" id="d21279690e2531-wk-Fact-6D9D19C9B4EC5C3AB0065A1BA4DA7054" unitRef="usd">-8596000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:Revenues contextRef="FD2017Q4YTD" decimals="-6" id="d21279690e2954-wk-Fact-104CD9F5DA95A25662FF15C3FD21797B" unitRef="usd">7932000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2018Q4YTD" decimals="-6" id="d21279690e2973-wk-Fact-5AE46AAA7C115CFEA7BE6B373FFE91B9" unitRef="usd">11270000000</us-gaap:Revenues>
+  <us-gaap:Revenues contextRef="FD2019Q4YTD" decimals="-6" id="d21279690e2993-wk-Fact-861E6CAE5CD15D8BA0924BDAEB494916" unitRef="usd">14147000000</us-gaap:Revenues>
+</ns0:xbrl>

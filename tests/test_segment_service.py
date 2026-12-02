@@ -11,6 +11,9 @@ FIXTURES = Path(__file__).parent / "fixtures/sec/segments"
 def facts(ticker: str) -> list[dict]:
     result = []
     filings = {
+        "2019-12-31": ("0001543151-20-000010", "10-K", "2020-03-02"),
+        "2020-03-31": ("0001543151-20-000022", "10-Q", "2020-05-08"),
+        "2021-03-31": ("0001543151-21-000029", "10-Q", "2021-05-06"),
         "2025-09-30": ("0001065280-25-000406", "10-Q", "2025-10-22"),
         "2026-09-30": ("0001065280-26-000291", "10-Q", "2026-10-21"),
         "2022-01-30": ("0001045810-22-000036", "10-K", "2022-03-18"),
@@ -214,3 +217,17 @@ def test_product_details_and_zero_rows_do_not_enter_reconciliation() -> None:
     block = build_segments(raw, "1231")[0]
     assert {row["label"] for row in block["rows"]} == {"Main", "Second"}
     assert block["warning"] is None
+
+
+def test_uber_historical_operating_income_tag_is_adjusted_ebitda() -> None:
+    blocks = build_segments(facts("UBER"), "1231")
+    block = next(b for b in blocks if b["title"] == "Adjusted EBITDA nach Segment")
+    rides = next(row for row in block["rows"] if row["label"] == "Rides")
+    annual = next(
+        value
+        for value in rides["values"]
+        if value["period"] == "annual" and value["end"] == "2019-12-31"
+    )
+    assert annual["value"] == 2_071_000_000
+    assert annual["tag"] == "us-gaap:OperatingIncomeLoss"
+    assert not any(row["label"] == "Überleitung" for row in block["rows"])

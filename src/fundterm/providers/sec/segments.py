@@ -45,11 +45,12 @@ def readable_member(member: str) -> str:
     return name.replace("_", " ")
 
 
-def read_labels(xml: str | None) -> dict[str, str]:
+def read_labels(xml: str | None, roles: dict[str, int] | None = None) -> dict[str, str]:
     if not xml:
         return {}
     labels: dict[str, str] = {}
     priorities: dict[str, int] = {}
+    roles = roles or {"label": 2, "terseLabel": 1}
     for link in ET.fromstring(xml).iter(LINK + "labelLink"):
         locators = {
             loc.get(XLINK + "label"): loc.get(XLINK + "href", "").rpartition("#")[2]
@@ -62,12 +63,39 @@ def read_labels(xml: str | None) -> dict[str, str]:
             member = locators.get(arc.get(XLINK + "from"), "").replace("_", ":", 1)
             for label in resources.get(arc.get(XLINK + "to"), []):
                 role = label.get(XLINK + "role", "").rsplit("/", 1)[-1]
-                priority = {"label": 2, "terseLabel": 1}.get(role, 0)
+                priority = roles.get(role, 0)
                 value = "".join(label.itertext()).strip().removesuffix(" [Member]")
                 if member and value and priority > priorities.get(member, 0):
                     labels[member] = value.title() if value.isupper() and len(value) > 4 else value
                     priorities[member] = priority
     return labels
+
+
+def _segment_metric_labels(xml: str | None, labels_xml: str | None) -> dict[str, str]:
+    if not xml:
+        return {}
+    result = {}
+    labels_by_role: dict[str, dict[str, str]] = {}
+    for link in ET.fromstring(xml).iter(LINK + "presentationLink"):
+        locators = {
+            loc.get(XLINK + "label"): loc.get(XLINK + "href", "")
+            .rpartition("#")[2]
+            .replace("_", ":", 1)
+            for loc in link.findall(LINK + "loc")
+        }
+        if not any(AXES.get(concept) == "business" for concept in locators.values()):
+            continue
+        for arc in link.findall(LINK + "presentationArc"):
+            concept = locators.get(arc.get(XLINK + "to"), "")
+            if not SEGMENT_RESULT.search(concept):
+                continue
+            role = arc.get("preferredLabel", "label").rsplit("/", 1)[-1]
+            if role not in labels_by_role:
+                labels_by_role[role] = read_labels(labels_xml, {"label": 1, role: 2})
+            label = labels_by_role[role].get(concept, "")
+            if label:
+                result[concept] = EBITDA_LABEL.sub("EBITDA", label)
+    return result
 
 
 def read_hierarchy(xml: str | None) -> dict[tuple[str, str], set[str]]:
@@ -165,6 +193,14 @@ def parse_segments(
     labels = read_labels(label_xml)
     hierarchy = read_hierarchy(presentation_xml)
     root = parser.root  # type: ignore[attr-defined]
+    metric_labels = _segment_metric_labels(presentation_xml, label_xml)
+    # Some filings describe the segment measure only in the segment narrative.
+    segment_ebitda = any(
+        node.tag.endswith("SegmentReportingDisclosureTextBlock")
+        and "segment operating performance measure is segment adjusted ebitda"
+        in (node.text or "").casefold()
+        for node in root
+    )
     contexts = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
@@ -185,8 +221,19 @@ def parse_segments(
         tag = f"{prefix}:{local}"
         start, end, axes, operating_segments = context_period
         metric = METRICS.get(tag)
+        business = any(AXES[axis] == "business" for axis in axes)
+        table_label = metric_labels.get(tag, "") if business else ""
         metric_label = None
-        if metric is None:
+        if "ebitda" in table_label.casefold() or (
+            business and operating_segments and metric == "operating_income" and segment_ebitda
+        ):
+            metric = (
+                "adjusted ebitda"
+                if "adjusted" in table_label.casefold() or segment_ebitda
+                else "ebitda"
+            )
+            metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else "EBITDA"
+        elif metric is None:
             if not CURRENCY.fullmatch(unit) or not SEGMENT_RESULT.search(local):
                 continue
             if axes and (
@@ -197,7 +244,11 @@ def parse_segments(
                 ):
                     continue
             metric_label = EBITDA_LABEL.sub("EBITDA", labels.get(tag, readable_member(tag)))
-            metric = tag
+            metric = (
+                ("adjusted ebitda" if "adjusted" in metric_label.casefold() else "ebitda")
+                if "ebitda" in metric_label.casefold()
+                else tag
+            )
         try:
             val: int | float = int(node.text)
         except ValueError:
