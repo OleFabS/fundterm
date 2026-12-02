@@ -28,52 +28,28 @@ Status `ungeprueft` · Accession `0001065280-26-000290`
   > Operating Margin | 28.2 | % | 24.5 | % | 32.3 | % | 33.4 | % | 34.6 | % | 26.0 | %
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
-- [ ] **UCAN: Revenue · 5628000000 USD**
-  > UCAN › Revenue | $ | 5,072 | $ | 5,339 | $ | 5,245 | $ | 5,432 | $ | 5,628 (Regional Breakdown, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
 - [ ] **UCAN: F/X Neutral Y/Y Growth · 11 %**
   > UCAN › F/X Neutral Y/Y % Growth | 17 | % | 18 | % | 14 | % | 10 | % | 11 | %
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
-- [ ] **EMEA: Revenue · 4107000000 USD**
-  > EMEA › Revenue | $ | 3,699 | $ | 3,873 | $ | 3,998 | $ | 4,034 | $ | 4,107 (Regional Breakdown, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **EMEA: F/X Neutral Y/Y Growth · 9 %**
   > EMEA › F/X Neutral Y/Y % Growth | 15 | % | 15 | % | 12 | % | 11 | % | 9 | %
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
-- [ ] **LATAM: Revenue · 1603000000 USD**
-  > LATAM › Revenue | $ | 1,371 | $ | 1,418 | $ | 1,497 | $ | 1,584 | $ | 1,603 (Regional Breakdown, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
 - [ ] **LATAM: F/X Neutral Y/Y Growth · 12 %**
   > LATAM › F/X Neutral Y/Y % Growth | 20 | % | 20 | % | 18 | % | 16 | % | 12 | %
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
-- [ ] **APAC: Revenue · 1537000000 USD**
-  > APAC › Revenue | $ | 1,369 | $ | 1,421 | $ | 1,509 | $ | 1,510 | $ | 1,537 (Regional Breakdown, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **APAC: F/X Neutral Y/Y Growth · 15 %**
   > APAC › F/X Neutral Y/Y % Growth | 20 | % | 19 | % | 19 | % | 18 | % | 15 | %
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
-- [ ] **UCAN: Revenue · 12874000000 USD · Konzernumsatz**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+- [ ] **F/X Neutral Y/Y Growth · 11 %**
+  > Revenue in Q3 grew 12% year over year (+11% on a foreign exchange (F/X) neutral basis)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
-- [ ] **EMEA: Revenue · 12874000000 USD · Konzernumsatz**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
-- [ ] **LATAM: Revenue · 12874000000 USD · Konzernumsatz**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
-
-- [ ] **APAC: Revenue · 12874000000 USD · Konzernumsatz**
-  > Revenue | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,874 | $ | 13,442 (summary table, in millions)
+- [ ] **F/X Neutral Y/Y Growth · 12 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > Revenue in Q3 grew 12% year over year (+11% on a foreign exchange (F/X) neutral basis)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000290/ex991_q326.htm)
 
 - [ ] **Operating Margin · 26 % · Prognosespalte**
@@ -136,6 +112,14 @@ Status `ungeprueft` · Accession `0001065280-26-000211`
   > Nicht als reguläre Kennzahl ausgewiesen.
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm)
 
+- [ ] **F/X Neutral Y/Y Growth · 12 %**
+  > grew 13% year over year (+12% on a foreign exchange (F/X) neutral basis)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 13 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > grew 13% year over year (+12% on a foreign exchange (F/X) neutral basis)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm)
+
 - [ ] **Revenue · 11079000000.0 · Vorjahr**
   > Revenue | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,250 | $ | 12,560 | $ | 12,860
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000211/ex991_q226.htm)
@@ -190,6 +174,14 @@ Status `ungeprueft` · Accession `0001065280-26-000137`
 
 - [ ] **Paid Memberships · nicht_berichtet**
   > Nicht als reguläre Kennzahl ausgewiesen.
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000137/ex991_q126.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 14 %**
+  > Revenue in Q1 grew 16% year over year (+14% on a foreign exchange (F/X) neutral basis)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000137/ex991_q126.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 16 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > Revenue in Q1 grew 16% year over year (+14% on a foreign exchange (F/X) neutral basis)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000137/ex991_q126.htm)
 
 - [ ] **Revenue · 10543000000.0 · Vorjahr**
@@ -252,32 +244,16 @@ Status `ungeprueft` · Accession `0001065280-26-000033`
   > Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
-- [ ] **UCAN: Revenue · 5339000000 USD**
-  > UCAN › Revenue | $ | 4,517 | $ | 4,617 | $ | 4,929 | $ | 5,072 | $ | 5,339 (Regional Breakdown, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
 - [ ] **UCAN: F/X Neutral Y/Y Growth · 18 %**
   > UCAN › F/X Neutral Y/Y % Growth | 15 | % | 9 | % | 15 | % | 17 | % | 18 | %
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **EMEA: Revenue · 3873000000 USD**
-  > EMEA › Revenue | $ | 3,288 | $ | 3,405 | $ | 3,538 | $ | 3,699 | $ | 3,873 (Regional Breakdown, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
 - [ ] **EMEA: F/X Neutral Y/Y Growth · 15 %**
   > EMEA › F/X Neutral Y/Y % Growth | 16 | % | 16 | % | 16 | % | 15 | % | 15 | %
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
-- [ ] **LATAM: Revenue · 1418000000 USD**
-  > LATAM › Revenue | $ | 1,230 | $ | 1,262 | $ | 1,307 | $ | 1,371 | $ | 1,418 (Regional Breakdown, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
 - [ ] **LATAM: F/X Neutral Y/Y Growth · 20 %**
   > LATAM › F/X Neutral Y/Y % Growth | 35 | % | 27 | % | 23 | % | 20 | % | 20 | %
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **APAC: Revenue · 1421000000 USD**
-  > APAC › Revenue | $ | 1,212 | $ | 1,259 | $ | 1,305 | $ | 1,369 | $ | 1,421 (Regional Breakdown, in millions)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
 - [ ] **APAC: F/X Neutral Y/Y Growth · 19 %**
@@ -296,28 +272,8 @@ Status `ungeprueft` · Accession `0001065280-26-000033`
   > Q4 revenue grew 18% year over year (+17% on a foreign exchange (F/X) neutral basis)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
-- [ ] **UCAN: Revenue · 12051000000 USD · Konzernumsatz**
-  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **EMEA: Revenue · 12051000000 USD · Konzernumsatz**
-  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **LATAM: Revenue · 12051000000 USD · Konzernumsatz**
-  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **APAC: Revenue · 12051000000 USD · Konzernumsatz**
-  > Revenue | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 12,051 | $ | 12,157 (summary table, in millions)
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
 - [ ] **Operating Margin · 32.1 % · Prognosespalte**
   > Operating Margin | 22.2 | % | 31.7 | % | 34.1 | % | 28.2 | % | 24.5 | % | 32.1 | %
-  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
-
-- [ ] **EMEA: Revenue · 1417939000 USD · LATAM-Wert aus der Tausender-Tabelle**
-  > LATAM | 1,417,939 | (1,052) | 27,711 | 1,444,598
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528026000033/ex991_q425.htm)
 
 - [ ] **Revenue · 10247000000.0 · Vorjahr**
@@ -376,6 +332,10 @@ Status `ungeprueft` · Accession `0001065280-25-000404`
   > Nicht als reguläre Kennzahl ausgewiesen.
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000404/ex991_q325.htm)
 
+- [ ] **F/X Neutral Y/Y Growth · 17 %**
+  > Revenue in Q3 grew 17% year over year on both a reported and foreign exchange (F/X) neutral basis
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000404/ex991_q325.htm)
+
 - [ ] **Revenue · 9825000000.0 · Vorjahr**
   > Revenue | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,079 | $ | 11,510 | $ | 11,960
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000404/ex991_q325.htm)
@@ -430,6 +390,14 @@ Status `ungeprueft` · Accession `0001065280-25-000322`
 
 - [ ] **Paid Memberships · nicht_berichtet**
   > Nicht als reguläre Kennzahl ausgewiesen.
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000322/ex991_q225.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 17 %**
+  > Our Q2 revenue increased by 16% year over year (17% on a foreign exchange (F/X) neutral basis2)
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000322/ex991_q225.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 16 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > Our Q2 revenue increased by 16% year over year (17% on a foreign exchange (F/X) neutral basis2)
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000322/ex991_q225.htm)
 
 - [ ] **Revenue · 9559000000.0 · Vorjahr**
@@ -488,6 +456,14 @@ Status `ungeprueft` · Accession `0001065280-25-000175`
   > Nicht als reguläre Kennzahl ausgewiesen.
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm)
 
+- [ ] **F/X Neutral Y/Y Growth · 16 %**
+  > Revenue in Q1 grew 13% year over year, or 16% on a foreign exchange (F/X) neutral basis
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 13 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > Revenue in Q1 grew 13% year over year, or 16% on a foreign exchange (F/X) neutral basis
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm)
+
 - [ ] **Revenue · 9370000000.0 · Vorjahr**
   > Revenue | $ | 9,370 | $ | 9,559 | $ | 9,825 | $ | 10,247 | $ | 10,543 | $ | 11,035
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000175/ex991_q125.htm)
@@ -542,6 +518,14 @@ Status `ungeprueft` · Accession `0001065280-25-000033`
 
 - [ ] **Paid Memberships · 301630000 Anzahl**
   > Global Streaming Paid Memberships | 260.28 | 269.60 | 277.65 | 282.72 | 301.63
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000033/ex991_q424.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 19 %**
+  > Revenue in Q4 increased 16% year over year, or 19% on a foreign exchange (F/X) neutral basis
+  [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000033/ex991_q424.htm)
+
+- [ ] **F/X Neutral Y/Y Growth · 16 % · Berichtetes Wachstum vor Währungsbereinigung**
+  > Revenue in Q4 increased 16% year over year, or 19% on a foreign exchange (F/X) neutral basis
   [Filing](https://www.sec.gov/Archives/edgar/data/1065280/000106528025000033/ex991_q424.htm)
 
 - [ ] **Revenue · 8833000000.0 · Vorjahr**
