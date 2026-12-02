@@ -156,6 +156,8 @@ def normalize(
             fiscal_quarter=quarter if row["period"] in {"quarter", "instant"} else None,
             fiscal_year_end=year_end,
         )
+        if row["derived"] and quarter == 1:
+            return
         if key not in output or not row["derived"]:
             output[key] = row
 

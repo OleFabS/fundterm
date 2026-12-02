@@ -35,6 +35,7 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
         {
             **row,
             "period": "ltm",
+            "fiscal_quarter": None,
             "derived": True,
             "derivation": {
                 "operation": "ltm",
@@ -63,6 +64,7 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
             {
                 **ytd,
                 "period": "ltm",
+                "fiscal_quarter": None,
                 "start": (date.fromisoformat(previous["end"]) + timedelta(days=1)).isoformat(),
                 "value": full["value"] + ytd["value"] - previous["value"],
                 "derived": True,

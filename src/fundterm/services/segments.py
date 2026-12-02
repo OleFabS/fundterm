@@ -46,6 +46,7 @@ def _series(facts: list[dict], fiscal_year_end: str, anchors: list[tuple[str, st
         if row["period"] == "quarter":
             row["fiscal_quarter"] = quarter
 
+    rows = [row for row in rows if not (row["derived"] and row["fiscal_quarter"] == 1)]
     ltm = trailing_twelve_months(rows)
     values = [row for row in rows if row["period"] in {"annual", "quarter"}]
     if ltm:
