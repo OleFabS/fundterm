@@ -525,18 +525,17 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             )
             periods = Counter(_cell(value) for row in partition.values() for value in row["values"])
             if accepted and corporate:
-                partition["corporate"] = {**corporate, "values": accepted}
                 periods.update(map(_cell, accepted))
             if max(periods.values(), default=0) < 2:
                 continue
             if not fixed:
                 singles.add((metric, axis))
-            if bridge:
+            if accepted or bridge:
                 partition["bridge"] = {
                     "member": "reconciliation",
                     "label": "Überleitung",
                     "parent": None,
-                    "values": bridge,
+                    "values": sorted([*accepted, *bridge], key=_cell),
                 }
             blocks.append(
                 {

@@ -124,11 +124,11 @@ def test_nvda_reconciles_income_using_dimensionless_total() -> None:
     assert quarter["derived"]
     assert quarter["derivation"]["formula"] == "Konzernwert − Segmentsumme"
     assert not any(
-        v["period"] == "quarter" and v["end"] == "2026-07-26"
-        for row in block["rows"]
-        if (row["member"] or "").endswith(":CorporateNonSegmentMember")
-        for v in row["values"]
+        (row["member"] or "").endswith(":CorporateNonSegmentMember") for row in block["rows"]
     )
+    reported = [value for value in bridge["values"] if not value["derived"]]
+    assert reported
+    assert all(value["member"].endswith(":CorporateNonSegmentMember") for value in reported)
 
 
 def test_nvda_product_hierarchy_from_presentation_and_values() -> None:
