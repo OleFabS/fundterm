@@ -223,3 +223,57 @@ def test_fixed_member_total_requires_rows_in_the_same_period():
     assert [(value["end"], value["value"]) for value in block["total"]["values"]] == [
         ("2026-09-30", 100)
     ]
+
+
+def test_derived_product_quarters_require_a_consolidated_sum():
+    facts = []
+    for label, axis, annual, nine_months in (
+        ("Total", None, 1000, 750),
+        ("Alpha", PRODUCT, 610, 450),
+        ("Beta", PRODUCT, 390, 310),
+    ):
+        facts.extend(
+            [
+                example_fact(
+                    label, annual, axis, start="2025-01-01", end="2025-12-31", form="10-K"
+                ),
+                example_fact(label, nine_months, axis, start="2025-01-01", end="2025-09-30"),
+            ]
+        )
+    block = build_segments(facts, "1231")[0]
+    assert all(value["period"] == "annual" for row in block["rows"] for value in row["values"])
+
+    facts[-1]["val"] = 300
+    block = build_segments(facts, "1231")[0]
+    assert (
+        sum(
+            value["value"]
+            for row in block["rows"]
+            for value in row["values"]
+            if value["period"] == "quarter"
+        )
+        == 250
+    )
+
+
+def r4_filing(name, accession, form, filed):
+    folder = Path(__file__).parent / "fixtures/sec/u20"
+    return parse_segments(
+        (folder / f"u20-r4-{name}.xml").read_text(),
+        {"accessionNumber": accession, "form": form, "filingDate": filed},
+        include_totals=True,
+    )
+
+
+def test_msft_restatement_does_not_create_product_quarter():
+    annual = r4_filing("msft-annual", "0000950170-23-035122", "10-K", "2023-07-27")
+    nine_months = r4_filing("msft-nine-months", "0001564590-22-015675", "10-Q", "2022-04-26")
+    block = next(
+        block for block in build_segments(annual + nine_months, "0630") if block["axis"] == PRODUCT
+    )
+    other = next(
+        row for row in block["rows"] if row["member"].endswith(":OtherProductsAndServicesMember")
+    )
+    assert [value["value"] for value in other["values"]] == [373_000_000]
+    assert all(value["period"] == "annual" for row in block["rows"] for value in row["values"])
+    assert [value["value"] for value in block["total"]["values"]] == [168_088_000_000]

@@ -135,6 +135,31 @@ def _close(value: float, total: float) -> bool:
     return abs(value - total) <= abs(total) * 0.005
 
 
+def _without_unproven_quarters(
+    rows: dict[str, dict], corporate: list[dict], derived_totals: dict[tuple, float]
+) -> None:
+    sums: dict[tuple, float] = defaultdict(float)
+    derived_cells = set()
+    for row in rows.values():
+        for value in row["values"]:
+            if value["period"] == "quarter" and value["derived"]:
+                key = _cell(value)
+                derived_cells.add(key)
+                if row["parent"] is None and not row.get("excluded_from_total"):
+                    sums[key] += value["value"]
+    rejected = {
+        key
+        for key in derived_cells
+        if key not in sums
+        or key not in derived_totals
+        or not _close(sums[key], derived_totals[key])
+    }
+    for values in [corporate, *(row["values"] for row in rows.values())]:
+        values[:] = [
+            value for value in values if not (value["derived"] and _cell(value) in rejected)
+        ]
+
+
 def _filing_values(members: dict[str, list[dict]]) -> dict[str, dict[str, dict[tuple, float]]]:
     filings: dict[str, dict[str, dict[tuple, float]]] = {}
     for name, facts in members.items():
@@ -776,6 +801,15 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
             title = f"{name} nach Segment"
         raw_total = totals[metric]
         consolidated = _series(raw_total, fiscal_year_end, anchors)
+        derived_totals = {
+            _cell(value): value["value"]
+            for value in _series(
+                [fact for fact in raw_total if period(fact) != "quarter"],
+                fiscal_year_end,
+                anchors,
+            )
+            if value["period"] == "quarter" and value["derived"]
+        }
         consolidated_cells = {_cell(value): value for value in consolidated}
         total_by_cell = {cell: value["value"] for cell, value in consolidated_cells.items()}
         total = consolidated
@@ -927,10 +961,12 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 total = [value for value in total if _cell(value) not in duplicate]
             if not fixed and AXES[axis] == "business":
                 business[metric].extend(partition.values())
-            total = _without_incomplete_ltm(partition, total)
             hierarchy_mismatches = _validate_hierarchy(partition, total)
             if metric == "revenue":
                 _mark_subsets(partition, total, active_members)
+            partition_corporate = corporate.copy()
+            _without_unproven_quarters(partition, partition_corporate, derived_totals)
+            total = _without_incomplete_ltm(partition, total)
             accepted, bridge, mismatches = _reconcile(
                 partition,
                 total,

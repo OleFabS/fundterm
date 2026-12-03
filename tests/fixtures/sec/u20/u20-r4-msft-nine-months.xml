@@ -1,0 +1,186 @@
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2021-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:country="http://xbrl.sec.gov/country/2021" xmlns:dei="http://xbrl.sec.gov/dei/2021q4" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:msft="http://www.microsoft.com/20220331" xmlns:srt="http://fasb.org/srt/2021-01-31" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><context id="C_0000789019_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftProductivityAndBusinessProcessesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">msft:ProductivityAndBusinessProcessesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftIntelligentCloudMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">msft:IntelligentCloudMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftMorePersonalComputingMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">msft:MorePersonalComputingMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftServerProductsAndCloudServicesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:ServerProductsAndCloudServicesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftOfficeProductsAndCloudServicesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:OfficeProductsAndCloudServicesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftWindowsMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:WindowsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftGamingMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:GamingMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftLinkedInCorporationMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:LinkedInCorporationMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftSearchAndNewsAdvertisingMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:SearchAndNewsAdvertisingMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftEnterpriseServicesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:EnterpriseServicesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftDevicesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:DevicesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_srtProductOrServiceAxis_msftOtherProductsAndServicesMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">msft:OtherProductsAndServicesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <context id="C_0000789019_msftProductsOrServicesSecondaryCategorizationAxis_msftMicrosoftCloudMember_20200701_20210331">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000789019</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="msft:ProductsOrServicesSecondaryCategorizationAxis">msft:MicrosoftCloudMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2020-07-01</startDate>
+            <endDate>2021-03-31</endDate>
+        </period>
+    </context>
+    <unit id="U_iso4217USD">
+        <measure>iso4217:USD</measure>
+    </unit>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_20200701_20210331" decimals="-6" id="F_000047" unitRef="U_iso4217USD">121936000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftProductivityAndBusinessProcessesMember_20200701_20210331" decimals="-6" id="F_001507" unitRef="U_iso4217USD">39224000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftIntelligentCloudMember_20200701_20210331" decimals="-6" id="F_001511" unitRef="U_iso4217USD">42705000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_us-gaapStatementBusinessSegmentsAxis_msftMorePersonalComputingMember_20200701_20210331" decimals="-6" id="F_001515" unitRef="U_iso4217USD">40007000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_20200701_20210331" decimals="-6" id="F_001519" unitRef="U_iso4217USD">121936000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_20200701_20210331" decimals="-6" id="F_001548" unitRef="U_iso4217USD">121936000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftServerProductsAndCloudServicesMember_20200701_20210331" decimals="-6" id="F_001552" unitRef="U_iso4217USD">37128000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftOfficeProductsAndCloudServicesMember_20200701_20210331" decimals="-6" id="F_001556" unitRef="U_iso4217USD">29175000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftWindowsMember_20200701_20210331" decimals="-6" id="F_001560" unitRef="U_iso4217USD">16128000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftGamingMember_20200701_20210331" decimals="-6" id="F_001564" unitRef="U_iso4217USD">11656000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftLinkedInCorporationMember_20200701_20210331" decimals="-6" id="F_001568" unitRef="U_iso4217USD">7345000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftSearchAndNewsAdvertisingMember_20200701_20210331" decimals="-6" id="F_001572" unitRef="U_iso4217USD">6730000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftEnterpriseServicesMember_20200701_20210331" decimals="-6" id="F_001576" unitRef="U_iso4217USD">5135000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftDevicesMember_20200701_20210331" decimals="-6" id="F_001580" unitRef="U_iso4217USD">5339000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_srtProductOrServiceAxis_msftOtherProductsAndServicesMember_20200701_20210331" decimals="-6" id="F_001584" unitRef="U_iso4217USD">3300000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_20200701_20210331" decimals="-6" id="F_001588" unitRef="U_iso4217USD">121936000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="C_0000789019_msftProductsOrServicesSecondaryCategorizationAxis_msftMicrosoftCloudMember_20200701_20210331" decimals="-8" id="F_001592" unitRef="U_iso4217USD">49600000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    </xbrl>
