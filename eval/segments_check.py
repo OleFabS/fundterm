@@ -57,7 +57,14 @@ def inspect_block(block, consolidated=()):
         findings.append(dict(kind=kind, period=key, difference=difference, **details))
 
     for fact in block.get("rejected_facts", ()):
-        report("rejected_fact", cell(fact), reason=fact["reason"], count=fact["count"])
+        if not fact["explained"]:
+            report(
+                "rejected_fact",
+                cell(fact),
+                reason=fact["reason"],
+                count=fact["count"],
+                example=fact["example"],
+            )
 
     if block["warning"]:
         if block["mismatches"]:
@@ -182,11 +189,17 @@ async def measure(database, identity_dir, tickers, capture_dir=None):
             for block in blocks:
                 metrics = {value["metric"] for row in block["rows"] for value in row["values"]}
                 consolidated = [value for metric in metrics for value in totals.get(metric, [])]
+                findings = inspect_block(block, consolidated)
                 checked.append(
                     {
                         "title": block["title"],
                         "warning": bool(block["warning"]),
-                        "findings": inspect_block(block, consolidated),
+                        "findings": findings,
+                        "unexplained_rejected_facts": sum(
+                            finding["count"]
+                            for finding in findings
+                            if finding["kind"] == "rejected_fact"
+                        ),
                     }
                 )
             results[ticker] = {

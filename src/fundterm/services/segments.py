@@ -760,7 +760,25 @@ def _complete_geography(groups: dict, totals: list[dict]) -> None:
 def build_segments(
     facts: list[dict], fiscal_year_end: str = "", *, rejected: list[dict] | None = None
 ) -> list[dict]:
-    rejected_by_group: dict[tuple, Counter[tuple[tuple, str]]] = defaultdict(Counter)
+    rejected_by_group: dict[tuple, Counter[tuple[tuple, str, bool]]] = defaultdict(Counter)
+    rejection_examples: dict[tuple, dict] = {}
+    reported_precision: dict[tuple, float] = {}
+    if rejected:
+        for fact in facts:
+            if fact["axis"] is None or fact["fixed_axis"] is not None:
+                continue
+            reported_key = (
+                fact["metric"],
+                fact["axis"],
+                fact["unit"],
+                fact["start"],
+                fact["end"],
+                _name(fact["label"]),
+                fact["val"],
+            )
+            reported_precision[reported_key] = max(
+                reported_precision.get(reported_key, float("-inf")), precision(fact.get("decimals"))
+            )
     for fact in rejected or ():
         key = fact["unit"], period(fact), fact["start"], fact["end"]
         fixed_label = fact["fixed_label"]
@@ -770,7 +788,24 @@ def build_segments(
             fact["fixed_axis"],
             (_name(fixed_label) if fixed_label else None),
         )
-        rejected_by_group[group][key, fact["reason"]] += 1
+        equivalent = (
+            fact["metric"],
+            fact["axis"],
+            fact["unit"],
+            fact["start"],
+            fact["end"],
+            _name(fact["member_label"]),
+            fact["value"],
+        )
+        reason = fact["reason"]
+        explained = fact["explained"]
+        if not explained and equivalent in reported_precision:
+            if reported_precision[equivalent] >= precision(fact["decimals"]):
+                reason = "equivalent_reported_fact"
+                explained = True
+        rejection = key, reason, explained
+        rejected_by_group[group][rejection] += 1
+        rejection_examples.setdefault((group, rejection), fact["example"])
     totals: dict[str, list[dict]] = defaultdict(list)
     groups: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for fact in facts:
@@ -1005,7 +1040,8 @@ def build_segments(
                 _cell(value) for row in partition.values() for value in row["values"]
             }
             visible_total = [value for value in total if _cell(value) in visible_periods]
-            rejected_counts = rejected_by_group[metric, axis, fixed_axis, fixed]
+            rejection_group = metric, axis, fixed_axis, fixed
+            rejected_counts = rejected_by_group[rejection_group]
             rejected_facts = [
                 {
                     "unit": key[0],
@@ -1014,13 +1050,17 @@ def build_segments(
                     "end": key[3],
                     "reason": reason,
                     "count": count,
+                    "explained": explained,
+                    "example": rejection_examples[rejection_group, (key, reason, explained)],
                 }
-                for (key, reason), count in sorted(
+                for (key, reason, explained), count in sorted(
                     rejected_counts.items(), key=lambda item: str(item[0])
                 )
             ]
             bridge_cells = {_cell(value) for value in bridge}
-            rejected_bridge = any(key in bridge_cells for key, _ in rejected_counts)
+            rejected_bridge = any(
+                key in bridge_cells for key, _, explained in rejected_counts if not explained
+            )
             blocks.append(
                 {
                     "tag": newest["tag"],

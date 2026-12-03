@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 
 from fundterm.providers.sec.concepts import CONCEPTS
 from fundterm.providers.sec.instances import XBRL, precision, taxonomy, unit_name
+from fundterm.providers.sec.normalize import period
 
 DIM = "{http://xbrl.org/2006/xbrldi}"
 LINK = "{http://www.xbrl.org/2003/linkbase}"
@@ -194,6 +195,21 @@ def _note_metric(text: str) -> str:
     return label.title() if label.islower() else label
 
 
+def _fact_value(node: ET.Element) -> int | float | None:
+    if node.text is None:
+        return None
+    try:
+        value: int | float = int(node.text)
+    except ValueError:
+        try:
+            value = float(node.text)
+        except ValueError:
+            return None
+        if not isfinite(value):
+            return None
+    return -abs(value) if node.get("sign") == "-" else value
+
+
 def parse_segments(
     xml: str,
     filing: dict,
@@ -225,104 +241,59 @@ def parse_segments(
         ),
         "",
     )
-    rejected_contexts: dict[str | None, tuple[str, str, dict[str, str]]] = {}
+    rejected_contexts: dict[str | None, tuple[str, str, dict[str, str], bool, str]] = {}
     contexts: dict[str | None, tuple[str, str, dict[str, str], bool]] = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
         start = context.findtext(f"{XBRL}period/{XBRL}startDate")
         end = context.findtext(f"{XBRL}period/{XBRL}endDate")
-        if dimensions is not None and start and end:
+        if not end:
+            continue
+        if dimensions is not None and start:
             contexts[context.get("id")] = (start, end, *dimensions)
-        elif rejected is not None and end and start:
-            allowed_axes = {}
+        elif rejected is not None:
+            members = {}
             for node in context.iter():
                 prefix, _, local = node.get("dimension", "").partition(":")
-                axis = f"{aliases.get(prefix, prefix)}:{local}"
-                if axis in AXES:
+                if local:
+                    axis = f"{aliases.get(prefix, prefix)}:{local}"
                     member_prefix, _, member_local = (node.text or "").strip().partition(":")
-                    allowed_axes[axis] = (
+                    members[axis] = (
                         f"{aliases.get(member_prefix, member_prefix)}:{member_local}"
                         if member_local
                         else ""
                     )
-            if allowed_axes:
-                rejected_contexts[context.get("id")] = start, end, allowed_axes
+            axes = {axis: member for axis, member in members.items() if axis in AXES}
+            extra = members.keys() - axes.keys()
+            consolidation = members.get(CONSOLIDATION) or members.get(
+                "us-gaap:ConsolidationItemsAxis", ""
+            )
+            operating = consolidation.endswith(":OperatingSegmentsMember")
+            if axes:
+                if extra and extra <= {CONSOLIDATION, "us-gaap:ConsolidationItemsAxis"}:
+                    reason = {
+                        "OperatingSegmentsMember": "operating_segments_axis",
+                        "CorporateNonSegmentMember": "corporate_consolidation_axis",
+                        "IntersegmentEliminationMember": "elimination_consolidation_axis",
+                    }.get(consolidation.split(":")[-1], "consolidation_axis")
+                elif extra:
+                    reason = "unsupported_axis"
+                else:
+                    reason = "invalid_segment_context"
+            elif operating and len(members) == 1:
+                reason = "operating_segments_total"
+                axes = {"us-gaap:StatementBusinessSegmentsAxis": ""}
+            else:
+                continue
+            rejected_contexts[context.get("id")] = start or "", end, axes, operating, reason
     units = {unit.get("id"): unit_name(unit) for unit in root.findall(XBRL + "unit")}
     rows = []
     singles: dict[tuple[str, str], set[str]] = defaultdict(set)
-    numeric_facts: dict[tuple, ET.Element] = {}
-    for node in root:
-        context_id = node.get("contextRef")
-        if context_id not in contexts and context_id not in rejected_contexts:
-            continue
-        if rejected is None and node.get("unitRef") not in units:
-            continue
-        key = node.tag, node.get("contextRef"), node.get("unitRef")
-        previous = numeric_facts.get(key)
-        if previous is None or precision(node.get("decimals")) > precision(
-            previous.get("decimals")
-        ):
-            numeric_facts[key] = node
 
-    def record_rejection(
-        tag: str,
-        unit: str | None,
-        start: str,
-        end: str,
-        axes: dict[str, str],
-        reason: str,
-    ) -> None:
-        if rejected is None:
-            return
-        for axis in sorted(axes):
-            metric = METRICS.get(tag)
-            if tag in LEASE_REVENUE_TAGS and AXES[axis] == "product":
-                metric = "revenue"
-            table_label = metric_labels.get(tag, "") if AXES[axis] == "business" else ""
-            if "ebitda" in table_label.casefold():
-                metric = "adjusted ebitda" if "adjusted" in table_label.casefold() else "ebitda"
-            if metric:
-                fixed_axis, fixed_member = (
-                    next(
-                        ((other, value) for other, value in axes.items() if other != axis),
-                        (None, None),
-                    )
-                    if len(axes) == 2
-                    else (None, None)
-                )
-                rejected.append(
-                    {
-                        "metric": metric,
-                        "axis": axis,
-                        "fixed_axis": fixed_axis if fixed_member else None,
-                        "fixed_label": member_label(fixed_member, fixed_axis, labels)
-                        if fixed_member and fixed_axis
-                        else None,
-                        "unit": unit,
-                        "start": start,
-                        "end": end,
-                        "reason": reason,
-                    }
-                )
-
-    for node in numeric_facts.values():
-        uri, _, local = node.tag.lstrip("{").partition("}")
-        prefix = taxonomy(uri) or prefixes.get(uri)
-        context_period = contexts.get(node.get("contextRef"))
-        unit = units.get(node.get("unitRef"))
-        if not prefix:
-            continue
-        tag = f"{prefix}:{local}"
-        if context_period is None:
-            invalid = rejected_contexts.get(node.get("contextRef"))
-            if invalid is not None:
-                record_rejection(tag, unit, *invalid, "unsupported_dimensions")
-            continue
-        if not unit or node.text is None:
-            start, end, axes, _ = context_period
-            record_rejection(tag, unit, start, end, axes, "missing_unit_or_value")
-            continue
-        start, end, axes, operating_segments = context_period
+    def identify_metric(
+        tag: str, unit: str | None, axes: dict[str, str], operating_segments: bool
+    ) -> tuple[str | None, str | None]:
+        local = tag.split(":", 1)[1]
         metric = METRICS.get(tag)
         if tag in LEASE_REVENUE_TAGS and {AXES[axis] for axis in axes} == {"product"}:
             metric = "revenue"
@@ -341,32 +312,131 @@ def parse_segments(
             metric = note_metric.casefold()
             metric_label = "Adjusted EBITDA" if metric == "adjusted ebitda" else note_metric
         elif metric is None:
-            if not CURRENCY.fullmatch(unit) or not SEGMENT_RESULT.search(local):
-                continue
+            if not unit or not CURRENCY.fullmatch(unit) or not SEGMENT_RESULT.search(local):
+                return None, None
             if axes and (
                 not operating_segments or set(map(AXES.__getitem__, axes)) != {"business"}
             ):
                 if not all(
                     member.endswith(":CorporateNonSegmentMember") for member in axes.values()
                 ):
-                    continue
+                    return None, None
             metric_label = EBITDA_LABEL.sub("EBITDA", labels.get(tag, readable_member(tag)))
             metric = (
                 ("adjusted ebitda" if "adjusted" in metric_label.casefold() else "ebitda")
                 if "ebitda" in metric_label.casefold()
                 else tag
             )
-        try:
-            val: int | float = int(node.text)
-        except ValueError:
-            try:
-                val = float(node.text)
-            except ValueError:
-                continue
-            if not isfinite(val):
-                continue
-        if node.get("sign") == "-":
-            val = -abs(val)
+        return metric, metric_label
+
+    def record_rejection(
+        node: ET.Element,
+        start: str,
+        end: str,
+        axes: dict[str, str],
+        operating_segments: bool,
+        reason: str,
+    ) -> None:
+        if rejected is None or not axes:
+            return
+        uri, _, local = node.tag.lstrip("{").partition("}")
+        prefix = taxonomy(uri) or prefixes.get(uri)
+        if not prefix:
+            return
+        tag = f"{prefix}:{local}"
+        unit = units.get(node.get("unitRef"))
+        metric, _ = identify_metric(tag, unit, axes, operating_segments)
+        if not metric:
+            return
+        kind = period({"start": start, "end": end})
+        reason = {
+            "half": "half_year",
+            "nine_months": "nine_months",
+            "instant": "instant",
+            None: "unsupported_duration",
+        }.get(kind, reason)
+        if len(axes) > 1 and kind in {"annual", "quarter"}:
+            reason = "multiple_allowed_axes"
+        explained = reason in {
+            "unsupported_axis",
+            "multiple_allowed_axes",
+            "operating_segments_total",
+            "less_precise_or_duplicate",
+            "half_year",
+            "nine_months",
+            "instant",
+            "unsupported_duration",
+            "nil_value",
+        }
+        for axis in axes:
+            rejected.append(
+                {
+                    "metric": metric,
+                    "axis": axis,
+                    "fixed_axis": None,
+                    "fixed_label": None,
+                    "unit": unit,
+                    "start": start,
+                    "end": end,
+                    "reason": reason,
+                    "explained": explained,
+                    "member_label": member_label(axes[axis], axis, labels),
+                    "value": _fact_value(node),
+                    "decimals": node.get("decimals"),
+                    "example": {
+                        "accession": filing["accessionNumber"],
+                        "tag": tag,
+                        "member": axes[axis],
+                        "context": node.get("contextRef"),
+                    },
+                }
+            )
+
+    numeric_facts: dict[tuple, ET.Element] = {}
+    for node in root:
+        context_id = node.get("contextRef")
+        if context_id not in contexts and context_id not in rejected_contexts:
+            continue
+        if rejected is None and node.get("unitRef") not in units:
+            continue
+        key = node.tag, context_id, node.get("unitRef")
+        previous = numeric_facts.get(key)
+        duplicate: ET.Element | None = node
+        if previous is None or precision(node.get("decimals")) > precision(
+            previous.get("decimals")
+        ):
+            numeric_facts[key] = node
+            duplicate = previous
+        if rejected is not None and duplicate is not None and context_id in contexts:
+            record_rejection(duplicate, *contexts[context_id], "less_precise_or_duplicate")
+
+    for node in numeric_facts.values():
+        uri, _, local = node.tag.lstrip("{").partition("}")
+        prefix = taxonomy(uri) or prefixes.get(uri)
+        context_period = contexts.get(node.get("contextRef"))
+        unit = units.get(node.get("unitRef"))
+        if not prefix:
+            continue
+        tag = f"{prefix}:{local}"
+        if context_period is None:
+            invalid = rejected_contexts.get(node.get("contextRef"))
+            if invalid is not None:
+                record_rejection(node, *invalid)
+            continue
+        start, end, axes, operating_segments = context_period
+        metric, metric_label = identify_metric(tag, unit, axes, operating_segments)
+        if metric is None:
+            continue
+        if not unit or node.text is None:
+            reason = "missing_unit" if not unit else "missing_value"
+            if node.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in {"true", "1"}:
+                reason = "nil_value"
+            record_rejection(node, *context_period, reason)
+            continue
+        val = _fact_value(node)
+        if val is None:
+            record_rejection(node, *context_period, "invalid_value")
+            continue
         fact = {
             "tag": tag,
             "metric": metric,

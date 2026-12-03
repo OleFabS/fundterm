@@ -205,6 +205,15 @@ def test_audit_prefers_newer_filing_when_both_values_are_reported():
 
 
 def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
+    _check_rejected_operating_income_fact("srt:ConsolidationItemsAxis", "consolidation_axis")
+
+
+def test_unsupported_context_and_half_year_are_explained():
+    _check_rejected_operating_income_fact("example:UnsupportedAxis", None)
+    _check_rejected_operating_income_fact("srt:ConsolidationItemsAxis", None, half_year=True)
+
+
+def _check_rejected_operating_income_fact(extra_axis, reason, *, half_year=False):
     from fundterm.providers.sec.segments import parse_segments
     from fundterm.services.segments import build_segments
 
@@ -213,7 +222,11 @@ def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
     gaap = "{http://fasb.org/us-gaap/2025}"
     root = ET.Element(
         xbrl + "xbrl",
-        {"xmlns:us-gaap": gaap[1:-1], "xmlns:example": "http://example.test/2025"},
+        {
+            "xmlns:us-gaap": gaap[1:-1],
+            "xmlns:example": "http://example.test/2025",
+            "xmlns:srt": "http://fasb.org/srt/2025",
+        },
     )
     unit = ET.SubElement(root, xbrl + "unit", id="usd")
     ET.SubElement(unit, xbrl + "measure").text = "iso4217:USD"
@@ -232,10 +245,12 @@ def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
             ).text = f"example:{member}"
             if context_id == "gamma":
                 ET.SubElement(
-                    segment, dimension, {"dimension": "example:UnsupportedAxis"}
+                    segment, dimension, {"dimension": extra_axis}
                 ).text = "example:DetailMember"
         period = ET.SubElement(context, xbrl + "period")
-        ET.SubElement(period, xbrl + "startDate").text = "2025-01-01"
+        ET.SubElement(period, xbrl + "startDate").text = (
+            "2024-10-01" if context_id == "gamma" and half_year else "2025-01-01"
+        )
         ET.SubElement(period, xbrl + "endDate").text = "2025-03-31"
         ET.SubElement(
             root, gaap + "OperatingIncomeLoss", contextRef=context_id, unitRef="usd", decimals="0"
@@ -249,10 +264,15 @@ def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
         rejected=rejected,
     )
     [block] = build_segments(facts, "1231", rejected=rejected)
-    assert block["warning"]
+    assert bool(block["warning"]) == bool(reason)
     findings = inspect_block(block)
+    if reason is None:
+        assert findings == []
+        assert rejected[0]["explained"]
+        assert rejected[0]["reason"] == ("half_year" if half_year else "unsupported_axis")
+        return
     [finding] = [finding for finding in findings if finding["kind"] == "rejected_fact"]
     assert finding["period"] == ("USD", "quarter", "2025-03-31")
-    assert finding["reason"] == "unsupported_dimensions"
+    assert finding["reason"] == reason
     assert finding["count"] == 1
     assert count_blocks([{"warning": False, "findings": [finding]}])["silently_wrong"] == 1
