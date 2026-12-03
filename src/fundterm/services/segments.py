@@ -135,6 +135,29 @@ def _close(value: float, total: float) -> bool:
     return abs(value - total) <= abs(total) * 0.005
 
 
+def _counts_toward_total(row: dict, value: dict) -> bool:
+    return value.get("parent", row["parent"]) is None and not value.get(
+        "excluded_from_total", row.get("excluded_from_total")
+    )
+
+
+def _promote_children_of_empty_parents(rows: dict[str, dict]) -> None:
+    by_member = {row["member"]: row for row in rows.values()}
+    periods = {
+        member: {_cell(value) for value in row["values"]} for member, row in by_member.items()
+    }
+    for row in rows.values():
+        if row["parent"] is None:
+            continue
+        for value in row["values"]:
+            parent = row["parent"]
+            key = _cell(value)
+            while parent is not None and key not in periods[parent]:
+                parent = by_member[parent]["parent"]
+            if parent != row["parent"]:
+                value["parent"] = parent
+
+
 def _without_unproven_quarters(
     rows: dict[str, dict], corporate: list[dict], derived_totals: dict[tuple, float]
 ) -> None:
@@ -145,7 +168,7 @@ def _without_unproven_quarters(
             if value["period"] == "quarter" and value["derived"]:
                 key = _cell(value)
                 derived_cells.add(key)
-                if row["parent"] is None and not row.get("excluded_from_total"):
+                if _counts_toward_total(row, value):
                     sums[key] += value["value"]
     rejected = {
         key
@@ -300,10 +323,9 @@ def _partition(values: dict[str, float], total: float, countries: set[str]) -> s
 def _without_residuals(rows: dict[str, dict], total: list[dict]) -> dict[str, dict]:
     cells: dict[tuple, dict[str, float]] = defaultdict(dict)
     for name, row in rows.items():
-        if row["parent"] is None:
-            for value in row["values"]:
-                if value["period"] != "ltm" and value["value"]:
-                    cells[_cell(value)][name] = value["value"]
+        for value in row["values"]:
+            if _counts_toward_total(row, value) and value["period"] != "ltm" and value["value"]:
+                cells[_cell(value)][name] = value["value"]
     used: set[str] = set()
     for target in total:
         values = cells.get(_cell(target), {})
@@ -446,11 +468,15 @@ def _remove_superseded_layouts(rows: dict[str, dict], total: list[dict]) -> None
             del rows[name]
 
 
-def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
+def _complete(
+    cells: dict[tuple, list[dict]], reference: dict, covered: set[str] | None = None
+) -> bool:
     key = _cell(reference)
     current = cells.get(key, [])
     if not current:
         return False
+    if covered is None:
+        covered = {value["row"] for value in current}
     years = {"annual": 1, "quarter": 4}
     cadence = years.get(reference["period"])
     year = reference["fiscal_year"]
@@ -478,7 +504,6 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
         return value["fiscal_year"] * cadence + (value.get("fiscal_quarter") or 0)
 
     neighbors = set()
-    current_names = {value["row"] for value in current}
     for other in cells.values():
         comparison = other[0]
         if (
@@ -488,7 +513,7 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
             and comparison["fiscal_year"] == year
         ):
             other_names = {value["row"] for value in other}
-            if current_names < other_names:
+            if covered < other_names:
                 return False
         for value in other:
             if (
@@ -498,7 +523,7 @@ def _complete(cells: dict[tuple, list[dict]], reference: dict) -> bool:
                 and abs(index(value) - index(reference)) == 1
             ):
                 neighbors.add(value["row"])
-    return neighbors <= current_names
+    return neighbors <= covered
 
 
 def _validate_hierarchy(rows: dict[str, dict], total: list[dict]) -> list[dict]:
@@ -542,10 +567,16 @@ def _reconcile(
     segment_revenue: bool = False,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     cells: dict[tuple, list[dict]] = defaultdict(list)
+    covered: dict[tuple, set[str]] = defaultdict(set)
+    members = {row["member"]: name for name, row in rows.items()}
     for name, row in rows.items():
-        if row["parent"] is None and not row.get("excluded_from_total"):
-            for value in row["values"]:
-                cells[_cell(value)].append({**value, "row": name})
+        for value in row["values"]:
+            key = _cell(value)
+            covered[key].add(name)
+            if _counts_toward_total(row, value):
+                cells[key].append({**value, "row": name})
+                if row["parent"] in members:
+                    covered[key].add(members[row["parent"]])
     reported: dict[tuple, list[dict]] = defaultdict(list)
     for value in corporate:
         reported[_cell(value)].append(value)
@@ -554,7 +585,7 @@ def _reconcile(
     mismatches = []
     for value in total:
         key = _cell(value)
-        if not _complete(cells, value):
+        if not _complete(cells, value, covered[key]):
             continue
         parts = cells[key]
         summed = sum(part["value"] for part in parts)
@@ -988,6 +1019,7 @@ def build_segments(
         parents = _hierarchy(active_members, filings) if metric == "revenue" else {}
         for child, parent in parents.items():
             rows[child]["parent"] = rows[parent]["member"]
+        _promote_children_of_empty_parents(rows)
         land, oversized = (
             _partitions(active_members, filings, raw_total, parents)
             if not fixed

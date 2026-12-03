@@ -1,0 +1,96 @@
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:aapl="http://www.apple.com/20190928" xmlns:country="http://xbrl.sec.gov/country/2017-01-31" xmlns:dei="http://xbrl.sec.gov/dei/2019-01-31" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:srt="http://fasb.org/srt/2019-01-31" xmlns:us-gaap="http://fasb.org/us-gaap/2019-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <context id="FD2017Q4YTD">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_us-gaap_ProductMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">us-gaap:ProductMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_us-gaap_ServiceMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">us-gaap:ServiceMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_IPadMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">aapl:IPadMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_MacMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">aapl:MacMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_IPhoneMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">aapl:IPhoneMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <context id="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_WearablesHomeandAccessoriesMember">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000320193</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">aapl:WearablesHomeandAccessoriesMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2016-09-25</startDate>
+      <endDate>2017-09-30</endDate>
+    </period>
+  </context>
+  <unit id="usd">
+    <measure>iso4217:USD</measure>
+  </unit>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_us-gaap_ProductMember" decimals="-6" id="d175206359e808-wk-Fact-86E15E62AFBF77EFBB2AFE4095D6E328" unitRef="usd">196534000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_us-gaap_ServiceMember" decimals="-6" id="d175206359e862-wk-Fact-C8B76F4AE825BDD12F69FE409779A8F5" unitRef="usd">32700000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD" decimals="-6" id="d175206359e921-wk-Fact-A8D067BFBE767A21B440FE4098900343" unitRef="usd">229234000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_IPhoneMember" decimals="-6" id="d175216389e771-wk-Fact-63BA906CFF8563A36E4F02F940395C4F" unitRef="usd">139337000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_MacMember" decimals="-6" id="d175216389e827-wk-Fact-2579F7E823B647B27F8302F9437B9EB2" unitRef="usd">25569000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_IPadMember" decimals="-6" id="d175216389e888-wk-Fact-89F6B2EFCDA3F602716802F946A15972" unitRef="usd">18802000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_aapl_WearablesHomeandAccessoriesMember" decimals="-6" id="d175216389e949-wk-Fact-72A013C2C791EDECD48702F9499EF0E6" unitRef="usd">12826000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD_srt_ProductOrServiceAxis_us-gaap_ServiceMember" decimals="-6" id="d175216389e1010-wk-Fact-C8B76F4AE825BDD12F69FE409779A8F5" unitRef="usd">32700000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD" decimals="-6" id="d175216389e1076-wk-Fact-A8D067BFBE767A21B440FE4098900343" unitRef="usd">229234000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+  <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="FD2017Q4YTD" decimals="-6" id="d175241105e2616-wk-Fact-A8D067BFBE767A21B440FE4098900343" unitRef="usd">229234000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+</xbrl>

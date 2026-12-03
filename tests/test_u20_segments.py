@@ -277,3 +277,62 @@ def test_msft_restatement_does_not_create_product_quarter():
     assert [value["value"] for value in other["values"]] == [373_000_000]
     assert all(value["period"] == "annual" for row in block["rows"] for value in row["values"])
     assert [value["value"] for value in block["total"]["values"]] == [168_088_000_000]
+
+
+def test_children_count_when_their_parent_has_no_value():
+    facts = []
+    for year in (2024, 2025):
+        dates = {"start": f"{year}-01-01", "end": f"{year}-12-31"}
+        facts.extend(
+            [
+                example_fact("Total", 100, **dates),
+                example_fact("Alpha", 30, PRODUCT, parents=["example:CoreMember"], **dates),
+                example_fact("Beta", 40, PRODUCT, parents=["example:CoreMember"], **dates),
+                example_fact("Retail", 30, PRODUCT, **dates),
+            ]
+        )
+    facts.append(example_fact("Core", 70, PRODUCT, start="2025-01-01", end="2025-12-31"))
+    block = build_segments(facts, "1231")[0]
+    rows = {row["label"]: row for row in block["rows"]}
+    assert rows["Alpha"]["parent"] == rows["Core"]["member"]
+    assert {
+        value["end"]: value.get("parent", rows["Alpha"]["parent"])
+        for value in rows["Alpha"]["values"]
+    } == {"2024-12-31": None, "2025-12-31": rows["Core"]["member"]}
+    assert not block["mismatches"]
+
+
+def period_filing(name, accession, form, filed):
+    folder = Path(__file__).parent / "fixtures/sec/u20"
+
+    def read(suffix):
+        file = folder / f"u20-r6-{name}{suffix}.xml"
+        return file.read_text() if file.exists() else None
+
+    return parse_segments(
+        read(""),
+        {"accessionNumber": accession, "form": form, "filingDate": filed},
+        read("-labels"),
+        read("-presentation"),
+        include_totals=True,
+    )
+
+
+def test_aapl_product_rollup_counts_children_in_2016():
+    facts = period_filing("aapl-comparative", "0000320193-18-000145", "10-K", "2018-11-05")
+    facts += period_filing("aapl-hierarchy", "0000320193-19-000119", "10-K", "2019-10-31")
+    block = next(b for b in build_segments(facts, "0929") if b["axis"] == PRODUCT)
+    end = "2016-09-24"
+    rows = {
+        row["member"]: (row, value)
+        for row in block["rows"]
+        for value in row["values"]
+        if value["end"] == end
+    }
+    assert rows["aapl:IPhoneMember"][0]["parent"] == "us-gaap:ProductMember"
+    assert rows["aapl:IPhoneMember"][1]["parent"] is None
+    assert rows["us-gaap:ManufacturedProductOtherMember"][1]["value"] == 11_132_000_000
+    assert sum(
+        v["value"] for row, v in rows.values() if v.get("parent", row["parent"]) is None
+    ) == (215_639_000_000)
+    assert not block["mismatches"]
