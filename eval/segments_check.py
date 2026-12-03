@@ -31,6 +31,25 @@ def differs(actual, expected):
     return abs(actual - expected) > abs(expected) * 0.005
 
 
+def row_relationship(row, value):
+    return (
+        value.get("parent", row["parent"]),
+        value.get("excluded_from_total", row.get("excluded_from_total", False)),
+    )
+
+
+def visible_cells(values):
+    # Match the table's precedence for candidates for the same cell.
+    selected = {}
+    for value in values:
+        key = cell(value)
+        previous = selected.get(key)
+        rank = (not value.get("derived"), value.get("filed") or "")
+        if previous is None or rank > (not previous.get("derived"), previous.get("filed") or ""):
+            selected[key] = value
+    return selected
+
+
 def inspect_block(block, consolidated=()):
     findings = []
 
@@ -43,10 +62,15 @@ def inspect_block(block, consolidated=()):
                 report("warning", cell(value), value["difference"])
         else:
             report("warning")
-    rows = {row["member"]: {cell(value): value for value in row["values"]} for row in block["rows"]}
-    parents = {row["member"]: row["parent"] for row in block["rows"]}
-    subsets = {row["member"] for row in block["rows"] if row.get("excluded_from_total")}
-    totals = {cell(value): value for value in block["total"]["values"]}
+    rows = {row["member"]: visible_cells(row["values"]) for row in block["rows"]}
+    row_defaults = {row["member"]: row_relationship(row, {}) for row in block["rows"]}
+    relationships = {
+        row["member"]: {
+            key: row_relationship(row, value) for key, value in rows[row["member"]].items()
+        }
+        for row in block["rows"]
+    }
+    totals = visible_cells(block["total"]["values"])
     company = {cell(value): value for value in consolidated}
     periods = totals.keys() | {key for values in rows.values() for key in values}
     for key in sorted(periods):
@@ -57,29 +81,31 @@ def inspect_block(block, consolidated=()):
         roots = {
             member: fact
             for member, fact in present.items()
-            if parents[member] is None and member not in subsets
+            if relationships[member][key] == (None, False)
         }
         end = date.fromisoformat(key[2])
         distance = {"annual": 370, "quarter": 105, "ltm": 0}.get(key[1], 0)
-        expected_roots = {
+        missing_roots = {
             member
-            for member, values in rows.items()
-            if parents[member] is None
-            and member not in subsets
+            for member, roles in relationships.items()
+            if member not in present
             and any(
-                unit == key[0]
+                role == (None, False)
+                and unit == key[0]
                 and cadence == key[1]
                 and abs((date.fromisoformat(other_end) - end).days) <= distance
-                for unit, cadence, other_end in values
+                for (unit, cadence, other_end), role in roles.items()
             )
         }
-        if value and roots and expected_roots <= roots.keys():
+        if value and roots and not missing_roots:
             actual = sum(fact["value"] for fact in roots.values())
             if differs(actual, value["value"]):
                 report("total_difference", key, actual - value["value"])
         for member, fact in present.items():
             children = {
-                name for name, parent in parents.items() if parent == member and name not in subsets
+                name
+                for name, roles in relationships.items()
+                if roles.get(key, row_defaults[name]) == (member, False)
             }
             if children and children <= present.keys():
                 actual = sum(present[name]["value"] for name in children)
@@ -154,14 +180,14 @@ async def measure(database, identity_dir, tickers, capture_dir=None):
                 metrics = {value["metric"] for row in block["rows"] for value in row["values"]}
                 consolidated = [value for metric in metrics for value in totals.get(metric, [])]
                 checked.append(
-                    {"title": block["title"], "findings": inspect_block(block, consolidated)}
+                    {
+                        "title": block["title"],
+                        "warning": bool(block["warning"]),
+                        "findings": inspect_block(block, consolidated),
+                    }
                 )
             results[ticker] = {
-                "clean": sum(not block["findings"] for block in checked),
-                "total": len(checked),
-                "clean_ratio": sum(not block["findings"] for block in checked) / len(checked)
-                if checked
-                else None,
+                **count_blocks(checked),
                 "tagged_segment_axis": audit.get("tagged_segment_axis", False),
                 "failed_filings": audit.get("failed_filings", []),
                 "blocks": checked,
@@ -171,18 +197,30 @@ async def measure(database, identity_dir, tickers, capture_dir=None):
     return results
 
 
-def summarize(results):
-    clean = sum(result.get("clean", 0) for result in results.values())
-    total = sum(result.get("total", 0) for result in results.values())
+def count_blocks(blocks):
+    clean = sum(not block["warning"] and not block["findings"] for block in blocks)
+    with_warning = sum(block["warning"] for block in blocks)
+    total = len(blocks)
     return {
         "clean": clean,
+        "with_warning": with_warning,
+        "silently_wrong": total - clean - with_warning,
         "total": total,
         "clean_ratio": clean / total if total else None,
+    }
+
+
+def summarize(results):
+    counts = count_blocks(
+        [block for result in results.values() for block in result.get("blocks", [])]
+    )
+    return {
+        **counts,
         "without_block": [ticker for ticker, result in results.items() if result.get("total") == 0],
         "tagged_without_block": [
             ticker
             for ticker, result in results.items()
-            if result.get("tagged_segment_axis") and result["total"] == 0
+            if result.get("tagged_segment_axis") and result.get("total", 0) == 0
         ],
         "findings": dict(
             Counter(
