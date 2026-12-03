@@ -216,6 +216,113 @@ def _fact_value(node: ET.Element) -> int | float | None:
     return -abs(value) if node.get("sign") == "-" else value
 
 
+def _table_amount(text: str) -> int | None:
+    text = text.strip().replace("$", "").replace(",", "").replace(" ", "")
+    if text.startswith("(") and text.endswith(")"):
+        text = "-" + text[1:-1]
+    return int(text) if re.fullmatch(r"-?\d+", text) else None
+
+
+def read_geographic_adjustments(root: ET.Element, facts: list[dict]) -> list[dict]:
+    """Recover a separate adjustment row explicitly printed in a geographic revenue table."""
+    periods: dict[tuple[str, str, str], dict[str, dict]] = defaultdict(dict)
+    for fact in facts:
+        if fact["metric"] != "revenue" or fact["fixed_axis"] is not None:
+            continue
+        member = fact["member"]
+        if member is None or member == "country:US" or member.split(":")[-1] == "NonUsMember":
+            periods[fact["unit"], fact["start"], fact["end"]][member or "total"] = fact
+
+    adjustments = {}
+    for note in root:
+        if not note.tag.endswith(
+            ("SegmentReportingDisclosureTextBlock", "DisaggregationOfRevenueTableTextBlock")
+        ):
+            continue
+        try:
+            content = ET.fromstring("<note>" + (note.text or "") + "</note>")
+        except ET.ParseError:
+            continue
+        for table in content.iter("table"):
+            cells = [
+                [" ".join(" ".join(cell.itertext()).split()) for cell in row]
+                for row in table.iter("tr")
+            ]
+            rows = [[cell for cell in row if cell] for row in cells]
+            rows = [row for row in rows if len(row) >= 2]
+            if len(rows) < 5:
+                continue
+            heading, *_, non_us, us, adjustment, total = rows
+            if (
+                not re.search(r"\byears? ended\b", heading[0], re.IGNORECASE)
+                or not re.fullmatch(r"total non.?u\.?s\.? revenues?", non_us[0], re.IGNORECASE)
+                or us[0].casefold() != "united states"
+                or total[0].casefold() != "total revenues"
+                or not re.search(
+                    r"\b(adjustments?|credits?|concessions?|eliminations?)\b",
+                    adjustment[0],
+                    re.IGNORECASE,
+                )
+            ):
+                continue
+            label = re.sub(r"\s*\(\d+\)$", "", adjustment[0])
+            for year, foreign, domestic, change, combined in zip(
+                heading[1:], non_us[1:], us[1:], adjustment[1:], total[1:], strict=False
+            ):
+                if not re.fullmatch(r"\d{4}", year):
+                    continue
+                total_amount = _table_amount(combined)
+                adjustment_amount = _table_amount(change)
+                for key, values in periods.items():
+                    target, domestic_fact = values.get("total"), values.get("country:US")
+                    foreign_fact = next(
+                        (
+                            fact
+                            for member, fact in values.items()
+                            if member.endswith(":NonUsMember")
+                        ),
+                        None,
+                    )
+                    if not (
+                        target
+                        and domestic_fact
+                        and foreign_fact
+                        and total_amount
+                        and adjustment_amount
+                        and key[2][:4] == year
+                        and period(target) == "annual"
+                    ):
+                        continue
+                    scale = next(
+                        (
+                            factor
+                            for factor in (1, 1000, 1000000, 1000000000)
+                            if total_amount * factor == target["val"]
+                        ),
+                        None,
+                    )
+                    if scale is None:
+                        continue
+                    amount = adjustment_amount * scale
+                    if (
+                        (_table_amount(foreign) or 0) * scale != foreign_fact["val"]
+                        or (_table_amount(domestic) or 0) * scale != domestic_fact["val"]
+                        or foreign_fact["val"] + domestic_fact["val"] + amount != target["val"]
+                    ):
+                        continue
+                    member = "geography:UnallocatedAdjustment"
+                    adjustments[key] = {
+                        **target,
+                        "axis": domestic_fact["axis"],
+                        "member": member,
+                        "label": label,
+                        "tag": f"us-gaap:{note.tag.rsplit('}', 1)[-1]}",
+                        "val": amount,
+                        "decimals": str(0 if scale == 1 else -(len(str(scale)) - 1)),
+                    }
+    return list(adjustments.values())
+
+
 def parse_segments(
     xml: str,
     filing: dict,
@@ -480,6 +587,8 @@ def parse_segments(
                     else None,
                 }
             )
+    if include_totals:
+        rows.extend(read_geographic_adjustments(root, rows))
     return [
         row
         for row in rows

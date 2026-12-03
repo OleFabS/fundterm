@@ -1,6 +1,7 @@
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
-from fundterm.providers.sec.segments import parse_segments
+from fundterm.providers.sec.segments import parse_segments, read_geographic_adjustments
 from fundterm.services.segments import build_segments
 
 BUSINESS = "us-gaap:StatementBusinessSegmentsAxis"
@@ -150,9 +151,12 @@ def test_geographical_segments_complete_country_only_disclosure():
     assert {row["label"] for row in block["rows"]} == {
         "North America",
         "Europe",
-        "United States (davon)",
+        "United States",
     }
     assert not block["mismatches"]
+
+    us = next(row for row in block["rows"] if row["member"] == "country:US")
+    assert us["parent"] == "example:North AmericaMember"
 
 
 def sec_block(filing_name, accession, title):
@@ -183,8 +187,8 @@ def test_sec_cat_reportable_segments_reconcile():
 
 def test_sec_meta_us_is_a_subset():
     block = sec_block("meta-20220930", "meta-q3-2022", "Umsatz nach Region")
-    row = block["rows"][-1]
-    assert row["label"] == "United States (davon)"
+    row = next(row for row in block["rows"] if row["member"] == "country:US")
+    assert row["parent"] == "meta:USCanadaMember"
     assert row["values"][0]["value"] == 11290000000
     assert not block["mismatches"]
 
@@ -488,3 +492,91 @@ def test_u20_r8_fixed_xom_keeps_the_chemical_scope():
     ]
     assert block["total"]["values"] == []
     assert not block["mismatches"]
+
+
+def test_u20_after_warning_diagnosis_assigns_geography_per_period():
+    region = "srt:StatementGeographicalAxis"
+    history = [
+        example_fact(label, amount, axis, start="2026-04-01", end="2026-06-30", **extra)
+        for label, amount, axis, extra in [
+            ("Total", 100, None, {}),
+            ("Americas", 60, region, {}),
+            ("Asia Pacific", 40, region, {}),
+            ("United States", 50, region, {"member": "country:US"}),
+            ("China", 30, region, {"member": "country:CN"}),
+        ]
+    ]
+    block = build_segments(
+        history
+        + [
+            example_fact("Total", 100),
+            example_fact("United States", 50, region, member="country:US"),
+            example_fact("China", 30, region, member="country:CN"),
+            example_fact("Other", 20, region),
+        ]
+    )[0]
+    rows = {row["member"]: row for row in block["rows"]}
+    for country, parent in [
+        ("country:US", "example:AmericasMember"),
+        ("country:CN", "example:Asia PacificMember"),
+    ]:
+        row = rows[country]
+        by_end = {value["end"]: value for value in row["values"]}
+        first, second = by_end["2026-06-30"], by_end["2026-09-30"]
+        assert first.get("parent", row["parent"]) == parent
+        assert first.get("excluded_from_total", row.get("excluded_from_total", False))
+        assert second.get("parent", row["parent"]) is None
+        assert not second.get("excluded_from_total", row.get("excluded_from_total", False))
+    assert not block["mismatches"]
+
+
+def test_u20_r8_cisco_regions_do_not_count_the_us_twice():
+    fixture = Path(__file__).parent / "fixtures/sec/u20/u20-r8-geography-csco.xml"
+    raw = parse_segments(
+        fixture.read_text(),
+        {"accessionNumber": "0000858877-26-000132", "form": "10-K", "filingDate": "2026-09-03"},
+        include_totals=True,
+    )
+    block = next(block for block in build_segments(raw) if block["title"] == "Umsatz nach Region")
+    row = next(row for row in block["rows"] if row["member"] == "country:US")
+    assert row["values"][0]["value"] == 34_400_000_000
+    assert row["values"][0].get("parent", row["parent"]) == "csco:AmericasSegmentMember"
+    assert block["total"]["values"][0]["value"] == 63_325_000_000
+    assert not block["warning"]
+
+
+def test_geography_keeps_a_reported_unallocated_adjustment():
+    region = "srt:StatementGeographicalAxis"
+    common = {"start": "2025-01-01", "end": "2025-12-31", "form": "10-K"}
+    raw = [
+        example_fact("Total", 90, **common),
+        example_fact("United States", 50, region, member="country:US", **common),
+        example_fact("Non-US", 45, region, member="us-gaap:NonUsMember", **common),
+        example_fact("Asia", 20, region, member="srt:AsiaMember", **common),
+    ]
+    note = [
+        ["Year ended December 31", "2025"],
+        ["Asia", "20"],
+        ["Total non-U.S. revenues", "45"],
+        ["United States", "50"],
+        ["Customer credits", "(5)"],
+        ["Total revenues", "90"],
+    ]
+    instance = """<xbrl xmlns="http://www.xbrl.org/2003/instance"
+        xmlns:us-gaap="http://fasb.org/us-gaap/2025">
+        <context id="annual"><entity><identifier scheme="example">1</identifier></entity>
+        <period><startDate>2025-01-01</startDate><endDate>2025-12-31</endDate></period>
+        </context><us-gaap:SegmentReportingDisclosureTextBlock contextRef="annual">
+        &lt;table&gt;{}&lt;/table&gt;</us-gaap:SegmentReportingDisclosureTextBlock>
+        </xbrl>""".format(
+        "".join(
+            "&lt;tr&gt;" + "".join(f"&lt;td&gt;{cell}&lt;/td&gt;" for cell in row) + "&lt;/tr&gt;"
+            for row in note
+        )
+    )
+    adjustments = read_geographic_adjustments(ET.fromstring(instance), raw)
+    block = build_segments(raw + adjustments)[0]
+    rows = {row["label"]: row for row in block["rows"]}
+    assert rows["Customer credits"]["values"][0]["value"] == -5
+    assert rows["Asia"]["parent"] == "us-gaap:NonUsMember"
+    assert not block["warning"]

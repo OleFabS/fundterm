@@ -196,13 +196,14 @@ def _hierarchy(
     members: dict[str, list[dict]], filings: dict[str, dict[str, dict[tuple, float]]]
 ) -> dict[str, str]:
     aliases = {fact["member"]: name for name, facts in members.items() for fact in facts}
+    countries = {name for member, name in aliases.items() if member.startswith("country:")}
     parents: dict[str, str] = {}
 
     def add(child: str, parent: str) -> None:
         ancestor = parent
         while ancestor in parents:
             ancestor = parents[ancestor]
-        if child != ancestor and child not in parents:
+        if child != ancestor and child not in parents and parent not in countries:
             parents[child] = parent
 
     proposed: dict[str, set[str]] = defaultdict(set)
@@ -356,7 +357,13 @@ def _partitions(
             land.update(
                 name
                 for name, value in available.items()
-                if name not in explicit and _close(country_total + value, total)
+                if name not in explicit
+                and any(
+                    f["member"].split(":")[-1] in {"NonUsMember", "AllOtherCountriesMember"}
+                    or "countries" in f["label"].casefold()
+                    for f in members[name]
+                )
+                and _close(country_total + value, total)
             )
     return land, False
 
@@ -721,41 +728,103 @@ def _reconcile(
     return accepted, derived, mismatches
 
 
-def _mark_subsets(rows: dict[str, dict], total: list[dict], members: dict[str, list[dict]]) -> None:
-    roots = {name: row for name, row in rows.items() if row["parent"] is None}
-    values = {
-        name: {_cell(value): value["value"] for value in row["values"]}
-        for name, row in roots.items()
+def _geographic_parent(child: dict, parent: dict) -> bool:
+    child_code = child["member"].removeprefix("country:")
+    name = _name(parent["label"])
+    if parent["member"].split(":")[-1] == "NonUsMember":
+        return child["member"] != "country:US" and _name(child["label"]) != "nonus"
+    countries = {
+        "US": ("usandcanada", "unitedstatesandcanada", "northamerica", "americas"),
+        "CA": ("usandcanada", "unitedstatesandcanada", "northamerica", "americas"),
+        "CN": ("asia", "china"),
+        "JP": ("asia", "japan"),
     }
-    for name, row in roots.items():
-        evidence = []
-        for target in total:
-            key = _cell(target)
-            if key[1] == "ltm" or key not in values[name]:
-                continue
-            others = [
-                series[key] for other, series in values.items() if other != name and key in series
-            ]
-            if others:
-                amount = values[name][key]
-                evidence.append(0 < amount < max(others) and _close(sum(others), target["value"]))
-        if not evidence or not all(evidence):
+    return child["member"].startswith("country:") and any(
+        name.startswith(term) for term in countries.get(child_code, ())
+    )
+
+
+def _mark_subsets(
+    rows: dict[str, dict], total: list[dict], members: dict[str, list[dict]], geographic: bool
+) -> None:
+    by_period: dict[tuple, dict[str, dict]] = defaultdict(dict)
+    for name, row in rows.items():
+        for value in row["values"]:
+            if _counts_toward_total(row, value):
+                by_period[_cell(value)][name] = value
+
+    for target in total:
+        key = _cell(target)
+        values = by_period[key]
+        if len(values) < 3 or len(values) > 14:
             continue
-        reported_parents = [parent for fact in members[name] for parent in fact.get("parents", [])]
-        parent = next(
-            (
-                other["member"]
-                for key, other in roots.items()
-                if key != name and other["member"] in reported_parents
-            ),
-            None,
-        )
-        row["excluded_from_total"] = True
-        if parent:
-            row["parent"] = parent
-        else:
-            row["label"] += " (davon)"
-        break
+        amount = target["value"]
+        summed = sum(value["value"] for value in values.values())
+        if _close(summed, amount):
+            continue
+        parents: dict[str, list[str]] = {}
+        for name, value in values.items():
+            reported = {
+                parent
+                for fact in members[name]
+                if fact["accn"] in value["accessions"]
+                and (fact["start"], fact["end"]) == (value["start"], value["end"])
+                for parent in fact.get("parents", [])
+            }
+            parents[name] = [
+                other
+                for other, parent in values.items()
+                if other != name
+                and 0 < value["value"] < parent["value"]
+                and (
+                    rows[other]["member"] in reported
+                    or (geographic and _geographic_parent(rows[name], rows[other]))
+                )
+            ]
+        preferred: list[tuple[tuple[str, ...], dict[str, list[str]]]] = []
+        best = -1
+        positive = [name for name, value in values.items() if value["value"] > 0]
+        for size in range(1, min(len(positive), len(values) - 2) + 1):
+            if size > 1 and not geographic:
+                break
+            for excluded in combinations(positive, size):
+                if not _close(summed - sum(values[name]["value"] for name in excluded), amount):
+                    continue
+                choices = {
+                    name: [parent for parent in parents[name] if parent not in excluded]
+                    for name in excluded
+                }
+                score = sum(bool(options) for options in choices.values())
+                if score != size and (
+                    size > 1
+                    or values[excluded[0]]["value"]
+                    >= max(value["value"] for name, value in values.items() if name not in excluded)
+                ):
+                    continue
+                if score > best:
+                    preferred.clear()
+                    best = score
+                if score == best:
+                    preferred.append((excluded, choices))
+        if len(preferred) != 1:
+            continue
+        excluded, choices = preferred[0]
+        for name in excluded:
+            options = choices[name]
+            values[name].update(
+                excluded_from_total=True,
+                parent=rows[options[0]]["member"] if len(options) == 1 else None,
+            )
+
+    for row in rows.values():
+        values = row["values"]
+        if values and all(value.get("excluded_from_total") for value in values):
+            row["excluded_from_total"] = True
+            row_parents = {value["parent"] for value in values}
+            if len(row_parents) == 1 and None not in row_parents:
+                row["parent"] = row_parents.pop()
+            else:
+                row["label"] += " (davon)"
 
 
 def _without_incomplete_ltm(rows: dict[str, dict], total: list[dict]) -> list[dict]:
@@ -1211,7 +1280,7 @@ def build_segments(
                 business[metric].extend(partition.values())
             hierarchy_mismatches = _validate_hierarchy(partition, total)
             if metric == "revenue":
-                _mark_subsets(partition, total, active_members)
+                _mark_subsets(partition, total, active_members, AXES[axis] == "region")
             _period_subtotals(partition, total, corporate)
             partition_corporate = corporate.copy()
             _without_unproven_quarters(partition, partition_corporate, derived_totals)
