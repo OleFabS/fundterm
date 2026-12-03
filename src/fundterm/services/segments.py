@@ -27,7 +27,27 @@ TITLES = {
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
     ("revenue", "region"): "Umsatz nach Region",
 }
-WARNING = "Die Summe der Zeilen weicht um mehr als 0,5 % vom Konzernwert ab."
+
+
+def _incomplete_breakdown_warning(mismatches: list[dict]) -> str | None:
+    labels = []
+    for value in sorted(mismatches, key=lambda value: (value["end"], value["period"])):
+        year = value["fiscal_year"]
+        end = datetime.fromisoformat(value["end"]).strftime("%d.%m.%Y")
+        if value["period"] == "ltm":
+            label = f"LTM bis {end}"
+        elif value["period"] == "annual":
+            label = f"GJ {year}" if year else f"GJ bis {end}"
+        elif year and value.get("fiscal_quarter"):
+            label = f"Q{value['fiscal_quarter']} {year}"
+        else:
+            label = f"Quartal bis {end}"
+        if label not in labels:
+            labels.append(label)
+    if not labels:
+        return None
+    periods = " und ".join(filter(None, (", ".join(labels[:-1]), labels[-1])))
+    return f"Die Firma berichtet für {periods} keine vollständige Aufteilung."
 
 
 def _segment_fact_rank(fact: dict) -> tuple:
@@ -1331,6 +1351,14 @@ def build_segments(
             rejected_bridge = any(
                 key in bridge_cells for key, _, explained in rejected_counts if not explained
             )
+            breakdown_warning = _incomplete_breakdown_warning([*mismatches, *hierarchy_mismatches])
+            warnings = [
+                "Mehr als 14 Member; Aufteilungen wurden nicht geprüft." if oversized else None,
+                "Segmentfakten in einer Periode mit abgeleiteter Überleitung verworfen."
+                if result and rejected_bridge
+                else None,
+                breakdown_warning,
+            ]
             blocks.append(
                 {
                     "tag": newest["tag"],
@@ -1344,15 +1372,7 @@ def build_segments(
                         "label": total_label,
                         "values": visible_total,
                     },
-                    "warning": "Mehr als 14 Member; Aufteilungen wurden nicht geprüft."
-                    if oversized
-                    else "Eine Oberzeile weicht von der Summe ihrer Unterzeilen ab."
-                    if hierarchy_mismatches
-                    else "Segmentfakten in einer Periode mit abgeleiteter Überleitung verworfen."
-                    if result and rejected_bridge
-                    else WARNING
-                    if mismatches
-                    else None,
+                    "warning": " ".join(warning for warning in warnings if warning) or None,
                     "mismatches": [*mismatches, *hierarchy_mismatches],
                     "rejected_facts": rejected_facts,
                 }

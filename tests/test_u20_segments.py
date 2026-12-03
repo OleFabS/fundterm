@@ -580,3 +580,34 @@ def test_geography_keeps_a_reported_unallocated_adjustment():
     assert rows["Customer credits"]["values"][0]["value"] == -5
     assert rows["Asia"]["parent"] == "us-gaap:NonUsMember"
     assert not block["warning"]
+
+
+def test_incomplete_breakdown_warning_names_affected_periods():
+    block = build_segments(
+        [
+            example_fact(label, amount, axis, start=start, end=end)
+            if end != "2026-12-31"
+            else example_fact(
+                label,
+                {"Total": 300, "Alpha": 175, "Beta": 125}[label],
+                axis,
+                start=start,
+                end=end,
+                form="10-K",
+            )
+            for start, end in [
+                ("2026-04-01", "2026-06-30"),
+                ("2026-07-01", "2026-09-30"),
+                ("2026-01-01", "2026-12-31"),
+            ]
+            for label, amount, axis in [
+                ("Total", 100, None),
+                ("Alpha", 50, PRODUCT),
+                ("Beta", 25, PRODUCT),
+            ]
+        ],
+        "1231",
+    )[0]
+    assert block["warning"] == (
+        "Die Firma berichtet für Q2 2026 und Q3 2026 keine vollständige Aufteilung."
+    )

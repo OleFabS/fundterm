@@ -14,6 +14,24 @@ const value: SegmentValue = {
 };
 
 describe("SEC segment tables", () => {
+  it("shows the SEC breakdown notice with its fiscal periods", () => {
+    const cache = new QueryClient();
+    const warning = "Die Firma berichtet für Q2 2026 und GJ 2026 keine vollständige Aufteilung.";
+    cache.setQueryData<Segments>(["segments", "EXAMPLE"], {
+      stale: false, fetched_at: 0,
+      blocks: [{
+        tag: value.tag, axis: value.axis!, fixed_axis: null, fixed_member: null,
+        title: "Umsatz nach Produkt/Plattform", warning, mismatches: [],
+        rows: [{ member: value.member, parent: null, label: "Example", values: [value] }],
+        total: { member: null, label: "Konzern gesamt", values: [] },
+      }],
+    });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={cache}><SegmentTables ticker="EXAMPLE" cik="0000000001" /></QueryClientProvider>,
+    );
+    expect(html).toContain(`<p class="notice">${warning}</p>`);
+  });
+
   it("renders nested rows, source facts and the reconciliation formula", () => {
     const cache = new QueryClient();
     cache.setQueryData<Segments>(["segments", "NVDA"], {
