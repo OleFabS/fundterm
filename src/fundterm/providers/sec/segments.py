@@ -23,7 +23,8 @@ AXES = {
     "ifrs-full:ProductsAndServicesAxis": "product",
     "ifrs-full:GeographicalAreasAxis": "region",
 }
-CONSOLIDATION = "srt:ConsolidationItemsAxis"
+CONSOLIDATION = {"srt:ConsolidationItemsAxis", "us-gaap:ConsolidationItemsAxis"}
+RECONCILIATION_MEMBERS = {"CorporateNonSegmentMember", "IntersegmentEliminationMember"}
 METRICS = {
     f"{namespace}:{tag}": concept.metric
     for concept in CONCEPTS
@@ -149,9 +150,12 @@ def member_label(member: str, axis: str, labels: dict[str, str]) -> str:
     )
 
 
-def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str, str], bool] | None:
+def _dimensions(
+    context: ET.Element, aliases: dict[str, str]
+) -> tuple[dict[str, str], bool, bool] | None:
     axes: dict[str, str] = {}
-    operating_segments = False
+    consolidation_member = None
+    consolidation_axis = None
 
     def qualify(value: str) -> str:
         prefix, _, local = value.strip().partition(":")
@@ -166,20 +170,22 @@ def _dimensions(context: ET.Element, aliases: dict[str, str]) -> tuple[dict[str,
                 member = qualify(node.text or "")
                 if node.tag != DIM + "explicitMember" or not member:
                     return None
-                if axis == CONSOLIDATION and member.endswith(":OperatingSegmentsMember"):
-                    operating_segments = True
+                if axis in CONSOLIDATION:
+                    consolidation_member = member
+                    consolidation_axis = axis
                     continue
-                if axis == CONSOLIDATION and member.split(":")[-1] in {
-                    "CorporateNonSegmentMember",
-                    "IntersegmentEliminationMember",
-                }:
-                    axis = "us-gaap:StatementBusinessSegmentsAxis"
                 if axis not in AXES or axis in axes:
                     return None
                 axes[axis] = member
-    return (
-        (axes, operating_segments) if len(axes) <= 2 and (axes or not operating_segments) else None
+    operating_segments = (consolidation_member or "").endswith(":OperatingSegmentsMember")
+    expanded = consolidation_axis == "us-gaap:ConsolidationItemsAxis" or bool(
+        axes and consolidation_member and not operating_segments
     )
+    if not axes and consolidation_member:
+        if consolidation_member.split(":")[-1] not in RECONCILIATION_MEMBERS:
+            return None
+        axes["us-gaap:StatementBusinessSegmentsAxis"] = consolidation_member
+    return (axes, operating_segments, expanded) if len(axes) <= 2 else None
 
 
 def _note_metric(text: str) -> str:
@@ -242,7 +248,7 @@ def parse_segments(
         "",
     )
     rejected_contexts: dict[str | None, tuple[str, str, dict[str, str], bool, str]] = {}
-    contexts: dict[str | None, tuple[str, str, dict[str, str], bool]] = {}
+    contexts: dict[str | None, tuple[str, str, dict[str, str], bool, bool]] = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
         start = context.findtext(f"{XBRL}period/{XBRL}startDate")
@@ -265,12 +271,10 @@ def parse_segments(
                     )
             axes = {axis: member for axis, member in members.items() if axis in AXES}
             extra = members.keys() - axes.keys()
-            consolidation = members.get(CONSOLIDATION) or members.get(
-                "us-gaap:ConsolidationItemsAxis", ""
-            )
+            consolidation = next((members[axis] for axis in sorted(CONSOLIDATION & extra)), "")
             operating = consolidation.endswith(":OperatingSegmentsMember")
             if axes:
-                if extra and extra <= {CONSOLIDATION, "us-gaap:ConsolidationItemsAxis"}:
+                if extra and extra <= CONSOLIDATION:
                     reason = {
                         "OperatingSegmentsMember": "operating_segments_axis",
                         "CorporateNonSegmentMember": "corporate_consolidation_axis",
@@ -408,7 +412,7 @@ def parse_segments(
             numeric_facts[key] = node
             duplicate = previous
         if rejected is not None and duplicate is not None and context_id in contexts:
-            record_rejection(duplicate, *contexts[context_id], "less_precise_or_duplicate")
+            record_rejection(duplicate, *contexts[context_id][:-1], "less_precise_or_duplicate")
 
     for node in numeric_facts.values():
         uri, _, local = node.tag.lstrip("{").partition("}")
@@ -423,7 +427,7 @@ def parse_segments(
             if invalid is not None:
                 record_rejection(node, *invalid)
             continue
-        start, end, axes, operating_segments = context_period
+        start, end, axes, operating_segments, expanded = context_period
         metric, metric_label = identify_metric(tag, unit, axes, operating_segments)
         if metric is None:
             continue
@@ -431,11 +435,11 @@ def parse_segments(
             reason = "missing_unit" if not unit else "missing_value"
             if node.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in {"true", "1"}:
                 reason = "nil_value"
-            record_rejection(node, *context_period, reason)
+            record_rejection(node, *context_period[:-1], reason)
             continue
         val = _fact_value(node)
         if val is None:
-            record_rejection(node, *context_period, "invalid_value")
+            record_rejection(node, *context_period[:-1], "invalid_value")
             continue
         fact = {
             "tag": tag,
@@ -465,6 +469,7 @@ def parse_segments(
                     **fact,
                     "axis": axis,
                     "operating_segments": operating_segments,
+                    "expanded_consolidation": expanded,
                     "member": member,
                     "label": member_label(member, axis, labels),
                     "parents": sorted(hierarchy.get((axis, member), ())),

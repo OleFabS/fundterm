@@ -205,12 +205,12 @@ def test_audit_prefers_newer_filing_when_both_values_are_reported():
 
 
 def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
-    _check_rejected_operating_income_fact("srt:ConsolidationItemsAxis", "consolidation_axis")
+    _check_rejected_operating_income_fact(None, "invalid_value")
 
 
 def test_unsupported_context_and_half_year_are_explained():
     _check_rejected_operating_income_fact("example:UnsupportedAxis", None)
-    _check_rejected_operating_income_fact("srt:ConsolidationItemsAxis", None, half_year=True)
+    _check_rejected_operating_income_fact("example:UnsupportedAxis", None, half_year=True)
 
 
 def _check_rejected_operating_income_fact(extra_axis, reason, *, half_year=False):
@@ -243,7 +243,7 @@ def _check_rejected_operating_income_fact(extra_axis, reason, *, half_year=False
             ET.SubElement(
                 segment, dimension, {"dimension": "us-gaap:StatementBusinessSegmentsAxis"}
             ).text = f"example:{member}"
-            if context_id == "gamma":
+            if context_id == "gamma" and extra_axis:
                 ET.SubElement(
                     segment, dimension, {"dimension": extra_axis}
                 ).text = "example:DetailMember"
@@ -254,7 +254,7 @@ def _check_rejected_operating_income_fact(extra_axis, reason, *, half_year=False
         ET.SubElement(period, xbrl + "endDate").text = "2025-03-31"
         ET.SubElement(
             root, gaap + "OperatingIncomeLoss", contextRef=context_id, unitRef="usd", decimals="0"
-        ).text = str(amount)
+        ).text = "invalid" if context_id == "gamma" and extra_axis is None else str(amount)
 
     rejected = []
     facts = parse_segments(

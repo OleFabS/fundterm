@@ -17,7 +17,7 @@ from fundterm.providers.sec.normalize import (
     normalize,
     period,
 )
-from fundterm.providers.sec.segments import AXES, parse_segments
+from fundterm.providers.sec.segments import AXES, RECONCILIATION_MEMBERS, parse_segments
 from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
@@ -348,16 +348,36 @@ def _latest_layout(members: dict[str, list[dict]], totals: list[dict]) -> dict[s
         newest = max(filings)
         current = filings[newest]
         total = consolidated.get(key)
-        if total is not None and not _close(sum(fact["val"] for fact in current.values()), total):
-            for rank in sorted(filings, reverse=True):
-                earlier = filings[rank]
-                if (
-                    current.keys() < earlier.keys()
-                    and all(fact["val"] == earlier[name]["val"] for name, fact in current.items())
-                    and _close(sum(fact["val"] for fact in earlier.values()), total)
-                ):
-                    newest = rank
-                    break
+        if total is not None:
+            reported = current
+            if any(fact.get("expanded_consolidation") for fact in current.values()):
+                reported = {
+                    name: fact
+                    for name, fact in current.items()
+                    if fact["member"].split(":")[-1] not in RECONCILIATION_MEMBERS
+                }
+            # A newly readable comparative can replace a named component with a
+            # consolidated adjustment. Keep the complete reported breakdown.
+            adjustment_only = bool(reported and reported != current)
+            if adjustment_only or not _close(sum(fact["val"] for fact in current.values()), total):
+                for rank in sorted(filings, reverse=True):
+                    earlier = filings[rank]
+                    if (
+                        reported.keys() < earlier.keys()
+                        and all(
+                            fact["val"] == earlier[name]["val"] for name, fact in reported.items()
+                        )
+                        and (
+                            not adjustment_only
+                            or not any(
+                                fact["member"].split(":")[-1] in RECONCILIATION_MEMBERS
+                                for fact in earlier.values()
+                            )
+                        )
+                        and _close(sum(fact["val"] for fact in earlier.values()), total)
+                    ):
+                        newest = rank
+                        break
         latest[key] = newest
 
     return {

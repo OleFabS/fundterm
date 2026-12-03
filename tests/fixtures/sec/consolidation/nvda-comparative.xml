@@ -1,0 +1,56 @@
+<ns0:xbrl xmlns:ns0="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2017-01-31" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:nvda="http://www.nvidia.com/20181028">
+  <ns0:context id="FD2018Q3QTD">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001045810</ns0:identifier>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-07-31</ns0:startDate>
+      <ns0:endDate>2017-10-29</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_CorporateNonSegmentMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001045810</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:ConsolidationItemsAxis">us-gaap:CorporateNonSegmentMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-07-31</ns0:startDate>
+      <ns0:endDate>2017-10-29</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_nvda_GpuMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001045810</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:GpuMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-07-31</ns0:startDate>
+      <ns0:endDate>2017-10-29</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:context id="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_nvda_TegraProcessorMember">
+    <ns0:entity>
+      <ns0:identifier scheme="http://www.sec.gov/CIK">0001045810</ns0:identifier>
+      <ns0:segment>
+        <xbrldi:explicitMember dimension="us-gaap:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">nvda:TegraProcessorMember</xbrldi:explicitMember>
+      </ns0:segment>
+    </ns0:entity>
+    <ns0:period>
+      <ns0:startDate>2017-07-31</ns0:startDate>
+      <ns0:endDate>2017-10-29</ns0:endDate>
+    </ns0:period>
+  </ns0:context>
+  <ns0:unit id="usd">
+    <ns0:measure>iso4217:USD</ns0:measure>
+  </ns0:unit>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q3QTD" decimals="-6" id="Fact-BA9243A474D35084A1BD8A2A9939E8E3" unitRef="usd">895000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_CorporateNonSegmentMember" decimals="-6" id="Fact-6930B6BDC1C25D70AECFCAA6FDDD43E4" unitRef="usd">-171000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_nvda_GpuMember" decimals="-6" id="Fact-F2C2140911805A93B69C8BE3823E193C" unitRef="usd">978000000</us-gaap:OperatingIncomeLoss>
+  <us-gaap:OperatingIncomeLoss contextRef="FD2018Q3QTD_us-gaap_ConsolidationItemsAxis_us-gaap_OperatingSegmentsMember_us-gaap_StatementBusinessSegmentsAxis_nvda_TegraProcessorMember" decimals="-6" id="Fact-4362352355EC54248BD2301E4B74C321" unitRef="usd">88000000</us-gaap:OperatingIncomeLoss>
+</ns0:xbrl>
