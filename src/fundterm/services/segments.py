@@ -616,6 +616,17 @@ def _validate_hierarchy(rows: dict[str, dict], total: list[dict]) -> list[dict]:
     return mismatches
 
 
+def _reported_layout_from_another_filing(parts: list[dict], total: dict) -> bool:
+    if len(parts) < 2 or total["derived"] or total["period"] == "ltm":
+        return False
+    sources = parts[0]["accessions"]
+    return (
+        len(sources) == 1
+        and sources != total["accessions"]
+        and all(part["accessions"] == sources and not part["derived"] for part in parts)
+    )
+
+
 def _reconcile(
     rows: dict[str, dict],
     total: list[dict],
@@ -642,13 +653,19 @@ def _reconcile(
     mismatches = []
     for value in total:
         key = _cell(value)
-        if not _complete(cells, value, covered[key]):
+        parts = cells.get(key, [])
+        if not parts:
             continue
-        parts = cells[key]
         summed = sum(part["value"] for part in parts)
         target = value["value"]
         adjustments = reported[key]
         adjustment_total = sum(part["value"] for part in adjustments)
+        reported_bridge = bool(adjustments) and _close(summed + adjustment_total, target)
+        if not (
+            _complete(cells, value, covered[key])
+            or (result and (reported_bridge or _reported_layout_from_another_filing(parts, value)))
+        ):
+            continue
         elimination = sum(
             part["value"]
             for part in adjustments

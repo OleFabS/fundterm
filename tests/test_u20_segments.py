@@ -384,3 +384,64 @@ def test_intc_result_subtotal_in_2022_reuses_the_reported_adjustments():
     adjustment = rows["reconciliation"][1]
     assert adjustment["value"] == -7_608_000_000
     assert not adjustment["derived"]
+
+
+def test_result_reconciles_to_company_total_from_another_filing():
+    facts = [
+        example_fact(
+            "Company",
+            400,
+            start="2024-01-01",
+            end="2024-12-31",
+            metric="operating_income",
+            metric_label="Betriebsergebnis",
+            tag="us-gaap:OperatingIncomeLoss",
+            form="10-K",
+        )
+    ]
+    for quarter, start, end in (
+        (1, "2024-01-01", "2024-03-31"),
+        (2, "2024-04-01", "2024-06-30"),
+    ):
+        for index, (label, amount, axis) in enumerate(
+            (
+                ("Company", 80, None),
+                ("Alpha", 25, BUSINESS),
+                ("Beta", 65, BUSINESS),
+                ("Gamma", 20, BUSINESS),
+            )
+        ):
+            if index == 3 and quarter == 1:
+                continue
+            accession = "company-comparative" if index == 0 else f"segments-{quarter}"
+            facts.append(
+                example_fact(
+                    label,
+                    amount,
+                    axis,
+                    start=start,
+                    end=end,
+                    metric="operating_income",
+                    metric_label="Betriebsergebnis",
+                    tag="us-gaap:OperatingIncomeLoss",
+                    accn=accession,
+                )
+            )
+    block = build_segments(facts, "1231")[0]
+    row = next(row for row in block["rows"] if row["member"] == "reconciliation")
+    first = next(value for value in row["values"] if value["end"] == "2024-03-31")
+    assert first["value"] == -10
+    assert first["derived"]
+    assert first["accessions"] == ["company-comparative", "segments-1"]
+
+
+def test_ba_result_q1_2016_reconciles_to_later_filing():
+    facts = period_filing("ba-segments", "0000012927-17-000024", "10-Q", "2017-04-26")
+    facts += period_filing("ba-later-layout", "0000012927-17-000073", "10-Q", "2017-10-25")
+    facts += period_filing("ba-consolidated", "0000012927-18-000007", "10-K", "2018-02-02")
+    block = next(b for b in build_segments(facts, "1231") if b["axis"] == BUSINESS)
+    row = next(r for r in block["rows"] if r["member"] == "reconciliation")
+    quarter = next(v for v in row["values"] if v["end"] == "2016-03-31")
+    assert quarter["value"] == -72_000_000
+    assert quarter["derived"]
+    assert quarter["accessions"] == ["0000012927-18-000007", "0000012927-17-000024"]
