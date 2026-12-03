@@ -30,6 +30,7 @@ export type FinancialValue = {
 export type SegmentValue = FinancialValue & {
   axis: string | null;
   member: string | null;
+  parent?: string | null;
   fixed_axis: string | null;
   fixed_member: string | null;
 };

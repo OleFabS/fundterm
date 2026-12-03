@@ -259,6 +259,63 @@ def _components(
                 yield parts
 
 
+def _period_subtotals(rows: dict[str, dict], total: list[dict], corporate: list[dict]) -> None:
+    roots: dict[tuple, dict[str, dict]] = defaultdict(dict)
+    for row in rows.values():
+        for value in row["values"]:
+            if _counts_toward_total(row, value):
+                roots[_cell(value)][row["member"]] = value
+    targets = {_cell(value): value["value"] for value in total}
+    adjustments: dict[tuple, float] = defaultdict(float)
+    for value in corporate:
+        adjustments[_cell(value)] += value["value"]
+
+    for key, values in roots.items():
+        if not 3 <= len(values) <= 14:
+            continue
+        amount = sum(value["value"] for value in values.values())
+        target = targets.get(key)
+        if target is not None and _close(amount, target):
+            continue
+        relations = []
+        for parent, value in values.items():
+            subtotal = value["value"]
+            if not subtotal:
+                continue
+            same_filing = [
+                member
+                for member, part in values.items()
+                if member != parent and part["value"] and part["accessions"] == value["accessions"]
+            ]
+            # A matching sum can be coincidental. Prefer a relationship that
+            # explains the company total or a reported reconciliation.
+            if target is not None:
+                before = amount - target
+                after = before - subtotal
+                if min(abs(after), abs(after + adjustments[key])) >= min(
+                    abs(before), abs(before + adjustments[key])
+                ):
+                    continue
+            elif len(same_filing) != len(values) - 1:
+                continue
+            matching = [
+                members
+                for size in range(2, len(same_filing) + 1)
+                for members in combinations(same_filing, size)
+                if sum(values[member]["value"] for member in members) == subtotal
+            ]
+            if len(matching) == 1 and (target is not None or len(matching[0]) == len(values) - 1):
+                relations.append((parent, matching[0]))
+        for parent, children in relations:
+            group = {parent, *children}
+            if any(
+                group.intersection({other, *parts}) for other, parts in relations if parent != other
+            ):
+                continue
+            for child in children:
+                values[child]["parent"] = parent
+
+
 def _partitions(
     members: dict[str, list[dict]],
     filings: dict[str, dict[str, dict[tuple, float]]],
@@ -1064,6 +1121,7 @@ def build_segments(
             hierarchy_mismatches = _validate_hierarchy(partition, total)
             if metric == "revenue":
                 _mark_subsets(partition, total, active_members)
+            _period_subtotals(partition, total, corporate)
             partition_corporate = corporate.copy()
             _without_unproven_quarters(partition, partition_corporate, derived_totals)
             total = _without_incomplete_ltm(partition, total)

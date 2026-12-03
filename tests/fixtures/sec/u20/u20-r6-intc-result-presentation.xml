@@ -1,0 +1,11 @@
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd">
+  <link:presentationLink xlink:role="http://www.intel.com/role/OperatingSegmentsFinancialInformationbySegmentDetails" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="loc_intc_ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember_a5bf1bd1-bfbd-4423-b900-06d5e2f8cddc" xlink:href="intc-20241228.xsd#intc_ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember"/>
+    <link:loc xlink:type="locator" xlink:label="loc_intc_ClientComputingGroupMember_d2997ae4-775b-47e3-b5b7-3c081cf70cf9" xlink:href="intc-20241228.xsd#intc_ClientComputingGroupMember"/>
+    <link:presentationArc order="1" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="loc_intc_ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember_a5bf1bd1-bfbd-4423-b900-06d5e2f8cddc" xlink:to="loc_intc_ClientComputingGroupMember_d2997ae4-775b-47e3-b5b7-3c081cf70cf9" xlink:type="arc" preferredLabel="http://www.xbrl.org/2003/role/terseLabel"/>
+    <link:loc xlink:type="locator" xlink:label="loc_intc_DatacenterAndAIMember_3715986e-00de-44cb-84c7-4f89ed5d3aad" xlink:href="intc-20241228.xsd#intc_DatacenterAndAIMember"/>
+    <link:presentationArc order="2" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="loc_intc_ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember_a5bf1bd1-bfbd-4423-b900-06d5e2f8cddc" xlink:to="loc_intc_DatacenterAndAIMember_3715986e-00de-44cb-84c7-4f89ed5d3aad" xlink:type="arc" preferredLabel="http://www.xbrl.org/2003/role/terseLabel"/>
+    <link:loc xlink:type="locator" xlink:label="loc_intc_NetworkAndEdgeMember_571284dc-e6a7-463e-af2c-d94e701acc46" xlink:href="intc-20241228.xsd#intc_NetworkAndEdgeMember"/>
+    <link:presentationArc order="3" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="loc_intc_ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember_a5bf1bd1-bfbd-4423-b900-06d5e2f8cddc" xlink:to="loc_intc_NetworkAndEdgeMember_571284dc-e6a7-463e-af2c-d94e701acc46" xlink:type="arc" preferredLabel="http://www.xbrl.org/2003/role/terseLabel"/>
+  </link:presentationLink>
+</link:linkbase>

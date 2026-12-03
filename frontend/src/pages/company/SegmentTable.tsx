@@ -39,6 +39,7 @@ function SegmentTable({ block, cadence, cik, latest }: {
   const allRows = block.total.values.length ? [...block.rows, block.total] : block.rows;
   const columns = new Map<string, SegmentValue>();
   const depths = new Map<string, number>();
+  const memberLabels = new Map(block.rows.map(row => [row.member, row.label]));
   for (const row of block.rows) {
     if (row.member) depths.set(row.member, row.parent ? (depths.get(row.parent) ?? 0) + 1 : 0);
   }
@@ -75,9 +76,11 @@ function SegmentTable({ block, cadence, cik, latest }: {
             } : undefined}>{row.label} <small>{unit}</small></th>
             {ordered.map(([key]) => {
               const value = cells.get(key);
+                    const parent = value?.parent === undefined ? row.parent : value.parent;
               const detail = value && <>
                 {value.axis && <div>Achse: {value.axis}</div>}
                 {value.member && <div>Member: {value.member}</div>}
+                      {parent && <div>Unterzeile von {memberLabels.get(parent) ?? parent}</div>}
                 {value.fixed_member && <div>{value.fixed_axis}: {value.fixed_member}</div>}
                 {value.accessions.filter(Boolean).map(accession =>
                   <div key={accession}><a target="_blank" rel="noreferrer" href={

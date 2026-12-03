@@ -336,3 +336,51 @@ def test_aapl_product_rollup_counts_children_in_2016():
         v["value"] for row, v in rows.values() if v.get("parent", row["parent"]) is None
     ) == (215_639_000_000)
     assert not block["mismatches"]
+
+
+def test_result_subtotal_counts_once_only_in_periods_where_it_matches():
+    facts = []
+    for year, group in ((2024, 70), (2025, 58)):
+        dates = {"start": f"{year}-01-01", "end": f"{year}-12-31"}
+        total = 68 if year == 2024 else 126
+        for label, amount, axis in (
+            ("Company", total, None),
+            ("Group", group, BUSINESS),
+            ("Alpha", 90, BUSINESS),
+            ("Beta", -20, BUSINESS),
+        ):
+            facts.append(
+                example_fact(
+                    label,
+                    amount,
+                    axis,
+                    metric="operating_income",
+                    metric_label="Betriebsergebnis",
+                    tag="us-gaap:OperatingIncomeLoss",
+                    **dates,
+                )
+            )
+    block = build_segments(facts, "1231")[0]
+    rows = {r["label"]: r for r in block["rows"]}
+    assert {
+        v["end"]: v.get("parent", rows["Alpha"]["parent"]) for v in rows["Alpha"]["values"]
+    } == {"2024-12-31": rows["Group"]["member"], "2025-12-31": None}
+    assert [v["value"] for v in rows["Überleitung"]["values"]] == [-2, -2]
+
+
+def test_intc_result_subtotal_in_2022_reuses_the_reported_adjustments():
+    facts = period_filing("intc-result", "0000050863-25-000009", "10-K", "2025-01-31")
+    block = next(b for b in build_segments(facts, "1228") if b["axis"] == BUSINESS)
+    rows = {
+        row["member"]: (row, value)
+        for row in block["rows"]
+        for value in row["values"]
+        if value["end"] == "2022-12-31" and value["period"] == "annual"
+    }
+    parent = "intc:ClientComputingGroupDatacenterAndAIAndNetworkAndEdgeMember"
+    for member in ("ClientComputingGroup", "DatacenterAndAI", "NetworkAndEdge"):
+        assert rows[f"intc:{member}Member"][1]["parent"] == parent
+    assert rows[parent][1]["value"] == 13_937_000_000
+    adjustment = rows["reconciliation"][1]
+    assert adjustment["value"] == -7_608_000_000
+    assert not adjustment["derived"]
