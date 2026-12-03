@@ -445,3 +445,46 @@ def test_ba_result_q1_2016_reconciles_to_later_filing():
     assert quarter["value"] == -72_000_000
     assert quarter["derived"]
     assert quarter["accessions"] == ["0000012927-18-000007", "0000012927-17-000024"]
+
+
+def test_fixed_member_rejects_another_members_total():
+    region = "srt:StatementGeographicalAxis"
+    fixed = {
+        "fixed_axis": PRODUCT,
+        "fixed_member": "example:SubscriptionMember",
+        "fixed_label": "Subscription",
+    }
+    block = next(
+        block
+        for block in build_segments(
+            [
+                example_fact("Total", 180),
+                example_fact("Subscription", 120, PRODUCT, member="example:UnrelatedMember"),
+                example_fact("North", 60, region, **fixed),
+                example_fact("South", 40, region, **fixed),
+            ]
+        )
+        if block["fixed_member"]
+    )
+    assert block["total"]["values"] == []
+    assert not block["mismatches"]
+
+
+def test_u20_r8_fixed_xom_keeps_the_chemical_scope():
+    fixture = Path(__file__).parent / "fixtures/sec/u20/u20-r8-fixed-xom.xml"
+    raw = parse_segments(
+        fixture.read_text(),
+        {"accessionNumber": "0000034088-26-000093", "form": "10-Q", "filingDate": "2026-08-03"},
+        include_totals=True,
+    )
+    block = next(
+        block
+        for block in build_segments(raw)
+        if block["fixed_member"] == "xom:ChemicalProductsMember"
+    )
+    assert sorted(value["value"] for row in block["rows"] for value in row["values"]) == [
+        4_560_000_000,
+        5_515_000_000,
+    ]
+    assert block["total"]["values"] == []
+    assert not block["mismatches"]

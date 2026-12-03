@@ -882,6 +882,52 @@ def _complete_geography(groups: dict, totals: list[dict]) -> None:
                     break
 
 
+def _complete_fixed_product_rows(groups: dict) -> None:
+    for (metric, axis, fixed_axis, fixed), members in groups.items():
+        if not fixed or metric != "revenue" or AXES[axis] != "product":
+            continue
+        direct = list(
+            chain.from_iterable(groups.get((metric, fixed_axis, None, None), {}).values())
+        )
+        peers = [
+            fact
+            for (other_metric, other_axis, other_fixed_axis, other_fixed), other in groups.items()
+            if (other_metric, other_axis, other_fixed_axis) == (metric, axis, fixed_axis)
+            and other_fixed
+            and other_fixed != fixed
+            for fact in chain.from_iterable(other.values())
+            if fact["member"] == fact["fixed_member"]
+        ]
+        if not peers:
+            continue
+        parts: dict[tuple, dict[str, dict]] = defaultdict(dict)
+        for fact in sorted(chain.from_iterable(members.values()), key=_segment_fact_rank):
+            parts[fact["fixed_member"], fact["accn"], fact["unit"], fact["start"], fact["end"]][
+                _name(fact["label"])
+            ] = fact
+        additions: dict[str, list[dict]] = defaultdict(list)
+        for target in direct:
+            key = target["accn"], target["unit"], target["start"], target["end"]
+            reported = parts.get((target["member"], *key), {})
+            if not reported:
+                continue
+            subtotal = sum(part["val"] for part in reported.values())
+            if _close(subtotal, target["val"]):
+                continue
+            candidates = [
+                peer
+                for peer in peers
+                if (peer["accn"], peer["unit"], peer["start"], peer["end"]) == key
+                and _name(peer["label"]) not in reported
+                and _close(subtotal + peer["val"], target["val"])
+            ]
+            if len(candidates) == 1:
+                peer = candidates[0]
+                additions[_name(peer["label"])].append(peer)
+        for name, additions_for_row in additions.items():
+            members.setdefault(name, []).extend(additions_for_row)
+
+
 def build_segments(
     facts: list[dict], fiscal_year_end: str = "", *, rejected: list[dict] | None = None
 ) -> list[dict]:
@@ -941,6 +987,12 @@ def build_segments(
             fixed = _name(fact["fixed_label"]) if fact["fixed_member"] else None
             groups[metric, axis, fact["fixed_axis"], fixed][_name(fact["label"])].append(fact)
     _complete_geography(groups, totals["revenue"])
+    fixed_scopes = {
+        key: {fact["fixed_member"] for fact in chain.from_iterable(members.values())}
+        for key, members in groups.items()
+        if key[-1]
+    }
+    _complete_fixed_product_rows(groups)
     anchors = sorted(
         {
             (fact["start"], fact["end"])
@@ -964,7 +1016,15 @@ def build_segments(
             if AXES[axis] != "region"
             else raw_members
         )
-        newest = max(chain.from_iterable(members.values()), key=filing_rank)
+        scope = fixed_scopes.get((metric, axis, fixed_axis, fixed))
+        newest = max(
+            (
+                fact
+                for fact in chain.from_iterable(members.values())
+                if not scope or fact["fixed_member"] in scope
+            ),
+            key=filing_rank,
+        )
         title = TITLES.get((metric, AXES[axis]))
         result = metric != "revenue" and AXES[axis] == "business"
         if title is None:
@@ -990,11 +1050,12 @@ def build_segments(
         total_label = "Konzern gesamt"
         if fixed:
             fixed_groups = groups.get((metric, fixed_axis, None, None), {})
+            fixed_members = scope or set()
             fixed_facts = [
                 fact
                 for series in fixed_groups.values()
                 for fact in series
-                if _name(fact["label"]) == fixed or fact["member"] == newest["fixed_member"]
+                if fact["member"] in fixed_members
             ]
             fixed_total = _without_imprecise_q4(
                 _series(fixed_facts, fiscal_year_end, anchors), consolidated_cells
@@ -1003,6 +1064,11 @@ def build_segments(
                 name: {_cell(value): value for value in _series(series, fiscal_year_end, anchors)}
                 for name, series in fixed_groups.items()
                 if name != fixed
+                and all(
+                    fact["member"] not in fixed_members
+                    and fact["member"].split(":")[-1] not in RECONCILIATION_MEMBERS
+                    for fact in series
+                )
             }
             product_members = set(by_member)
             for (other_metric, other_axis, _, other_fixed), other in groups.items():
@@ -1016,7 +1082,15 @@ def build_segments(
                     aliases = [member for member in product_members if name.endswith(member)]
                     if len(aliases) > 1 or (not aliases and product_members):
                         continue
-                    series = _series(other[name], fiscal_year_end, anchors)
+                    series = _series(
+                        [
+                            fact
+                            for fact in other[name]
+                            if fact["member"].split(":")[-1] not in RECONCILIATION_MEMBERS
+                        ],
+                        fiscal_year_end,
+                        anchors,
+                    )
                     if not series or all(
                         total_by_cell.get(_cell(part)) == part["value"] for part in series
                     ):
