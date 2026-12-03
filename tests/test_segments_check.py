@@ -1,11 +1,12 @@
 import sys
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
 
-from segments_check import inspect_block, summarize  # noqa: E402
+from segments_check import count_blocks, inspect_block, summarize  # noqa: E402
 
 
 def test_audit_finds_overlapping_layout_bad_parent_and_total_only_column():
@@ -201,3 +202,57 @@ def test_audit_prefers_newer_filing_when_both_values_are_reported():
         ],
     )
     assert inspect_block(block) == []
+
+
+def test_rejected_operating_income_fact_is_not_hidden_by_the_bridge():
+    from fundterm.providers.sec.segments import parse_segments
+    from fundterm.services.segments import build_segments
+
+    xbrl = "{http://www.xbrl.org/2003/instance}"
+    dimension = "{http://xbrl.org/2006/xbrldi}explicitMember"
+    gaap = "{http://fasb.org/us-gaap/2025}"
+    root = ET.Element(
+        xbrl + "xbrl",
+        {"xmlns:us-gaap": gaap[1:-1], "xmlns:example": "http://example.test/2025"},
+    )
+    unit = ET.SubElement(root, xbrl + "unit", id="usd")
+    ET.SubElement(unit, xbrl + "measure").text = "iso4217:USD"
+    for context_id, member, amount in (
+        ("total", None, 100),
+        ("alpha", "AlphaMember", 40),
+        ("beta", "BetaMember", 30),
+        ("gamma", "GammaMember", 15),
+    ):
+        context = ET.SubElement(root, xbrl + "context", id=context_id)
+        entity = ET.SubElement(context, xbrl + "entity")
+        if member:
+            segment = ET.SubElement(entity, xbrl + "segment")
+            ET.SubElement(
+                segment, dimension, {"dimension": "us-gaap:StatementBusinessSegmentsAxis"}
+            ).text = f"example:{member}"
+            if context_id == "gamma":
+                ET.SubElement(
+                    segment, dimension, {"dimension": "example:UnsupportedAxis"}
+                ).text = "example:DetailMember"
+        period = ET.SubElement(context, xbrl + "period")
+        ET.SubElement(period, xbrl + "startDate").text = "2025-01-01"
+        ET.SubElement(period, xbrl + "endDate").text = "2025-03-31"
+        ET.SubElement(
+            root, gaap + "OperatingIncomeLoss", contextRef=context_id, unitRef="usd", decimals="0"
+        ).text = str(amount)
+
+    rejected = []
+    facts = parse_segments(
+        ET.tostring(root, encoding="unicode"),
+        {"accessionNumber": "synthetic", "form": "10-Q", "filingDate": "2025-05-01"},
+        include_totals=True,
+        rejected=rejected,
+    )
+    [block] = build_segments(facts, "1231", rejected=rejected)
+    assert block["warning"]
+    findings = inspect_block(block)
+    [finding] = [finding for finding in findings if finding["kind"] == "rejected_fact"]
+    assert finding["period"] == ("USD", "quarter", "2025-03-31")
+    assert finding["reason"] == "unsupported_dimensions"
+    assert finding["count"] == 1
+    assert count_blocks([{"warning": False, "findings": [finding]}])["silently_wrong"] == 1

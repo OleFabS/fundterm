@@ -757,7 +757,20 @@ def _complete_geography(groups: dict, totals: list[dict]) -> None:
                     break
 
 
-def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
+def build_segments(
+    facts: list[dict], fiscal_year_end: str = "", *, rejected: list[dict] | None = None
+) -> list[dict]:
+    rejected_by_group: dict[tuple, Counter[tuple[tuple, str]]] = defaultdict(Counter)
+    for fact in rejected or ():
+        key = fact["unit"], period(fact), fact["start"], fact["end"]
+        fixed_label = fact["fixed_label"]
+        group = (
+            fact["metric"],
+            fact["axis"],
+            fact["fixed_axis"],
+            (_name(fixed_label) if fixed_label else None),
+        )
+        rejected_by_group[group][key, fact["reason"]] += 1
     totals: dict[str, list[dict]] = defaultdict(list)
     groups: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for fact in facts:
@@ -992,6 +1005,22 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                 _cell(value) for row in partition.values() for value in row["values"]
             }
             visible_total = [value for value in total if _cell(value) in visible_periods]
+            rejected_counts = rejected_by_group[metric, axis, fixed_axis, fixed]
+            rejected_facts = [
+                {
+                    "unit": key[0],
+                    "period": key[1],
+                    "start": key[2],
+                    "end": key[3],
+                    "reason": reason,
+                    "count": count,
+                }
+                for (key, reason), count in sorted(
+                    rejected_counts.items(), key=lambda item: str(item[0])
+                )
+            ]
+            bridge_cells = {_cell(value) for value in bridge}
+            rejected_bridge = any(key in bridge_cells for key, _ in rejected_counts)
             blocks.append(
                 {
                     "tag": newest["tag"],
@@ -1009,10 +1038,13 @@ def build_segments(facts: list[dict], fiscal_year_end: str = "") -> list[dict]:
                     if oversized
                     else "Eine Oberzeile weicht von der Summe ihrer Unterzeilen ab."
                     if hierarchy_mismatches
+                    else "Segmentfakten in einer Periode mit abgeleiteter Überleitung verworfen."
+                    if result and rejected_bridge
                     else WARNING
                     if mismatches
                     else None,
                     "mismatches": [*mismatches, *hierarchy_mismatches],
+                    "rejected_facts": rejected_facts,
                 }
             )
     order = (*TITLES.values(), "Umsatz nach Land", "Betriebsergebnis nach Segment")
@@ -1050,6 +1082,7 @@ async def company_segments(
                 day=min(today.day, 28) if today.month == 2 and today.day == 29 else today.day,
             )
             facts = []
+            rejected: list[dict] = []
             seen = set()
             for filing in issuer["filings"]:
                 accn = filing["accessionNumber"]
@@ -1080,7 +1113,13 @@ async def company_segments(
                 if xml:
                     facts.extend(
                         await asyncio.to_thread(
-                            parse_segments, xml, filing, labels, presentation, include_totals=True
+                            parse_segments,
+                            xml,
+                            filing,
+                            labels,
+                            presentation,
+                            include_totals=True,
+                            rejected=rejected,
                         )
                     )
             if audit is not None:
@@ -1103,7 +1142,10 @@ async def company_segments(
                     for metric, series in consolidated.items()
                 }
             blocks = await asyncio.to_thread(
-                build_segments, facts, issuer.get("fiscal_year_end") or ""
+                build_segments,
+                facts,
+                issuer.get("fiscal_year_end") or "",
+                rejected=rejected,
             )
         except (SecError, ParseError) as error:
             if cached is not None:

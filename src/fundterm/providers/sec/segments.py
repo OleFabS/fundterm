@@ -201,6 +201,7 @@ def parse_segments(
     presentation_xml: str | None = None,
     *,
     include_totals: bool = False,
+    rejected: list[dict] | None = None,
 ) -> list[dict]:
     parser = ET.iterparse(StringIO(xml), events=("start-ns",))
     prefixes = {}
@@ -224,6 +225,7 @@ def parse_segments(
         ),
         "",
     )
+    rejected_contexts: dict[str | None, tuple[str, str, dict[str, str]]] = {}
     contexts: dict[str | None, tuple[str, str, dict[str, str], bool]] = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
@@ -231,12 +233,29 @@ def parse_segments(
         end = context.findtext(f"{XBRL}period/{XBRL}endDate")
         if dimensions is not None and start and end:
             contexts[context.get("id")] = (start, end, *dimensions)
+        elif rejected is not None and end and start:
+            allowed_axes = {}
+            for node in context.iter():
+                prefix, _, local = node.get("dimension", "").partition(":")
+                axis = f"{aliases.get(prefix, prefix)}:{local}"
+                if axis in AXES:
+                    member_prefix, _, member_local = (node.text or "").strip().partition(":")
+                    allowed_axes[axis] = (
+                        f"{aliases.get(member_prefix, member_prefix)}:{member_local}"
+                        if member_local
+                        else ""
+                    )
+            if allowed_axes:
+                rejected_contexts[context.get("id")] = start, end, allowed_axes
     units = {unit.get("id"): unit_name(unit) for unit in root.findall(XBRL + "unit")}
     rows = []
     singles: dict[tuple[str, str], set[str]] = defaultdict(set)
     numeric_facts: dict[tuple, ET.Element] = {}
     for node in root:
-        if node.get("contextRef") not in contexts or node.get("unitRef") not in units:
+        context_id = node.get("contextRef")
+        if context_id not in contexts and context_id not in rejected_contexts:
+            continue
+        if rejected is None and node.get("unitRef") not in units:
             continue
         key = node.tag, node.get("contextRef"), node.get("unitRef")
         previous = numeric_facts.get(key)
@@ -244,14 +263,65 @@ def parse_segments(
             previous.get("decimals")
         ):
             numeric_facts[key] = node
+
+    def record_rejection(
+        tag: str,
+        unit: str | None,
+        start: str,
+        end: str,
+        axes: dict[str, str],
+        reason: str,
+    ) -> None:
+        if rejected is None:
+            return
+        for axis in sorted(axes):
+            metric = METRICS.get(tag)
+            if tag in LEASE_REVENUE_TAGS and AXES[axis] == "product":
+                metric = "revenue"
+            table_label = metric_labels.get(tag, "") if AXES[axis] == "business" else ""
+            if "ebitda" in table_label.casefold():
+                metric = "adjusted ebitda" if "adjusted" in table_label.casefold() else "ebitda"
+            if metric:
+                fixed_axis, fixed_member = (
+                    next(
+                        ((other, value) for other, value in axes.items() if other != axis),
+                        (None, None),
+                    )
+                    if len(axes) == 2
+                    else (None, None)
+                )
+                rejected.append(
+                    {
+                        "metric": metric,
+                        "axis": axis,
+                        "fixed_axis": fixed_axis if fixed_member else None,
+                        "fixed_label": member_label(fixed_member, fixed_axis, labels)
+                        if fixed_member and fixed_axis
+                        else None,
+                        "unit": unit,
+                        "start": start,
+                        "end": end,
+                        "reason": reason,
+                    }
+                )
+
     for node in numeric_facts.values():
         uri, _, local = node.tag.lstrip("{").partition("}")
         prefix = taxonomy(uri) or prefixes.get(uri)
         context_period = contexts.get(node.get("contextRef"))
         unit = units.get(node.get("unitRef"))
-        if not prefix or not context_period or not unit or node.text is None:
+        if not prefix:
             continue
         tag = f"{prefix}:{local}"
+        if context_period is None:
+            invalid = rejected_contexts.get(node.get("contextRef"))
+            if invalid is not None:
+                record_rejection(tag, unit, *invalid, "unsupported_dimensions")
+            continue
+        if not unit or node.text is None:
+            start, end, axes, _ = context_period
+            record_rejection(tag, unit, start, end, axes, "missing_unit_or_value")
+            continue
         start, end, axes, operating_segments = context_period
         metric = METRICS.get(tag)
         if tag in LEASE_REVENUE_TAGS and {AXES[axis] for axis in axes} == {"product"}:

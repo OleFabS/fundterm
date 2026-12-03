@@ -56,6 +56,9 @@ def inspect_block(block, consolidated=()):
     def report(kind, key=None, difference=None, **details):
         findings.append(dict(kind=kind, period=key, difference=difference, **details))
 
+    for fact in block.get("rejected_facts", ()):
+        report("rejected_fact", cell(fact), reason=fact["reason"], count=fact["count"])
+
     if block["warning"]:
         if block["mismatches"]:
             for value in block["mismatches"]:
