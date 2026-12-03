@@ -280,18 +280,18 @@ def test_segment_route_refreshes_older_cache_format(fixture_client):
     assert response.json()["blocks"] == []
 
 
-def test_segment_route_refreshes_version_nine_for_newco(fixture_client):
+def test_segment_route_refreshes_version_ten_for_newco(fixture_client):
     client, _, state = fixture_client
     repo = client.app.state.company_service.repo
     repo.put(
         "segments",
         NEWCO.zfill(10),
-        {"version": 9, "blocks": ["obsolete-segment-audit"]},
+        {"version": 10, "blocks": ["obsolete-segment-audit"]},
         "SEC",
         now=state["now"],
     )
 
     response = client.get("/api/company/NEWC/segments")
     assert response.status_code == 200
-    assert response.json()["version"] == 10
+    assert response.json()["version"] == 11
     assert response.json()["blocks"] == []
