@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 from html import unescape
 from io import StringIO
+from itertools import combinations
 from math import isfinite
 from typing import cast
 from xml.etree import ElementTree as ET
@@ -323,6 +324,180 @@ def read_geographic_adjustments(root: ET.Element, facts: list[dict]) -> list[dic
     return list(adjustments.values())
 
 
+def _revenue_columns(root: ET.Element) -> list[tuple[str, list[tuple[str, int]]]]:
+    columns = []
+    for node in root:
+        if not node.tag.endswith(
+            ("DisaggregationOfRevenueTableTextBlock", "SegmentReportingDisclosureTextBlock")
+        ):
+            continue
+        try:
+            note = ET.fromstring("<note>" + (node.text or "") + "</note>")
+        except ET.ParseError:
+            continue
+        for table in note.iter("table"):
+            cells = [
+                [
+                    value
+                    for cell in row
+                    if (value := " ".join(" ".join(cell.itertext()).split())) and value != "$"
+                ]
+                for row in table.iter("tr")
+            ]
+            for index, heading in enumerate(cells):
+                if not heading or not all(re.search(r"\b20\d{2}$", cell) for cell in heading[1:]):
+                    continue
+                years = heading if re.fullmatch(r"20\d{2}", heading[0]) else heading[1:]
+                if not years:
+                    continue
+                for column, year in enumerate(years):
+                    values = []
+                    for row in cells[index + 1 :]:
+                        if len(row) not in {len(years), len(years) + 1}:
+                            continue
+                        label = row[0] if len(row) > len(years) else ""
+                        numbers = [_table_amount(cell) for cell in row[-len(years) :]]
+                        amount_in_column = numbers[column]
+                        if amount_in_column is not None and all(
+                            amount is not None or raw in {"—", "–", "-"}
+                            for amount, raw in zip(numbers, row[-len(years) :], strict=True)
+                        ):
+                            values.append((label, amount_in_column))
+                    if values:
+                        columns.append((year[-4:], values))
+                break
+    return columns
+
+
+def _product_roots(rows: dict[str, dict]) -> list[dict]:
+    if len(rows) > 14:
+        return []
+    children: set[str] = set()
+    for member, fact in rows.items():
+        others = [
+            name for name, row in rows.items() if name != member and 0 < row["val"] < fact["val"]
+        ]
+        for size in range(2, len(others) + 1):
+            matches = [
+                group
+                for group in combinations(others, size)
+                if sum(rows[name]["val"] for name in group) == fact["val"]
+            ]
+            if len(matches) == 1:
+                children.update(matches[0])
+                break
+    return [fact for member, fact in rows.items() if member not in children]
+
+
+def _supplement_label(
+    columns: list[tuple[str, list[tuple[str, int]]]],
+    end: str,
+    amounts: list[int],
+    missing: int,
+    total: int,
+) -> str | None:
+    labels = set()
+    for year, column in columns:
+        if year != end[:4]:
+            continue
+        for scale in (1, 1_000, 1_000_000, 1_000_000_000):
+            values = [value * scale for _, value in column]
+            if not all(amount in values for amount in amounts):
+                continue
+            if not any(
+                re.search(r"\btotal\b", label, re.I) and val * scale == total
+                for label, val in column
+            ):
+                continue
+            matches = [
+                label
+                for label, val in column
+                if label and not re.search(r"\btotal\b", label, re.I) and val * scale == missing
+            ]
+            if len(matches) == 1:
+                labels.add(matches[0])
+    return next(iter(labels)) if len(labels) == 1 else None
+
+
+def _product_supplements(root: ET.Element, facts: list[dict]) -> list[dict]:
+    periods: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
+    for fact in facts:
+        if fact["metric"] == "revenue":
+            periods[fact["unit"], fact["start"], fact["end"]].append(fact)
+    columns = None
+    supplements = []
+    for (_, _, end), same_period in periods.items():
+        rows: dict[tuple[str, str | None, str | None], dict[str, dict]] = defaultdict(dict)
+        for fact in sorted(same_period, key=lambda value: precision(value.get("decimals"))):
+            if AXES.get(fact["axis"]) == "product":
+                rows[fact["axis"], fact["fixed_axis"], fact["fixed_member"]][fact["member"]] = fact
+        company = {fact["val"] for fact in same_period if fact["axis"] is None}
+        if len(company) != 1:
+            continue
+        consolidated = next(iter(company))
+        for (axis, fixed_axis, fixed), members in rows.items():
+            top = _product_roots(members)
+            if not top:
+                continue
+            tags = {fact["tag"] for fact in top}
+            amounts = [fact["val"] for fact in top]
+            if fixed and fixed_axis and AXES.get(fixed_axis) == "business":
+                scoped = [
+                    fact
+                    for fact in same_period
+                    if fact["axis"] == fixed_axis
+                    and not fact["fixed_axis"]
+                    and fact["member"] == fixed
+                ]
+                scope = {fact["val"] for fact in scoped if fact["tag"] not in tags}
+                candidates = [(fact, None, None) for fact in scoped if fact["tag"] in tags]
+                if len(scope) != 1:
+                    continue
+                target = next(iter(scope))
+            elif not fixed:
+                target = consolidated
+                candidates = [
+                    (fact, fact["fixed_member"], fact["fixed_label"])
+                    for fact in same_period
+                    if fact["axis"] == axis
+                    and AXES.get(fact["fixed_axis"]) == "business"
+                    and fact["member"] in members
+                    and fact["fixed_member"] not in members
+                    and fact["tag"] == members[fact["member"]]["tag"]
+                ]
+            else:
+                continue
+            missing = target - sum(amounts)
+            if missing <= 0 or missing in amounts:
+                continue
+            matching = {
+                (member, label): fact
+                for fact, member, label in candidates
+                if fact["val"] == missing
+            }
+            if len(matching) != 1:
+                continue
+            if columns is None:
+                columns = _revenue_columns(root)
+            label = _supplement_label(columns, end, amounts, missing, consolidated)
+            if label is None:
+                continue
+            (member, display), fact = next(iter(matching.items()))
+            supplements.append(
+                {
+                    **fact,
+                    "axis": axis,
+                    "member": member or f"disclosure:{fact['member']}:{label.casefold()}",
+                    "label": display or label,
+                    "parents": [],
+                    "fixed_axis": fixed_axis,
+                    "fixed_member": fixed,
+                    "fixed_label": top[0]["fixed_label"],
+                }
+            )
+    return supplements
+
+
 def parse_segments(
     xml: str,
     filing: dict,
@@ -588,6 +763,7 @@ def parse_segments(
                 }
             )
     if include_totals:
+        rows.extend(_product_supplements(root, rows))
         rows.extend(read_geographic_adjustments(root, rows))
     return [
         row

@@ -611,3 +611,62 @@ def test_incomplete_breakdown_warning_names_affected_periods():
     assert block["warning"] == (
         "Die Firma berichtet für Q2 2026 und Q3 2026 keine vollständige Aufteilung."
     )
+
+
+def test_newco_adds_only_a_supplement_reported_in_the_same_revenue_table():
+    filing = {"accessionNumber": "newco", "form": "10-K", "filingDate": "2027-01-31"}
+    instance = """<xbrl xmlns="http://www.xbrl.org/2003/instance"
+        xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:us-gaap="http://fasb.org/us-gaap/2025"
+        xmlns:srt="http://fasb.org/srt/2025" xmlns:newco="https://example.com/newco"
+        xmlns:iso4217="http://www.xbrl.org/2003/iso4217">
+        <unit id="usd"><measure>iso4217:USD</measure></unit>
+        {}
+        <us-gaap:DisaggregationOfRevenueTableTextBlock contextRef="total">
+        {}
+        </us-gaap:DisaggregationOfRevenueTableTextBlock>
+        </xbrl>"""
+
+    def context(name, amount, dimensions=()):
+        segment = "".join(
+            f'<xbrldi:explicitMember dimension="{axis}">newco:{member}Member'
+            "</xbrldi:explicitMember>"
+            for axis, member in dimensions
+        )
+        return f"""<context id="{name}"><entity><identifier scheme="example">1</identifier>
+        {"<segment>" + segment + "</segment>" if segment else ""}</entity>
+        <period><startDate>2026-01-01</startDate><endDate>2026-12-31</endDate></period>
+        </context><us-gaap:Revenues contextRef="{name}" unitRef="usd" decimals="INF">
+        {amount}</us-gaap:Revenues>"""
+
+    facts = (
+        context("total", 100)
+        + context("platform", 60, ((PRODUCT, "Platform"),))
+        + context("other", 30, ((PRODUCT, "Other"),))
+        + context("security", 10, ((PRODUCT, "Other"), (BUSINESS, "Security")))
+    )
+
+    def table(rows):
+        return "&lt;table&gt;{}&lt;/table&gt;".format(
+            "".join(
+                "&lt;tr&gt;"
+                + "".join(f"&lt;td&gt;{cell}&lt;/td&gt;" for cell in row)
+                + "&lt;/tr&gt;"
+                for row in rows
+            )
+        )
+
+    heading = ("Year ended", "2026")
+    product_rows = [heading, ("Platform", 60), ("Other", 30), ("Total revenue", 100)]
+    for disclosure, expected in (
+        (table(product_rows) + table([heading, ("Security", 10)]), False),
+        (table([*product_rows[:-1], ("Security", 10), product_rows[-1]]), True),
+    ):
+        parsed = parse_segments(instance.format(facts, disclosure), filing, include_totals=True)
+        block = next(
+            block
+            for block in build_segments(parsed)
+            if block["axis"] == PRODUCT and not block["fixed_member"]
+        )
+        rows = {row["label"]: row["values"][0]["value"] for row in block["rows"]}
+        assert ("Security" in rows) is expected
+        assert bool(block["warning"]) is not expected
