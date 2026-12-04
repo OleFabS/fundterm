@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
 
 from documents import FIXTURE_NAMES, FIXTURES  # noqa: E402
@@ -335,3 +337,104 @@ def test_evaluate_compares_percentage_fraction_with_normalized_value(monkeypatch
     report = asyncio.run(evaluate([reference], SilentModel(), {reference.key: html("NFLX")}))
     assert report.counts["treffer"] == 1
     assert report.counts["falsch bestaetigt"] == 0
+
+
+@pytest.mark.parametrize(("batch_size", "calls_per_section"), [(8, 2), (1, 9)])
+@pytest.mark.parametrize("form", ["8-K", "10-Q"])
+def test_eval_sends_the_same_requests_as_the_job(
+    tmp_path, monkeypatch, batch_size, calls_per_section, form
+):
+    from dataclasses import replace
+
+    from fundterm.db.repo import Repository
+    from fundterm.kpi.extract import CHUNK_CHARACTERS, JOB_PROMPT_VERSION
+    from fundterm.kpi.text import parse
+    from fundterm.services import kpi
+
+    class RecordingModel:
+        name = "fake"
+
+        def __init__(self):
+            self.calls = []
+
+        async def complete(self, *, instructions, text, schema):
+            self.calls.append((instructions, text, schema))
+            names = instructions.split("Angefragte Kennzahlen:\n")[1].splitlines()
+            if schema is BatchExtraction:
+                return schema(
+                    values=[
+                        {"name": name.removeprefix("- "), "found": True, "value": "1"}
+                        for name in names
+                    ]
+                )
+            return schema(found=True, value="1")
+
+    raw = (
+        "<p>Q3'26 Results</p><p>Outside MD&amp;A</p>"
+        "<p>Item 2. Management's Discussion and Analysis</p>"
+        "<p>Operating performance " + "x " * (CHUNK_CHARACTERS // 2) + "</p>"
+        "<p>Item 3. Market Risk</p>"
+    )
+    document = parse(raw)
+    reference = replace(
+        next(item for item in load_references() if item.ticker == "NFLX"),
+        period="2026-Q3",
+        targets=[{"name": f"Metric {index}", "value": index} for index in range(9)],
+        must_not_confirm=[],
+        form=form,
+    )
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            doc_type = "EX-99.1" if form == "8-K" else form
+            return [{"name": "report.htm", "type": doc_type, "url": "https://sec.test/report.htm"}]
+
+    async def fetch_document(sec, source):
+        return document
+
+    monkeypatch.setattr(kpi, "fetch_document", fetch_document)
+    monkeypatch.setattr(kpi, "JOB_BATCH_SIZE", batch_size)
+    job = kpi.Job(
+        reference.ticker,
+        reference.cik,
+        [target["name"] for target in reference.targets],
+        [reference.period],
+        "fake",
+    )
+    job_model = RecordingModel()
+    repo = Repository(tmp_path / "eval.duckdb")
+    try:
+        repo.put(
+            "company",
+            reference.cik,
+            {
+                "filings": [
+                    {
+                        "form": form,
+                        "items": "2.02",
+                        "accessionNumber": reference.accession,
+                        "reportDate": "2026-09-30",
+                    }
+                ]
+            },
+            "SEC",
+        )
+        asyncio.run(kpi.KpiService(repo, Sec()).run(job, job_model))
+    finally:
+        repo.close()
+
+    eval_model = RecordingModel()
+    kwargs = {} if batch_size == 8 else {"batch_size": batch_size}
+    report = asyncio.run(evaluate([reference], eval_model, {reference.key: raw}, **kwargs))
+    assert eval_model.calls == job_model.calls
+    assert len(eval_model.calls) == 2 * calls_per_section
+    assert any("Outside MD&A" in call[1] for call in eval_model.calls) == (form == "8-K")
+    assert any("Operating performance" in call[1] for call in eval_model.calls)
+    assert any("Item 3. Market Risk" in call[1] for call in eval_model.calls) == (form == "8-K")
+    assert [call[2] is BatchExtraction for call in eval_model.calls] == (
+        [True, True, False, False] if batch_size == 8 else [False] * 18
+    )
+    assert report.prompt_version == JOB_PROMPT_VERSION
+    assert report.batch_size == batch_size
+    assert f"Bündelgröße {batch_size}" in report.render()
+    assert report.counts["unbestaetigt"] == 9
