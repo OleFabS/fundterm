@@ -10,7 +10,8 @@ from pathlib import Path
 
 import yaml
 
-from fundterm.kpi.extract import PROMPT_VERSION, extract
+from fundterm.kpi.documents import document_period
+from fundterm.kpi.extract import JOB_BATCH_SIZE, JOB_PROMPT_VERSION, extract, job_spans
 from fundterm.kpi.text import Document, parse
 from fundterm.kpi.verify import verify
 from fundterm.llm.base import LlmProvider
@@ -37,6 +38,7 @@ class Reference:
     targets: list[dict]
     must_not_confirm: list[dict]
     period_end: str = ""
+    form: str = ""
 
     @property
     def key(self) -> tuple[str, str]:
@@ -113,13 +115,14 @@ def judge(outcome: Outcome) -> str:
 @dataclass
 class Report:
     model: str
-    prompt_version: str = PROMPT_VERSION
+    prompt_version: str = JOB_PROMPT_VERSION
     reference_status: str = "ungeprueft"
     outcomes: list[Outcome] = field(default_factory=list)
     effort: str | None = None
     usage: dict[str, int] = field(default_factory=dict)
     elapsed_seconds: float | None = None
     references_evaluated: int = 0
+    batch_size: int = JOB_BATCH_SIZE
 
     @property
     def counts(self) -> dict[str, int]:
@@ -176,7 +179,10 @@ class Report:
     def render(self) -> str:
         counts = self.counts
         effort = f" · Effort {self.effort}" if self.effort else ""
-        lines = [f"Modell: {self.model}{effort} · Prompt {self.prompt_version}"]
+        lines = [
+            f"Modell: {self.model}{effort} · Prompt {self.prompt_version}"
+            f" · Bündelgröße {self.batch_size}"
+        ]
         if self.elapsed_seconds is not None:
             lines.append(f"Laufzeit: {self.elapsed_seconds:.2f} s")
         if self.effort:
@@ -263,6 +269,7 @@ def load_references(directory: Path = COMPANIES) -> list[Reference]:
                 targets=period.get("targets", []),
                 must_not_confirm=period.get("must_not_confirm", []),
                 period_end=period.get("period_end", ""),
+                form=period.get("form", data.get("form", "")),
             )
             if any(reference.key == item.key for item in references):
                 raise ValueError(f"Doppelter Sollwertsatz für {reference.key}")
@@ -275,15 +282,18 @@ async def evaluate(
     provider: LlmProvider,
     documents: dict[tuple[str, str], str],
     model_name: str | None = None,
-    prompt_version: str = PROMPT_VERSION,
+    *,
+    batch_size: int = JOB_BATCH_SIZE,
 ) -> Report:
     """Run extraction and verification for every company and score it.
 
     `documents` maps a (ticker, period) pair to its reference HTML.
     """
+    if batch_size < 1:
+        raise ValueError("Die Bündelgröße muss mindestens 1 sein.")
     report = Report(
         model=model_name or getattr(provider, "name", "unbekannt"),
-        prompt_version=prompt_version,
+        batch_size=batch_size,
         reference_status=_combined_status(references),
     )
     for reference in references:
@@ -320,7 +330,16 @@ async def evaluate(
                 )
                 return report
         expected = {target["name"]: target for target in reference.targets}
-        answers = await extract(provider, document, list(expected), reference.period)
+        label, _, _ = document_period(document)
+        answers = await extract(
+            provider,
+            document,
+            list(expected),
+            label or reference.period,
+            spans=job_spans(document, reference.form),
+            batch_size=batch_size,
+            scan_all=True,
+        )
         by_name = {answer.name: answer for answer in answers}
         for name, target in expected.items():
             outcome = Outcome(reference.ticker, name, period=reference.period)

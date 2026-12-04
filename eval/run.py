@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from documents import documents_for  # noqa: E402
 from harness import XBRL_SCOPE, evaluate, load_references  # noqa: E402
 
+from fundterm.kpi.extract import JOB_BATCH_SIZE  # noqa: E402
+
 
 def provider_from_args(args):
     if args.provider == "claude":
@@ -63,8 +65,15 @@ def main() -> None:
         help="Dokumentwahl für den NFLX-Submissions-Ausschnitt prüfen",
     )
     parser.add_argument("--json", type=Path, default=None, help="Bericht als JSON ablegen")
-    parser.add_argument("--prompt-version", default="")
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=JOB_BATCH_SIZE,
+        help="Maximale KPIs pro Aufruf (Standard: %(default)s)",
+    )
     args = parser.parse_args()
+    if args.batch_size < 1:
+        parser.error("--batch-size muss mindestens 1 sein.")
 
     selected = [item for item in args.companies.split(",") if item]
     periods = set(filter(None, args.periods.split(",")))
@@ -89,8 +98,6 @@ def main() -> None:
     except (SecError, ValueError) as error:
         parser.exit(2, f"{error}\n")
 
-    from fundterm.kpi.extract import PROMPT_VERSION
-
     started = perf_counter()
     report = asyncio.run(
         evaluate(
@@ -98,7 +105,7 @@ def main() -> None:
             provider,
             documents,
             model_name=provider.model if args.provider == "claude" else args.model,
-            prompt_version=args.prompt_version or PROMPT_VERSION,
+            batch_size=args.batch_size,
         )
     )
     report.elapsed_seconds = perf_counter() - started
@@ -116,6 +123,7 @@ def main() -> None:
                     "usage": report.usage,
                     "elapsed_seconds": report.elapsed_seconds,
                     "prompt_version": report.prompt_version,
+                    "batch_size": report.batch_size,
                     "reference_status": report.reference_status,
                     "counts": report.counts,
                     "accuracy": report.accuracy,

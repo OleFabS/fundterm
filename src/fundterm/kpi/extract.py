@@ -5,10 +5,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, WithJsonSchema
 
+from fundterm.kpi.sections import operating_sections
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-9"  # Single-KPI prompt used by the eval harness.
 JOB_PROMPT_VERSION = "kpi-extract-10"
 JOB_BATCH_SIZE = 8
 # Each request stays small: local models degrade on long documents, and a
@@ -163,6 +163,12 @@ def instructions_for(kpis: list[str], period: str) -> str:
     return (
         f"{instructions}\nDie angefragte Periode ist {period}.\n\nAngefragte Kennzahlen:\n{names}"
     )
+
+
+def job_spans(document: Document, form: str) -> list[tuple[int, int]]:
+    """Select the text spans that the KPI job sends for this filing form."""
+    ranges = operating_sections(document, form) if form in {"10-Q", "10-K"} else None
+    return chunk(document, ranges=ranges)
 
 
 async def extract(

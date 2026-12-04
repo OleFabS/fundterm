@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))
 from documents import FIXTURE_NAMES, FIXTURES  # noqa: E402
 from harness import Outcome, Report, evaluate, judge, load_references  # noqa: E402
 
+from fundterm.kpi.extract import BatchExtraction  # noqa: E402
+
 DOCUMENTS = {
     "NFLX": FIXTURES / "nflx_ex991.htm",
     "UBER": FIXTURES / "uber_ex991.htm",
@@ -22,7 +24,7 @@ class SilentModel:
     name = "schweigt"
 
     async def complete(self, *, instructions, text, schema, context=""):
-        return schema(found=False)
+        return schema(values=[]) if schema is BatchExtraction else schema(found=False)
 
 
 class PriorColumnModel:
@@ -145,6 +147,8 @@ def test_run_measures_only_the_selected_company():
     report = asyncio.run(evaluate([reference], SilentModel(), {reference.key: html("NBIS")}))
     assert {outcome.ticker for outcome in report.outcomes} == {"NBIS"}
     assert report.counts["fehlend"] == len(reference.targets)
+    assert report.prompt_version == "kpi-extract-10"
+    assert report.batch_size == 8
 
 
 def test_failed_calls_are_reported_with_reason():
@@ -173,6 +177,7 @@ def test_a_wrong_column_is_never_confirmed():
             [reference],
             PriorColumnModel(document, "Revenue", 11_510_000_000),
             {reference.key: html("NFLX")},
+            batch_size=1,
         )
     )
     revenue = next(outcome for outcome in report.outcomes if outcome.name == "Revenue")
@@ -272,7 +277,7 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
     second = replace(first, period="Q2'26")
     periods = []
 
-    async def extract(provider, document, names, period):
+    async def extract(provider, document, names, period, **kwargs):
         periods.append(period)
         return [KpiValue(name="Revenue", found=True, value=1, row="Revenue")]
 
@@ -288,8 +293,6 @@ def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
 
 
 def test_document_cache_can_select_the_nflx_exhibit_from_submissions(tmp_path):
-    from pathlib import Path
-
     from documents import documents_for
 
     reference = next(item for item in load_references() if item.ticker == "NFLX")

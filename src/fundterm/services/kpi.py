@@ -24,8 +24,7 @@ from fundterm.kpi.documents import (
     fiscal_year_end_period,
     quarter_end_of,
 )
-from fundterm.kpi.extract import JOB_BATCH_SIZE, JOB_PROMPT_VERSION, chunk, extract
-from fundterm.kpi.sections import operating_sections
+from fundterm.kpi.extract import JOB_BATCH_SIZE, JOB_PROMPT_VERSION, extract, job_spans
 from fundterm.kpi.text import Document
 from fundterm.kpi.verify import UNCONFIRMED, verify
 from fundterm.llm.base import LlmProvider
@@ -234,8 +233,7 @@ class KpiService:
                     ),
                     "",
                 )
-            ranges = operating_sections(document, filing.base_form) if periodic else None
-            spans = chunk(document, ranges=ranges)
+            spans = job_spans(document, filing.base_form)
             if not spans:
                 if periodic:
                     job.errors.append(f"{filing.accession}: Kein auswertbarer Abschnitt gefunden.")
