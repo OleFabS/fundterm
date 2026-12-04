@@ -23,7 +23,7 @@ from fundterm.kpi.documents import (
     fiscal_year_end_period,
     quarter_end_of,
 )
-from fundterm.kpi.extract import PROMPT_VERSION, extract
+from fundterm.kpi.extract import PROMPT_VERSION, chunk, extract
 from fundterm.kpi.text import Document
 from fundterm.kpi.verify import UNCONFIRMED, verify
 from fundterm.llm.base import LlmProvider
@@ -46,6 +46,11 @@ class Job:
     total: int = 0
     errors: list[str] = field(default_factory=list)
     quarters: int = 0
+    filing: Source | None = None
+    period: str | None = None
+
+    def call_finished(self) -> None:
+        self.done += 1
 
     def status(self) -> dict:
         return {
@@ -54,7 +59,23 @@ class Job:
             "done": self.done,
             "total": self.total,
             "errors": self.errors,
+            "filing": (
+                {"form": self.filing.form, "accession": self.filing.accession}
+                if self.filing
+                else None
+            ),
+            "period": self.period,
         }
+
+
+@dataclass(frozen=True)
+class PlannedDocument:
+    source: Source
+    document: Document
+    period: str
+    label: str
+    column: str
+    end: str
 
 
 class KpiService:
@@ -96,7 +117,32 @@ class KpiService:
         count = job.quarters or len(requested)
         if not count:
             return
-        job.total = count * len(job.kpis)
+        primary, fallbacks = await self._plan(job, company, requested, count)
+        job.total = len(job.kpis) * sum(
+            len(chunk(item.document)) for item in (*primary.values(), *fallbacks.values())
+        )
+        for period, item in primary.items():
+            absent = await self._extract_period(
+                job, provider, item.source, item.document, period, item.label, item.column, item.end
+            )
+            if absent and (fallback := fallbacks.get(period)):
+                await self._extract_period(
+                    job,
+                    provider,
+                    fallback.source,
+                    fallback.document,
+                    period,
+                    fallback.label,
+                    fallback.column,
+                    fallback.end,
+                    absent,
+                    fallback=True,
+                )
+        job.total = job.done
+
+    async def _plan(
+        self, job: Job, company: dict, requested: set[str], count: int
+    ) -> tuple[dict[str, PlannedDocument], dict[str, PlannedDocument]]:
         financial_rows = company.get("financials", {}).get("values", [])
         fiscal_ends = {
             row["end"]: f"{row['fiscal_year']}-Q{row['fiscal_quarter']}"
@@ -112,18 +158,17 @@ class KpiService:
             if row.get("form") == "10-K" and row.get("reportDate")
         }
         fiscal_year_end = company.get("fiscal_year_end") or ""
-        found: set[str] = set()
+        primary: dict[str, PlannedDocument] = {}
+        fallbacks: dict[str, PlannedDocument] = {}
+        fallback_ends: dict[str, str] = {}
         filings = earnings_filings(company.get("filings", []), limit=count * 3, prefer_results=True)
-        missing: dict[tuple[str, str], list[str]] = {}
         for filing in filings:
             periodic = filing.base_form in {"10-Q", "10-K"}
-            if len(found) == count:
-                if not missing:
+            if len(primary) == count:
+                if not fallback_ends:
                     break
-                if not periodic:
-                    continue
-                if filing.report_date and not any(
-                    not end or end == filing.report_date for _, end in missing
+                if not periodic or not any(
+                    not end or end == filing.report_date for end in fallback_ends.values()
                 ):
                     continue
             try:
@@ -177,47 +222,21 @@ class KpiService:
                     ),
                     "",
                 )
-            key = period, end
-            if period in found:
+            item = PlannedDocument(source, document, period, label, column, end)
+            if period in primary:
+                if periodic and period in fallback_ends and fallback_ends[period] in {"", end}:
+                    fallbacks[period] = item
+                    del fallback_ends[period]
+            elif len(primary) < count:
+                primary[period] = item
                 if not periodic:
-                    continue
-                if key not in missing:
-                    key = period, ""
-                if key not in missing:
-                    continue
-                await self._extract_period(
-                    job,
-                    provider,
-                    source,
-                    document,
-                    period,
-                    label,
-                    column,
-                    end,
-                    missing.pop(key),
-                    fallback=True,
-                )
-            elif len(found) < count:
-                found.add(period)
-                absent = await self._extract_period(
-                    job,
-                    provider,
-                    source,
-                    document,
-                    period,
-                    label,
-                    column,
-                    end,
-                    job.kpis,
-                )
-                if absent and not periodic:
-                    missing[key] = absent
+                    fallback_ends[period] = end
         for period in job.periods:
-            if period not in found:
+            if period not in primary:
                 job.errors.append(f"Kein Ergebnisbericht für {period}.")
-        if job.quarters and len(found) < count:
-            job.errors.append(f"{len(found)} von {count} Quartalen im Dokumentkopf erkannt.")
-        job.total = job.done
+        if job.quarters and len(primary) < count:
+            job.errors.append(f"{len(primary)} von {count} Quartalen im Dokumentkopf erkannt.")
+        return primary, fallbacks
 
     async def _extract_period(
         self,
@@ -240,15 +259,19 @@ class KpiService:
             {"text": document.text, "url": source.url},
             "SEC",
         )
+        job.filing = source
+        job.period = period
         answers = await extract(
-            provider, document, job.kpis if names is None else names, label or period
+            provider,
+            document,
+            job.kpis if names is None else names,
+            label or period,
+            on_call=job.call_finished,
         )
         now = time.time()
         absent = []
         for answer in answers:
-            if not fallback:
-                job.done += 1
-            elif not answer.found:
+            if fallback and not answer.found:
                 continue
             if not answer.found:
                 # A provider failure is not "not reported": the plan requires

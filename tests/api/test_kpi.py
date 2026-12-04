@@ -611,7 +611,7 @@ def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
         job = Job("NFLX", "1065280", ["Operating Margin", "Other KPI"], ["2026-Q3"], Model.name)
         asyncio.run(run())
         assert seen == ["290", "291"]
-        assert job.done == job.total == 2
+        assert job.done == job.total == 5
         values = {row["name"]: row for row in repo.kpi_values("1065280")}
         assert values["Operating Margin"]["status"] == "bestaetigt"
         assert values["Operating Margin"]["document"].endswith("290")

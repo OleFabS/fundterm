@@ -100,6 +100,8 @@ export type KpiValue = {
 };
 export type KpiJob = {
   ticker: string; state: string; done: number; total: number; errors: string[];
+  filing: { form: string; accession: string } | null;
+  period: string | null;
 };
 export type KpiView = {
   ticker: string;

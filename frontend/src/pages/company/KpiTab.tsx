@@ -180,7 +180,11 @@ function JobStatus({ job, onRetry }: { job: KpiJob | null; onRetry: () => void }
   if (!job) return null;
   if (job.state === "laeuft") {
     return <p className="notice" role="status">
-      Extraktion läuft: {job.done} von {job.total}.
+      {job.total > 0
+        ? `Extraktion läuft · ${job.done} von ${job.total} Modellaufrufen`
+        : "Filings und Abschnitte werden ermittelt …"}
+      {job.filing && ` · ${job.filing.form} ${job.filing.accession}`}
+      {job.period && ` · ${job.period}`}
     </p>;
   }
   if (job.state === "fehlgeschlagen") {

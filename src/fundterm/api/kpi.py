@@ -145,9 +145,7 @@ async def start_extraction(ticker: str, body: ExtractRequest, request: Request) 
         periods=[],
         quarters=body.quarters,
         provider_name=provider.name,
-        total=0,
     )
-    job.total = body.quarters * len(kpis)
     started = service_.start(job, provider, service_.run)
     return started.status()
 

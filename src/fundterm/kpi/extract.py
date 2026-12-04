@@ -6,6 +6,8 @@ The evidence check (verify.py) locates the evidence in the document and decides
 whether the answer stands.
 """
 
+from collections.abc import Callable
+
 from pydantic import BaseModel
 
 from fundterm.kpi.text import Document
@@ -133,7 +135,12 @@ def instructions_for(kpis: list[str], period: str) -> str:
 
 
 async def extract(
-    provider: LlmProvider, document: Document, kpis: list[str], period: str
+    provider: LlmProvider,
+    document: Document,
+    kpis: list[str],
+    period: str,
+    *,
+    on_call: Callable[[], None] | None = None,
 ) -> list[KpiValue]:
     """Ask for every KPI separately and merge the answers.
 
@@ -142,11 +149,17 @@ async def extract(
     """
     answers: list[KpiValue] = []
     for name in kpis:
-        answers.append(await _one(provider, document, name, period))
+        answers.append(await _one(provider, document, name, period, on_call))
     return answers
 
 
-async def _one(provider: LlmProvider, document: Document, name: str, period: str) -> KpiValue:
+async def _one(
+    provider: LlmProvider,
+    document: Document,
+    name: str,
+    period: str,
+    on_call: Callable[[], None] | None,
+) -> KpiValue:
     """The answer for one KPI.
 
     Every chunk is asked, and the answers are merged: the first chunk that
@@ -172,6 +185,9 @@ async def _one(provider: LlmProvider, document: Document, name: str, period: str
             # already have answers; the next chunk may still find this one.
             errors.append(str(error))
             continue
+        finally:
+            if on_call is not None:
+                on_call()
         if not result.found:
             continue
         answer = KpiValue(

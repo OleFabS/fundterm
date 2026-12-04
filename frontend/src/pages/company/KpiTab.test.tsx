@@ -65,6 +65,22 @@ describe("KPI grid", () => {
 });
 
 describe("KPI tab", () => {
+  it("shows model calls and the active filing and quarter", () => {
+    const cache = new QueryClient();
+    const view = responses("UBER", "kpis") as object;
+    cache.setQueryData(["kpis", "UBER"], {
+      ...view,
+      job: {
+        ticker: "UBER", state: "laeuft", done: 4, total: 10, errors: [],
+        filing: { form: "8-K", accession: "0001543151-26-000001" }, period: "2026-Q3",
+      },
+    });
+    const html = render(<KpiTab ticker="UBER" />, cache);
+    expect(html).toContain("4 von 10 Modellaufrufen");
+    expect(html).toContain("8-K 0001543151-26-000001");
+    expect(html).toContain("2026-Q3");
+  });
+
   it("explains setup when no model is configured", () => {
     const cache = new QueryClient();
     cache.setQueryData(["kpis", "NVDA"], responses("NVDA", "kpis"));
