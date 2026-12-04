@@ -34,25 +34,35 @@ class Recording:
         self.calls: list[str] = []
 
     async def complete(self, *, instructions, text, schema, context=""):
-        name = instructions.splitlines()[-1].removeprefix("- ").strip()
-        self.calls.append(name)
-        if name == "Revenue":
+        names = [
+            line.removeprefix("- ")
+            for line in instructions.split("Angefragte Kennzahlen:\n")[1].splitlines()
+        ]
+        self.calls.extend(names)
+        answers = []
+        if "Revenue" in names:
             row = next(row for row in self.document.rows if row.text.startswith("Revenue |"))
-            return schema(
-                found=True,
-                value=12_874_000_000,
-                unit="USD",
-                column="Q3'26",
-                quote=row.text,
+            answers.append(
+                dict(
+                    name="Revenue",
+                    found=True,
+                    value=12_874_000_000,
+                    unit="USD",
+                    column="Q3'26",
+                    quote=row.text,
+                )
             )
-        if name == "Paid Memberships":
-            return schema(
-                found=True,
-                value=325_000_000,
-                unit="Anzahl",
-                quote="Paid memberships were 325.0 million",
+        if "Paid Memberships" in names:
+            answers.append(
+                dict(
+                    name="Paid Memberships",
+                    found=True,
+                    value=325_000_000,
+                    unit="Anzahl",
+                    quote="Paid memberships 325.0 million",
+                )
             )
-        return schema(found=False)
+        return schema(values=answers)
 
 
 @pytest.fixture
@@ -119,11 +129,11 @@ def test_get_kpi_view_never_calls_the_model(client, monkeypatch):
 
 def test_get_kpi_view_hides_values_verified_under_the_old_period_rules(client, monkeypatch):
     from fundterm.api.kpi import kpi_service
-    from fundterm.kpi.extract import PROMPT_VERSION
+    from fundterm.kpi.extract import JOB_PROMPT_VERSION
 
     stub_company(monkeypatch)
     repo = kpi_service(_request(client)).repo
-    for period, version in [("2026-Q4", "kpi-extract-1"), ("2027-Q3", PROMPT_VERSION)]:
+    for period, version in [("2026-Q4", "kpi-extract-9"), ("2027-Q3", JOB_PROMPT_VERSION)]:
         repo.save_kpi(
             NFLX,
             "Revenue",
@@ -448,10 +458,24 @@ def test_service_stores_percentages_as_fractions_for_both_statuses(tmp_path):
 
     class PercentModel:
         async def complete(self, *, instructions, text, schema):
-            quote = "The operating margin was 57.5%."
-            if instructions.endswith("Guided margin"):
-                quote = "We expect a guided margin of 57.5%."
-            return schema(found=True, value=57.5, unit="%", quote=quote)
+            return schema(
+                values=[
+                    {
+                        "name": "Operating margin",
+                        "found": True,
+                        "value": 57.5,
+                        "unit": "%",
+                        "quote": "The operating margin was 57.5%.",
+                    },
+                    {
+                        "name": "Guided margin",
+                        "found": True,
+                        "value": 57.5,
+                        "unit": "%",
+                        "quote": "We expect a guided margin of 57.5%.",
+                    },
+                ]
+            )
 
     document = parse(
         "<p>The operating margin was 57.5%.</p><p>We expect a guided margin of 57.5%.</p>"
@@ -575,18 +599,23 @@ def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
         async def complete(self, *, instructions, text, schema, context=""):
             margin = "Operating Margin" in instructions
             is_release = "Other KPI | 4" not in text
-            if is_release and margin:
+            if is_release:
                 return schema(
-                    found=True,
-                    value=34.6,
-                    unit="%",
-                    row="Operating Margin",
-                    column="Q3'26",
+                    values=[
+                        {
+                            "name": "Operating Margin",
+                            "found": True,
+                            "value": 34.6,
+                            "unit": "%",
+                            "row": "Operating Margin",
+                            "column": "Q3'26",
+                        }
+                    ]
+                    if margin
+                    else []
                 )
-            if not is_release:
-                assert not margin
-                return schema(found=True, value=4, row="Other KPI", column="Q3'26")
-            return schema(found=False)
+            assert not margin
+            return schema(found=True, value=4, row="Other KPI", column="Q3'26")
 
     async def documents(cik, accession):
         seen.append(accession[-3:])
@@ -612,7 +641,7 @@ def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
         job = Job("NFLX", "1065280", ["Operating Margin", "Other KPI"], ["2026-Q3"], Model.name)
         asyncio.run(run())
         assert seen == ["290", "291"]
-        assert job.done == job.total == 5
+        assert job.done == job.total == 4
         values = {row["name"]: row for row in repo.kpi_values("1065280")}
         assert values["Operating Margin"]["status"] == "bestaetigt"
         assert values["Operating Margin"]["document"].endswith("290")

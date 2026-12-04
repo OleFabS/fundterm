@@ -183,3 +183,41 @@ def test_instructions_name_the_period_and_the_kpi():
     assert "2026-Q3" in text
     assert "Gross Bookings" in text
     assert "in millions" in text
+
+
+def test_batched_response_matches_names_and_still_reads_every_section():
+    from fundterm.llm.openai_compat import strict_schema
+
+    document = parse("<p>Revenue 20 USD, Trips 4.</p><p>" + "x" * CHUNK_CHARACTERS + "</p>")
+    calls = []
+
+    class Model:
+        async def complete(self, *, instructions, text, schema):
+            strict_schema(schema)
+            calls.append(text)
+            return schema(
+                values=[
+                    {"name": "Trips", "found": True, "value": 4},
+                    {"name": "Unrequested", "found": True, "value": 99},
+                    {"name": "Revenue", "found": True, "value": 20, "unit": "USD"},
+                ]
+                if len(calls) == 1
+                else [],
+            )
+
+    values = asyncio.run(
+        extract(
+            Model(),
+            document,
+            ["Revenue", "Trips", "Absent"],
+            "2026-Q3",
+            batch_size=8,
+            scan_all=True,
+        )
+    )
+    assert [(value.name, value.value, value.found) for value in values] == [
+        ("Revenue", 20, True),
+        ("Trips", 4, True),
+        ("Absent", None, False),
+    ]
+    assert len(calls) == len(chunk(document))

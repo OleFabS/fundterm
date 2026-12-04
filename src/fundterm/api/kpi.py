@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from fundterm.api.company import service
-from fundterm.kpi.extract import PROMPT_VERSION
+from fundterm.kpi.extract import JOB_PROMPT_VERSION
 from fundterm.kpi.propose import ProposalResult, propose
 from fundterm.llm.registry import build, unavailable_reason
 from fundterm.providers.sec.client import SecError
@@ -64,7 +64,7 @@ async def kpi_view(ticker: str, request: Request) -> dict:
 
 async def _read(company: CompanyService, cik: str) -> list[dict]:
     values = await asyncio.to_thread(company.repo.kpi_values, cik)
-    return [value for value in values if value["prompt_version"] == PROMPT_VERSION]
+    return [value for value in values if value["prompt_version"] == JOB_PROMPT_VERSION]
 
 
 async def _read_kpi_list(company: CompanyService, cik: str) -> list[dict] | None:

@@ -1,19 +1,16 @@
-"""Asking the model for one value plus where it found it, per KPI.
-
-The contract with the model is narrow on purpose: for each KPI it returns either
-a figure with its row and column or a verbatim prose quote, or "not reported".
-The evidence check (verify.py) locates the evidence in the document and decides
-whether the answer stands.
-"""
+"""Ask for KPI values and evidence, then merge answers across document sections."""
 
 from collections.abc import Callable
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, WithJsonSchema
 
 from fundterm.kpi.text import Document
 from fundterm.llm.base import LlmProvider
 
-PROMPT_VERSION = "kpi-extract-9"
+PROMPT_VERSION = "kpi-extract-9"  # Single-KPI prompt used by the eval harness.
+JOB_PROMPT_VERSION = "kpi-extract-10"
+JOB_BATCH_SIZE = 8
 # Each request stays small: local models degrade on long documents, and a
 # failed request must not lose the whole quarter.
 CHUNK_CHARACTERS = 12_000
@@ -61,7 +58,20 @@ class Extraction(BaseModel):
     quote: str = ""
 
 
-INSTRUCTIONS = """\
+class NamedExtraction(Extraction):
+    name: str
+
+
+class BatchExtraction(BaseModel):
+    # Inline the item schema: OpenAI-compatible endpoints reject $ref in the
+    # extraction schema. Use the same Pydantic validation for each result.
+    values: Annotated[
+        list[NamedExtraction],
+        WithJsonSchema({"type": "array", "items": NamedExtraction.model_json_schema()}),
+    ]
+
+
+VALUE_RULES = """\
 Du liest einen Quartalsbericht eines börsennotierten Unternehmens und trägst für \
 jede angefragte Kennzahl eine Zahl ein.
 
@@ -86,11 +96,29 @@ verwendeten Quartalsspalte, exakt wie er in der Kopfzeile steht (z. B. "Q2'19").
   "Worldwide | 2019". Bei einer passenden Tabelleneinheit, zum Beispiel
   7,382.619 koebd sind 7382619 Barrel Öläquivalent pro Tag.
 - Verwende ausschließlich Istwerte des angefragten Quartals.
+"""
+
+INSTRUCTIONS = (
+    VALUE_RULES
+    + """\
 - Steht die Kennzahl nicht im Text, setze `found` auf false und lass die übrigen \
 Felder leer. Erfinde nichts.
 
 Antworte nur mit einem JSON-Objekt mit den Feldern found, value, unit, row, column, quote.
 """
+)
+
+
+BATCH_INSTRUCTIONS = (
+    VALUE_RULES
+    + """\
+- Steht die Kennzahl nicht im Text, lass sie aus. Erfinde nichts.
+
+Antworte mit einem JSON-Objekt mit dem Array values. Trage für jeden Treffer name, found, \
+value, unit, row, column und quote ein. Kopiere in name die angefragte Kennzahl exakt und \
+setze found auf true. Verwende ein leeres Array, wenn keine Kennzahl vorkommt.
+"""
+)
 
 
 def chunk(
@@ -131,8 +159,9 @@ def parse_value(raw: str) -> float | None:
 
 def instructions_for(kpis: list[str], period: str) -> str:
     names = "\n".join(f"- {name}" for name in kpis)
+    instructions = BATCH_INSTRUCTIONS if len(kpis) > 1 else INSTRUCTIONS
     return (
-        f"{INSTRUCTIONS}\nDie angefragte Periode ist {period}.\n\nAngefragte Kennzahlen:\n{names}"
+        f"{instructions}\nDie angefragte Periode ist {period}.\n\nAngefragte Kennzahlen:\n{names}"
     )
 
 
@@ -144,70 +173,79 @@ async def extract(
     *,
     spans: list[tuple[int, int]] | None = None,
     on_call: Callable[[], None] | None = None,
+    batch_size: int = 1,
+    scan_all: bool = False,
 ) -> list[KpiValue]:
-    """Ask for every KPI separately and merge the answers.
-
-    One request per KPI keeps each answer small and lets a failure on one KPI
-    leave the others intact.
-    """
+    """Merge each batch across its sections. The eval keeps single-KPI requests."""
     spans = chunk(document) if spans is None else spans
     answers: list[KpiValue] = []
-    for name in kpis:
-        answers.append(await _one(provider, document, name, period, spans, on_call))
+    for start in range(0, len(kpis), batch_size):
+        names = kpis[start : start + batch_size]
+        answers.extend(await _batch(provider, document, names, period, spans, on_call, scan_all))
     return answers
 
 
-async def _one(
+async def _batch(
     provider: LlmProvider,
     document: Document,
-    name: str,
+    names: list[str],
     period: str,
     spans: list[tuple[int, int]],
     on_call: Callable[[], None] | None,
-) -> KpiValue:
-    """The answer for one KPI.
-
-    Every chunk is asked, and the answers are merged: the first chunk that
-    names a value wins, but a chunk that only reports the row is completed by a
-    later one that carries the figure. A provider failure on one chunk is
-    recorded, not swallowed: if no chunk yields an answer the cell is marked
-    failed rather than "not reported", and if another chunk succeeds the failure
-    stays in the error field so the caller can still surface it.
-    """
-    instructions = instructions_for([name], period)
-    merged: KpiValue | None = None
+    scan_all: bool,
+) -> list[KpiValue]:
+    instructions = instructions_for(names, period)
+    merged: dict[str, KpiValue] = {}
     errors: list[str] = []
     for start, end in spans:
-        text = document.text[start:end]
         try:
-            result = await provider.complete(
-                instructions=instructions, text=text, schema=Extraction
-            )
+            text = document.text[start:end]
+            if len(names) == 1:
+                result = await provider.complete(
+                    instructions=instructions, text=text, schema=Extraction
+                )
+                results: list[tuple[str, Extraction]] = [(names[0], result)]
+            else:
+                batch = await provider.complete(
+                    instructions=instructions, text=text, schema=BatchExtraction
+                )
+                results = [(result.name, result) for result in batch.values]
         except Exception as error:
-            # A provider failure on one chunk must not discard the KPIs that
-            # already have answers; the next chunk may still find this one.
             errors.append(str(error))
             continue
         finally:
             if on_call is not None:
                 on_call()
-        if not result.found:
-            continue
-        answer = KpiValue(
-            name=name,
-            found=True,
-            value=parse_value(str(result.value)) if str(result.value).strip() else None,
-            unit=result.unit,
-            period=period,
-            column=result.column,
-            row=result.row,
-            quote=result.quote,
-        )
-        if answer.value is not None:
-            return answer
-        merged = merged or answer
-    if merged is not None:
-        return merged.model_copy(update={"error": "; ".join(errors)})
-    if errors:
-        return KpiValue(name=name, found=False, period=period, error="; ".join(errors))
-    return KpiValue(name=name, found=False, period=period)
+        for name, result in results:
+            if name not in names or not result.found:
+                continue
+            previous = merged.get(name)
+            if previous is not None and previous.value is not None:
+                continue
+            value = parse_value(str(result.value))
+            if previous is None or value is not None:
+                merged[name] = KpiValue(
+                    name=name,
+                    found=True,
+                    value=value,
+                    unit=result.unit,
+                    period=period,
+                    column=result.column,
+                    row=result.row,
+                    quote=result.quote,
+                )
+        if not scan_all and all(
+            name in merged and merged[name].value is not None for name in names
+        ):
+            return [merged[name] for name in names]
+
+    failure = "; ".join(errors)
+    answers = []
+    for name in names:
+        answer = merged.get(name)
+        if answer is None:
+            answer = KpiValue(name=name, found=False, period=period, error=failure)
+        elif answer.value is None:
+            answer.error = failure
+        answers.append(answer)
+    return answers

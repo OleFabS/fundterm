@@ -6,6 +6,7 @@ and the tab shows per-cell status. Nothing here is triggered by a GET request.
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
@@ -23,7 +24,7 @@ from fundterm.kpi.documents import (
     fiscal_year_end_period,
     quarter_end_of,
 )
-from fundterm.kpi.extract import PROMPT_VERSION, chunk, extract
+from fundterm.kpi.extract import JOB_BATCH_SIZE, JOB_PROMPT_VERSION, chunk, extract
 from fundterm.kpi.sections import operating_sections
 from fundterm.kpi.text import Document
 from fundterm.kpi.verify import UNCONFIRMED, verify
@@ -120,7 +121,7 @@ class KpiService:
         if not count:
             return
         primary, fallbacks = await self._plan(job, company, requested, count)
-        job.total = len(job.kpis) * sum(
+        job.total = math.ceil(len(job.kpis) / JOB_BATCH_SIZE) * sum(
             len(item.spans) for item in (*primary.values(), *fallbacks.values())
         )
         for period, item in primary.items():
@@ -286,6 +287,8 @@ class KpiService:
             label or period,
             spans=spans,
             on_call=job.call_finished,
+            batch_size=JOB_BATCH_SIZE,
+            scan_all=not fallback,
         )
         now = time.time()
         absent = []
@@ -311,7 +314,7 @@ class KpiService:
                         None,
                         None,
                         job.provider_name,
-                        PROMPT_VERSION,
+                        JOB_PROMPT_VERSION,
                         now,
                     )
                     continue
@@ -329,7 +332,7 @@ class KpiService:
                     None,
                     None,
                     job.provider_name,
-                    PROMPT_VERSION,
+                    JOB_PROMPT_VERSION,
                     now,
                 )
                 continue
@@ -348,7 +351,7 @@ class KpiService:
                     None,
                     None,
                     job.provider_name,
-                    PROMPT_VERSION,
+                    JOB_PROMPT_VERSION,
                     now,
                 )
                 continue
@@ -385,7 +388,7 @@ class KpiService:
                 evidence.quote_start,
                 evidence.quote_end,
                 job.provider_name,
-                PROMPT_VERSION,
+                JOB_PROMPT_VERSION,
                 now,
             )
             if evidence.status != "bestaetigt":

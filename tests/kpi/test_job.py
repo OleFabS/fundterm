@@ -1,8 +1,11 @@
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from fundterm.db.repo import Repository
 from fundterm.kpi.extract import CHUNK_CHARACTERS, chunk
+from fundterm.kpi.sections import operating_sections
 from fundterm.kpi.text import parse
 from fundterm.services import kpi
 from fundterm.services.kpi import Job, KpiService
@@ -48,7 +51,10 @@ def test_progress_tracks_all_ten_calls_and_exposes_the_current_filing(tmp_path, 
     assert job.done == job.total == 10
 
 
-def test_meli_10q_fallback_sends_only_item_2_and_uses_full_source(tmp_path, monkeypatch):
+@pytest.mark.parametrize("found_in_exhibit", [False, True])
+def test_meli_10q_fallback_sends_only_item_2_and_uses_full_source(
+    tmp_path, monkeypatch, found_in_exhibit
+):
     cik = "1099590"
     exhibit_accession = "0001099590-26-000027"
     quarterly_accession = "0001099590-26-000029"
@@ -66,7 +72,9 @@ def test_meli_10q_fallback_sends_only_item_2_and_uses_full_source(tmp_path, monk
 
     class Model:
         async def complete(self, *, instructions, text, schema):
-            calls.append((job.filing, text))
+            calls.append((job.filing, text, job.total))
+            if found_in_exhibit and job.filing.accession == exhibit_accession:
+                return schema(found=True, value=38, unit="%", quote="up 38% YoY")
             if "Our Fintech revenues grew 47.4%" in text:
                 return schema(
                     found=True, value=47.4, unit="%", quote="Our Fintech revenues grew 47.4%"
@@ -114,7 +122,13 @@ def test_meli_10q_fallback_sends_only_item_2_and_uses_full_source(tmp_path, monk
         asyncio.run(KpiService(repo, Sec()).run(job, Model()))
         assert calls[0][0].accession == exhibit_accession
         assert calls[0][1] == exhibit.text
-        fallback = [text for filing, text in calls if filing.accession == quarterly_accession]
+        fallback = [text for filing, text, _ in calls if filing.accession == quarterly_accession]
+        fallback_sections = chunk(quarterly, ranges=operating_sections(quarterly, "10-Q"))
+        assert {estimate for _, _, estimate in calls} == {1 + len(fallback_sections)}
+        assert job.done == job.total == len(calls)
+        if found_in_exhibit:
+            assert fallback == []
+            return
         assert 0 < 2 * len(fallback) <= len(chunk(quarterly))
         sent = "\n".join(fallback)
         assert "ITEM 2. MANAGEMENT'S DISCUSSION" in sent
