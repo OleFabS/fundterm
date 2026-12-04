@@ -24,6 +24,7 @@ from fundterm.kpi.documents import (
     quarter_end_of,
 )
 from fundterm.kpi.extract import PROMPT_VERSION, chunk, extract
+from fundterm.kpi.sections import operating_sections
 from fundterm.kpi.text import Document
 from fundterm.kpi.verify import UNCONFIRMED, verify
 from fundterm.llm.base import LlmProvider
@@ -76,6 +77,7 @@ class PlannedDocument:
     label: str
     column: str
     end: str
+    spans: list[tuple[int, int]]
 
 
 class KpiService:
@@ -119,11 +121,19 @@ class KpiService:
             return
         primary, fallbacks = await self._plan(job, company, requested, count)
         job.total = len(job.kpis) * sum(
-            len(chunk(item.document)) for item in (*primary.values(), *fallbacks.values())
+            len(item.spans) for item in (*primary.values(), *fallbacks.values())
         )
         for period, item in primary.items():
             absent = await self._extract_period(
-                job, provider, item.source, item.document, period, item.label, item.column, item.end
+                job,
+                provider,
+                item.source,
+                item.document,
+                period,
+                item.label,
+                item.column,
+                item.end,
+                spans=item.spans,
             )
             if absent and (fallback := fallbacks.get(period)):
                 await self._extract_period(
@@ -137,6 +147,7 @@ class KpiService:
                     fallback.end,
                     absent,
                     fallback=True,
+                    spans=fallback.spans,
                 )
         job.total = job.done
 
@@ -222,7 +233,13 @@ class KpiService:
                     ),
                     "",
                 )
-            item = PlannedDocument(source, document, period, label, column, end)
+            ranges = operating_sections(document, filing.base_form) if periodic else None
+            spans = chunk(document, ranges=ranges)
+            if not spans:
+                if periodic:
+                    job.errors.append(f"{filing.accession}: Kein auswertbarer Abschnitt gefunden.")
+                continue
+            item = PlannedDocument(source, document, period, label, column, end, spans)
             if period in primary:
                 if periodic and period in fallback_ends and fallback_ends[period] in {"", end}:
                     fallbacks[period] = item
@@ -251,6 +268,7 @@ class KpiService:
         names: list[str] | None = None,
         *,
         fallback: bool = False,
+        spans: list[tuple[int, int]] | None = None,
     ) -> list[str]:
         await asyncio.to_thread(
             self.repo.put,
@@ -266,6 +284,7 @@ class KpiService:
             document,
             job.kpis if names is None else names,
             label or period,
+            spans=spans,
             on_call=job.call_finished,
         )
         now = time.time()

@@ -564,6 +564,7 @@ def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
     rows = filing_rows(excerpt, "1065280")[:2]
     release = parse((FIXTURES / "nflx_ex991.htm").read_text())
     quarterly = parse(
+        "<p>Item 2. Management's Discussion and Analysis</p>"
         "<table><tr><td>Metric</td><td>Q3'26</td></tr><tr><td>Other KPI</td><td>4</td></tr></table>"
     )
     seen = []

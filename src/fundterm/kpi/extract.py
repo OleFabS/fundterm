@@ -93,24 +93,26 @@ Antworte nur mit einem JSON-Objekt mit den Feldern found, value, unit, row, colu
 """
 
 
-def chunk(document: Document, limit: int = CHUNK_CHARACTERS) -> list[tuple[int, int]]:
-    """Split the document text into spans on paragraph boundaries.
-
-    Segments are offsets into `document.text`, so a quote found in a chunk can
-    still be located in the whole document.
-    """
+def chunk(
+    document: Document,
+    limit: int = CHUNK_CHARACTERS,
+    *,
+    ranges: list[tuple[int, int]] | None = None,
+) -> list[tuple[int, int]]:
+    """Split text ranges on paragraph boundaries, preserving document offsets."""
     spans = []
-    start = 0
-    while start < len(document.text):
-        end = min(len(document.text), start + limit)
-        if end < len(document.text):
-            boundary = document.text.rfind("\n", start, end)
-            if boundary == -1 or boundary <= start:
-                boundary = document.text.rfind(" ", start, end)
-            if boundary > start:
-                end = boundary
-        spans.append((start, end))
-        start = end
+    for start, stop in ranges if ranges is not None else [(0, len(document.text))]:
+        while start < stop:
+            end = min(stop, start + limit)
+            if end < stop:
+                boundary = document.text.rfind("\n", start, end)
+                if boundary <= start:
+                    boundary = document.text.rfind(" ", start, end)
+                if boundary > start:
+                    end = boundary
+            if document.text[start:end].strip():
+                spans.append((start, end))
+            start = end
     return spans
 
 
@@ -140,6 +142,7 @@ async def extract(
     kpis: list[str],
     period: str,
     *,
+    spans: list[tuple[int, int]] | None = None,
     on_call: Callable[[], None] | None = None,
 ) -> list[KpiValue]:
     """Ask for every KPI separately and merge the answers.
@@ -147,9 +150,10 @@ async def extract(
     One request per KPI keeps each answer small and lets a failure on one KPI
     leave the others intact.
     """
+    spans = chunk(document) if spans is None else spans
     answers: list[KpiValue] = []
     for name in kpis:
-        answers.append(await _one(provider, document, name, period, on_call))
+        answers.append(await _one(provider, document, name, period, spans, on_call))
     return answers
 
 
@@ -158,6 +162,7 @@ async def _one(
     document: Document,
     name: str,
     period: str,
+    spans: list[tuple[int, int]],
     on_call: Callable[[], None] | None,
 ) -> KpiValue:
     """The answer for one KPI.
@@ -172,10 +177,8 @@ async def _one(
     instructions = instructions_for([name], period)
     merged: KpiValue | None = None
     errors: list[str] = []
-    for start, end in chunk(document):
+    for start, end in spans:
         text = document.text[start:end]
-        if not text.strip():
-            continue
         try:
             result = await provider.complete(
                 instructions=instructions, text=text, schema=Extraction
