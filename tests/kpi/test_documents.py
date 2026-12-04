@@ -8,6 +8,7 @@ from fundterm.kpi.documents import (
     Unsupported,
     choose_document,
     classify_6k,
+    document_period,
     earnings_filings,
     period_label,
     quarter_of,
@@ -219,3 +220,26 @@ def test_index_reads_inline_xbrl_primary_document():
             "url": "https://www.sec.gov/Archives/edgar/data/1065280/nflx-20260930.htm",
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("headline", "end"),
+    [
+        (
+            "reports results for the fourth quarter and full year ended December 31, 2025",
+            "2025-12-31",
+        ),
+        ("reported financial results for the second quarter ended June 30, 2026", "2026-06-30"),
+    ],
+)
+def test_result_headline_identifies_the_reported_quarter_end(headline, end):
+    assert document_period(parse(f"<p>November 4, 2026 — The company {headline}.</p>")) == (
+        "",
+        "",
+        end,
+    )
+
+
+def test_meli_exhibit_identifies_the_report_period_instead_of_the_dateline():
+    exhibit = FIXTURES.parent / "u14" / "meli-2026-q3-earnings-exhibit.html"
+    assert document_period(parse(exhibit.read_text(encoding="utf-8"))) == ("", "", "2026-09-30")

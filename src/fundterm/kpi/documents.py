@@ -227,6 +227,7 @@ ORDINAL_LABEL = re.compile(rf"(?P<ordinal>{ORDINAL_QUARTER}) (?P<year>20\d{{2}})
 EARNINGS_TITLE = re.compile(
     rf"\bEARNINGS RELEASE (?:- )?({ORDINAL_QUARTER} 20\d{{2}}) RESULTS\b", re.IGNORECASE
 )
+RESULTS_TITLE = re.compile(r"\b(Q[1-4]\s*(?:FY\s*)?'?\d{2,4})\s+results\b", re.IGNORECASE)
 
 
 def fiscal_quarter(label: str) -> str:
@@ -290,6 +291,13 @@ def document_period(document: Document) -> tuple[str, str, str]:
         ]
         if end := max(dates):
             return quarter_end_of(end), f"WORLDWIDE | {end[:4]}", ""
+    head = document.text[:800]
+    headline = RESULTS_PERIOD.search(head)
+    if headline and (end := dated_end(headline[0])):
+        return "", "", end
+    short_title = RESULTS_TITLE.search(head)
+    if short_title:
+        return short_title[1], "", ""
     return "", "", ""
 
 
@@ -317,6 +325,11 @@ PERIOD_END = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2}),?", re.IGNOR
 
 
 DATED_END = re.compile(PERIOD_END.pattern + r"\s*((?:19|20)\d{2})", re.IGNORECASE)
+RESULTS_PERIOD = re.compile(
+    rf"\bresults\s+(?:for\s+)?(?:the\s+)?{ORDINAL_QUARTER}"
+    rf"(?:\s+and\s+(?:the\s+)?(?:full|fiscal)\s+year)?\s+ended\s+{DATED_END.pattern}",
+    re.IGNORECASE,
+)
 WEEKLY_RESULTS = re.compile(
     rf"\breports? (?P<quarter>{ORDINAL_QUARTER})",
     re.IGNORECASE,
