@@ -146,3 +146,22 @@ def test_yahoo_split_adjusted_history_is_converted_to_trading_day_basis():
     val = Valuation(FiledFundamentals(fixture(), "1231"), quotes, {})
     assert val.cell("pe", day)["value"] == 10
     assert val.cell("price_sales", day)["value"] == 1.2
+
+
+def test_split_between_filing_and_close_rebases_disclosed_eps_and_shares():
+    day = "2024-06-02"
+    quotes = market(day, price=3)
+    quotes["splits"] = [{"time": "2024-06-01", "value": 10}]
+    val = Valuation(FiledFundamentals(fixture(), "1231"), quotes, {})
+    assert val.cell("pe", day)["value"] == pytest.approx(6)
+    assert val.cell("price_sales", day)["value"] == pytest.approx(1.2)
+
+
+def test_direct_listing_ignores_hidden_ixbrl_metadata_before_the_cover():
+    html = (
+        "<ix:header><ix:hidden>" + "x " * 20_000 + "</ix:hidden></ix:header><table><tr>"
+        "<td>Title of each class</td><td>Trading Symbol</td><td>Name of each exchange</td>"
+        "</tr><tr><td>Ordinary Shares</td><td>ASML</td><td>Nasdaq Stock Market LLC</td>"
+        "</tr></table>"
+    )
+    assert security_ratio(html, "ASML") == 1

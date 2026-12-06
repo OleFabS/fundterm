@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecError
-from fundterm.providers.sec.concepts import CONCEPTS, Concept
+from fundterm.providers.sec.concepts import Concept
 from fundterm.providers.sec.filings import archive_dir
 from fundterm.providers.sec.instances import merge_instance
 from fundterm.providers.sec.normalize import normalize
@@ -20,6 +20,7 @@ from fundterm.services.market import PRICE_TTL
 from fundterm.services.ratios import (
     BANK_REASON,
     METRIC_NAMES,
+    RATIO_BASE_CONCEPTS,
     RATIO_CONCEPTS,
     Fact,
     Inputs,
@@ -46,7 +47,7 @@ SHARES = Concept(
     ("CommonStockSharesOutstanding",),
     ("NumberOfSharesOutstanding", "NumberOfOrdinarySharesOutstanding"),
 )
-FUNDAMENTAL_CONCEPTS = (*CONCEPTS, *RATIO_CONCEPTS, SHARES)
+FUNDAMENTAL_CONCEPTS = (*RATIO_BASE_CONCEPTS, *RATIO_CONCEPTS, SHARES)
 METRIC_NAMES.update(
     {
         "share_price": "Kurs je Stammaktie in Berichtswährung",
@@ -238,12 +239,24 @@ class SecurityRatio:
 
 
 class FilingText(HTMLParser):
+    HIDDEN = {"ix:header", "ix:hidden", "script", "style"}
+
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.HIDDEN:
+            self.hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.HIDDEN and self.hidden:
+            self.hidden -= 1
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        if not self.hidden:
+            self.parts.append(data)
 
 
 NUMBERS = {
@@ -367,6 +380,35 @@ class Valuation:
             }
         return values
 
+    def _reported_basis(self, fact: Fact, quote_day: str, *, shares: bool = False) -> Fact:
+        if not shares and (underlying := fact.get("components")):
+            components = [self._reported_basis(item, quote_day) for item in underlying]
+            if all(a is b for a, b in zip(components, underlying, strict=True)):
+                return fact
+            terms = [item["value"] for item in components]
+            if len(terms) == 3:
+                terms[-1] *= -1
+            return derived(sum(terms), components, fact["formula"])
+        filed = fact.get("filed")
+        if not filed:
+            return fact
+        factor = prod(
+            item["value"]
+            for item in self.market.get("splits", [])
+            if filed < item["time"] <= quote_day
+        )
+        if factor == 1:
+            return fact
+        split = {
+            "value": factor,
+            "unit": "×",
+            "source": "Yahoo · Splits",
+            "start": filed,
+            "end": quote_day,
+        }
+        value = fact["value"] * factor if shares else fact["value"] / factor
+        return derived(value, [fact, split], "Umrechnung auf Aktienbasis des Stichtags")
+
     def inputs(self, day: str) -> tuple[Inputs, str | None]:
         values = {**self.fundamentals.snapshot(day), **self.quote(day)}
         close = values.get("trading_close")
@@ -404,7 +446,10 @@ class Valuation:
             "Kurs mal Wechselkurs geteilt durch Stammaktien je Kurseinheit",
             reporting_currency,
         )
+        if eps := values.get("eps_diluted"):
+            values["eps_diluted"] = self._reported_basis(eps, close["end"])
         if shares := values.get("shares_outstanding"):
+            shares = self._reported_basis(shares, close["end"], shares=True)
             values["market_cap"] = derived(
                 values["share_price"]["value"] * shares["value"],
                 [values["share_price"], shares],
@@ -421,8 +466,14 @@ class Valuation:
         )
         return values, None
 
-    def cell(self, key: str, day: str) -> dict:
-        values, issue = self.inputs(day)
+    def cell(
+        self,
+        key: str,
+        day: str,
+        *,
+        prepared: tuple[Inputs, str | None] | None = None,
+    ) -> dict:
+        values, issue = prepared if prepared is not None else self.inputs(day)
         ratio = VALUATIONS[key]
         result = calculate(ratio, values, self.bank)
         if issue and key != "dividend_yield" and result["reason"] != BANK_REASON:

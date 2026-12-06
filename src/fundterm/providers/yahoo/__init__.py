@@ -3,6 +3,7 @@ import random
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from typing import Any
 
 from fundterm.providers.base import ProviderError
@@ -52,6 +53,9 @@ class YahooProvider:
 
     async def quarterly(self, ticker: str) -> list[dict]:
         return await self._run(ticker, quarterly)
+
+    async def quarterly_ratios(self, ticker: str) -> list[dict]:
+        return await self._run(ticker, partial(quarterly, for_ratios=True))
 
     async def news(self, ticker: str, company: str) -> list[dict]:
         return await self._run(ticker, news)

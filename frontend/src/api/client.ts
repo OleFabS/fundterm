@@ -57,6 +57,39 @@ export type Financials = Freshness & {
   hint: string | null;
 };
 
+export type RatioCadence = "annual" | "quarter" | "ltm";
+export type RatioInput = {
+  key?: string;
+  name?: string;
+  metric?: string;
+  value: number;
+  unit: string;
+  source: string;
+  start?: string | null;
+  end?: string | null;
+  filed?: string | null;
+  tag?: string;
+  namespace?: string;
+  accessions?: (string | null)[];
+  formula?: string;
+  derivation?: FinancialValue["derivation"];
+  weight?: number;
+  analysts?: number | null;
+  observed?: string;
+  components?: RatioInput[];
+};
+export type RatioPoint = { end: string; value: number | null; reason: string | null; derived: boolean };
+export type RatioCellData = RatioPoint & { inputs: RatioInput[] };
+export type RatioDefinition = { key: string; name: string; group: string; unit: string; formula: string };
+export type RatioOverviewData = { rows: RatioDefinition[]; current: Record<string, RatioCellData> };
+export type RatioTable = {
+  columns: string[];
+  rows: (RatioDefinition & { cells: RatioCellData[] })[];
+  current: Record<string, RatioCellData>;
+  forward: Record<string, RatioCellData[]>;
+  stale: boolean;
+};
+
 export type PricePoint = { time: string; value: number };
 export type Prices = Freshness & { points: PricePoint[]; current_price: number | null };
 export type RatingKey = "strongBuy" | "buy" | "hold" | "sell" | "strongSell";
@@ -164,6 +197,12 @@ export const api = {
     request<Financials>(`/company/${encodeURIComponent(ticker)}/financials`, signal),
   segments: (ticker: string, signal?: AbortSignal) =>
     request<Segments>(`/company/${encodeURIComponent(ticker)}/segments`, signal),
+  ratios: (ticker: string, cadence: RatioCadence, signal?: AbortSignal) =>
+    request<RatioTable>(`/company/${encodeURIComponent(ticker)}/ratios?cadence=${cadence}`, signal),
+  ratioOverview: (ticker: string, signal?: AbortSignal) =>
+    request<RatioOverviewData>(`/company/${encodeURIComponent(ticker)}/ratios/overview`, signal),
+  dailyRatio: (ticker: string, key: string, signal?: AbortSignal) =>
+    request<{ points: RatioPoint[] }>(`/company/${encodeURIComponent(ticker)}/ratios/daily?key=${encodeURIComponent(key)}`, signal),
   prices: (ticker: string, signal?: AbortSignal) =>
     request<Prices>(`/company/${encodeURIComponent(ticker)}/prices`, signal),
   analysts: (ticker: string, signal?: AbortSignal) =>

@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from fundterm.db.repo import Repository
@@ -5,10 +7,12 @@ from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecClient, SecError
 from fundterm.providers.sec.tickers import normalize_ticker
 from fundterm.services.company import CompanyService
+from fundterm.services.company_ratios import Cadence, company_ratios, daily_ratios
 from fundterm.services.financials import with_quarterly
 from fundterm.services.market import ANALYST_TTL, PRICE_TTL
 from fundterm.services.news import news
 from fundterm.services.segments import company_segments
+from fundterm.services.valuation import VALUATIONS
 
 router = APIRouter(prefix="/api")
 
@@ -70,6 +74,23 @@ async def company_financials(ticker: str, request: Request) -> dict:
         **with_quarterly(sec, quarterly, result.get("fiscal_year_end") or ""),
         **freshness(result),
     }
+
+
+@router.get("/company/{ticker}/ratios")
+async def ratios(ticker: str, request: Request, cadence: Cadence = "annual") -> dict:
+    return await company_ratios(service(request), ticker, cadence)
+
+
+@router.get("/company/{ticker}/ratios/overview")
+async def ratio_overview(ticker: str, request: Request) -> dict:
+    return await company_ratios(service(request), ticker, "ltm", overview=True)
+
+
+@router.get("/company/{ticker}/ratios/daily")
+async def ratio_daily(ticker: str, request: Request, key: str, start: date | None = None) -> dict:
+    if key not in VALUATIONS:
+        raise HTTPException(422, "Unbekanntes historisches Multiple")
+    return await daily_ratios(service(request), ticker, key, start)
 
 
 @router.get("/company/{ticker}/segments")

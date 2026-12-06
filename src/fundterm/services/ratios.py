@@ -1,7 +1,7 @@
 """Financial ratios and their auditable inputs."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from math import isfinite
 from typing import Any
@@ -79,7 +79,7 @@ RATIO_CONCEPTS = (
         "short_borrowings",
         "balance",
         "instant",
-        ("ShortTermBorrowings", "OtherShortTermBorrowings"),
+        ("ShortTermBorrowings", "OtherShortTermBorrowings", "CommercialPaper"),
         ("ShorttermBorrowings",),
     ),
     Concept("net_interest_income", "income", "flow", ("InterestIncomeExpenseNet",), ()),
@@ -94,7 +94,7 @@ RATIO_CONCEPTS = (
             "AvailableForSaleSecuritiesCurrent",
             "DebtSecuritiesCurrent",
         ),
-        ("ShorttermInvestments", "CurrentFinancialAssetsAtFairValueThroughProfitOrLoss"),
+        ("ShorttermInvestments",),
     ),
     Concept(
         "cash_and_investments",
@@ -102,6 +102,30 @@ RATIO_CONCEPTS = (
         "instant",
         ("CashCashEquivalentsAndShortTermInvestments",),
         (),
+    ),
+    Concept(
+        "ifrs_cash_assets_pnl",
+        "balance",
+        "instant",
+        (),
+        ("CurrentFinancialAssetsAtFairValueThroughProfitOrLoss",),
+    ),
+    Concept(
+        "ifrs_cash_assets_oci",
+        "balance",
+        "instant",
+        (),
+        ("CurrentFinancialAssetsAtFairValueThroughOtherComprehensiveIncome",),
+    ),
+    Concept(
+        "ifrs_cash_assets_ac", "balance", "instant", (), ("CurrentFinancialAssetsAtAmortisedCost",)
+    ),
+    Concept(
+        "ifrs_noncurrent_bonds",
+        "balance",
+        "instant",
+        (),
+        ("NoncurrentPortionOfNoncurrentBondsIssued",),
     ),
     Concept(
         "receivables",
@@ -139,6 +163,16 @@ RATIO_CONCEPTS = (
         ("PaymentsForRepurchaseOfCommonStock",),
         ("PaymentsToAcquireOrRedeemEntitysShares",),
     ),
+)
+RATIO_BASE_CONCEPTS = tuple(
+    replace(
+        concept,
+        gaap=(*concept.gaap, "PaymentsToAcquireProductiveAssets"),
+        ifrs=(*concept.ifrs, "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"),
+    )
+    if concept.metric == "capital_expenditure"
+    else concept
+    for concept in CONCEPTS
 )
 METRIC_NAMES = {
     "revenue": "Umsatz",
@@ -548,22 +582,16 @@ def enrich(values: Inputs) -> Inputs:
         "Nettozinsertrag plus zinsunabhängiger Ertrag",
     )
     if "debt" not in values:
-        combine(
-            values,
-            "term_debt",
-            ("current_debt", "noncurrent_debt"),
-            lambda a, b: a + b,
-            "Laufende Anteile plus langfristige Finanzschulden",
-        )
-        if "short_borrowings" in values:
-            combine(
-                values,
-                "term_debt",
-                ("short_borrowings", "noncurrent_debt"),
-                lambda a, b: a + b,
-                "Kurzfristige Kreditaufnahme plus langfristige Finanzschulden",
+        long_term = values.get("noncurrent_debt")
+        if long_term and "ifrs_noncurrent_bonds" in values:
+            bond = values["ifrs_noncurrent_bonds"]
+            values["noncurrent_debt"] = derived(
+                long_term["value"] + bond["value"],
+                [long_term, bond],
+                "Langfristige Kredite plus langfristige Anleihen",
             )
-            if "current_debt" in values or values.get("term_debt", {}).get("tag") == "LongTermDebt":
+        if "term_debt" in values:
+            if "short_borrowings" in values:
                 combine(
                     values,
                     "debt",
@@ -571,8 +599,36 @@ def enrich(values: Inputs) -> Inputs:
                     lambda a, b: a + b,
                     "Langfristige Finanzschulden plus kurzfristige Kreditaufnahme",
                 )
-        if "debt" not in values and "term_debt" in values:
-            values["debt"] = values["term_debt"]
+            else:
+                values["debt"] = values["term_debt"]
+        else:
+            current = values.get("current_debt")
+            if current and current.get("tag") != "DebtCurrent" and "short_borrowings" in values:
+                combine(
+                    values,
+                    "total_current_debt",
+                    ("current_debt", "short_borrowings"),
+                    lambda a, b: a + b,
+                    "Laufende Anteile plus kurzfristige Kreditaufnahme",
+                )
+            else:
+                total_current = current or values.get("short_borrowings")
+                if total_current:
+                    values["total_current_debt"] = total_current
+            combine(
+                values,
+                "debt",
+                ("total_current_debt", "noncurrent_debt"),
+                lambda a, b: a + b,
+                "Kurzfristige plus langfristige Finanzschulden",
+            )
+    combine(
+        values,
+        "short_investments",
+        ("ifrs_cash_assets_pnl", "ifrs_cash_assets_oci", "ifrs_cash_assets_ac"),
+        lambda a, b, c: a + b + c,
+        "Kurzfristige Finanzanlagen nach IFRS-Bewertungskategorien",
+    )
     combine(
         values,
         "cash_and_investments",
@@ -682,14 +738,26 @@ class RatioPeriods:
             for metric, kind in FLOW_KINDS.items():
                 if all(metric in quarter for quarter in quarters):
                     facts = [quarter[metric] for quarter in quarters]
-                    value = sum(fact["value"] for fact in facts)
-                    flows[metric] = derived(
-                        value / 4 if kind == "average" else value,
-                        facts,
-                        "Durchschnitt aus vier Quartalen"
-                        if kind == "average"
-                        else "Summe aus vier Quartalen",
-                    )
+                    if kind == "average":
+                        days = [
+                            (
+                                date.fromisoformat(fact["end"]) - date.fromisoformat(fact["start"])
+                            ).days
+                            + 1
+                            if fact.get("start")
+                            else 91
+                            for fact in facts
+                        ]
+                        value = sum(
+                            fact["value"] * count for fact, count in zip(facts, days, strict=True)
+                        )
+                        flows[metric] = derived(
+                            value / sum(days), facts, "Nach Quartalstagen gewichteter Durchschnitt"
+                        )
+                    else:
+                        flows[metric] = derived(
+                            sum(fact["value"] for fact in facts), facts, "Summe aus vier Quartalen"
+                        )
         # A reported year bridged with current and comparative year-to-date flows.
         latest = max((item for item in self.ends("annual") if item < end), default="")
         if not latest or (date.fromisoformat(end) - date.fromisoformat(latest)).days > 300:

@@ -10,9 +10,10 @@ import { NewsTab } from "./NewsTab";
 import { PricePanel } from "./PricePanel";
 import { FinancialsTab } from "./FinancialsTab";
 import { OverviewTab } from "./OverviewTab";
+import { RatioOverview, RatiosTab } from "./RatiosTab";
 
 const tabs = [
-  ["overview", "Übersicht"], ["financials", "Financials"], ["kpis", "Segmente & KPIs"],
+  ["overview", "Übersicht"], ["financials", "Financials"], ["ratios", "Kennzahlen"], ["kpis", "Segmente & KPIs"],
   ["analysts", "Analysten"], ["news", "News"], ["filings", "Filings"],
 ] as const;
 
@@ -50,7 +51,8 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
     <nav className="company-tabs" aria-label="Firmenseite">
       {tabs.map(([key, label]) => <NavLink key={key} to={`${base}/${key}`}>{label}</NavLink>)}
     </nav>
-    {tab === "overview" && <PricePanel ticker={ticker} />}
+    {tab === "overview" && <><PricePanel ticker={ticker} /><RatioOverview ticker={ticker} /></>}
+    {tab === "ratios" && <RatiosTab ticker={ticker} />}
     {(tab === "overview" || tab === "financials") && <CompanyFinancials ticker={ticker} overview={tab === "overview"} />}
     {tab === "overview" && <NewsTab ticker={ticker} preview />}
     {tab === "kpis" && <>

@@ -1,16 +1,17 @@
-import { LineChart } from "echarts/charts";
+import { LineChart, ScatterChart } from "echarts/charts";
 import { AriaComponent, GridComponent, TooltipComponent } from "echarts/components";
 import { init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 
-use([LineChart, AriaComponent, GridComponent, TooltipComponent, CanvasRenderer]);
+use([LineChart, ScatterChart, AriaComponent, GridComponent, TooltipComponent, CanvasRenderer]);
 
 type Point = { date: string; value: number | null };
-export default function MetricChart({ label, unit, points }: {
+export default function MetricChart({ label, unit, points, discrete = false }: {
   label: string;
   unit: string;
   points: Point[];
+  discrete?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,10 +31,13 @@ export default function MetricChart({ label, unit, points }: {
     chart.setOption({
       aria: { enabled: true },
       grid: { left: 8, right: 24, top: 30, bottom: 12, containLabel: true },
-      tooltip: { trigger: "axis", renderMode: "richText" },
-      xAxis: { type: "category", data: points.map(point => point.date) },
+      tooltip: { trigger: discrete ? "item" : "axis", renderMode: "richText" },
+      xAxis: discrete ? { type: "time" } : { type: "category", data: points.map(point => point.date) },
       yAxis: { type: "value", name: unit, scale: true },
-      series: [{ name: label, type: "line", data: points.map(point => point.value), connectNulls: false }],
+      series: discrete
+        ? [{ name: label, type: "scatter", data: points.filter(point => point.value != null)
+          .map(point => [point.date, point.value]) }]
+        : [{ name: label, type: "line", data: points.map(point => point.value), connectNulls: false }],
     });
     syncTheme();
     return () => {
@@ -41,7 +45,7 @@ export default function MetricChart({ label, unit, points }: {
       resize.disconnect();
       chart.dispose();
     };
-  }, [label, unit, points]);
+  }, [label, unit, points, discrete]);
 
   return <div className="metric-chart" ref={container} role="img" aria-label={`Zeitreihe: ${label} (${unit})`} />;
 }

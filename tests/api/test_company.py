@@ -295,3 +295,53 @@ def test_segment_route_refreshes_version_ten_for_newco(fixture_client):
     assert response.status_code == 200
     assert response.json()["version"] == 11
     assert response.json()["blocks"] == []
+
+
+def test_ratios_endpoints_include_groups_provenance_and_daily_closes(fixture_client):
+    from datetime import UTC, datetime
+
+    client, _, state = fixture_client
+    state["now"] = datetime(2025, 2, 4, tzinfo=UTC).timestamp()
+    state["fiscal_year_end"] = "1231"
+    facts = state["facts"]["facts"]["us-gaap"]
+    base = facts["Revenues"]["units"]["USD"][0]
+    facts["EarningsPerShareDiluted"] = {"units": {"USD/shares": [{**base, "val": 5}]}}
+    facts["GrossProfit"] = {"units": {"USD": [{**base, "val": 40}]}}
+
+    class Providers:
+        async def valuation_market(self, ticker):
+            return {
+                "currency": "USD",
+                "points": [
+                    {"time": day, "value": 50} for day in ("2024-12-31", "2025-01-31", "2025-02-03")
+                ],
+            }
+
+        async def analysts(self, ticker):
+            return {
+                "ratings": [],
+                "forward_consensus": {
+                    "source": "Yahoo",
+                    "eps": [
+                        {"unit": "USD", "value": 5, "analysts": 2, "end": "2025-12-31"},
+                        {"unit": "USD", "value": 6, "analysts": 3, "end": "2026-12-31"},
+                    ],
+                },
+            }
+
+    service = client.app.state.company_service
+    service.prices = service.analysts = Providers()
+    response = client.get("/api/company/NFLX/ratios?cadence=annual")
+    assert response.status_code == 200
+    data = response.json()
+    rows = {row["key"]: row for row in data["rows"]}
+    assert rows["gross_margin"]["cells"][0]["value"] == 40
+    assert rows["gross_margin"]["cells"][0]["inputs"][0]["source"] == "SEC"
+    assert rows["pe"]["cells"][0]["value"] is None
+    assert data["current"]["pe"]["value"] == 10
+    assert data["current"]["forward_pe"]["inputs"][1]["components"][0]["analysts"] == 2
+
+    daily = client.get("/api/company/NFLX/ratios/daily?key=pe&start=2025-01-01")
+    assert daily.status_code == 200
+    assert [point["value"] for point in daily.json()["points"]] == [None, 10]
+    assert client.get("/api/company/NFLX/ratios/daily?key=bogus").status_code == 422

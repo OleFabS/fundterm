@@ -194,3 +194,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .segment-tables { margin-bottom: 32px; }
 .segment-block { margin: 0 0 24px; }
 .segment-block h2 { margin-bottom: 4px; }
+
+.ratio-group h2, #valuation-summary { font-size: 16px; font-weight: 650; }
+.ratio-group .table-scroll { margin-bottom: 16px; }
+.ratio-group .source-detail { min-width: 13rem; }

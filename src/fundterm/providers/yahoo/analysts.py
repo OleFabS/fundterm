@@ -85,11 +85,11 @@ def analysts(stock: Any) -> dict:
 
 
 def forward_consensus(stock: Any) -> dict:
-    analysis = getattr(stock, "_analysis", None)
-    if analysis is None:
+    fetch_trend = getattr(getattr(stock, "_analysis", None), "_fetch_earnings_trend", None)
+    if fetch_trend is None:
         return {}
     # yfinance's public frames omit Yahoo's fiscal end dates and currencies.
-    trend = analysis._fetch_earnings_trend(None)
+    trend = fetch_trend(None)
     snapshot: dict[str, Any] = {
         "source": "Yahoo · earningsTrend",
         "eps": [],
