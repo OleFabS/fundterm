@@ -22,6 +22,8 @@ from itertools import takewhile
 from rapidfuzz import fuzz, process
 
 from fundterm.kpi.documents import (
+    DURATION,
+    PERIOD_END,
     YEAR,
     dated_end,
     quarter_end_of,
@@ -72,6 +74,22 @@ NON_QUARTERLY = re.compile(
 )
 SENTENCE_BREAK = re.compile(r"[.!?]\s+")
 PER_SHARE = re.compile(r"\b(per (?:common )?share|eps)\b", re.IGNORECASE)
+
+# Searchable text layers may flatten a two-period, two-year comparison into one block.
+FLAT_DURATION = rf"{DURATION.pattern}\s+{PERIOD_END.pattern},?"
+FLAT_HEADER = re.compile(
+    rf"(?P<first>{FLAT_DURATION})\s+(?P<second>{FLAT_DURATION})\s+"
+    rf"(?P<scale>\(in [^()]+\))(?:\s+\(\d+\))?"
+    rf"\s+(?P<year>{YEAR.pattern})\s+(?P<prior>{YEAR.pattern})"
+    r"\s+(?P=year)\s+(?P=prior)(?=\s)",
+    re.IGNORECASE,
+)
+FLAT_NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+FLAT_VALUE = rf"(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))(?:\s*%)?"
+FLAT_ROW = re.compile(
+    rf"\s*(?P<label>[^\W\d_][^\d:;]*?)\s+"
+    rf"(?P<values>{FLAT_VALUE}(?:\s+{FLAT_VALUE}){{3}})(?=\s|$)"
+)
 
 
 @dataclass(frozen=True)
@@ -397,6 +415,67 @@ def locate_row(document: Document, label: str) -> Row | None:
         ]
         candidates.sort(key=lambda row: len(_label_cell(row).text))
     return candidates[0] if candidates else None
+
+
+def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[Row]:
+    """Recover a row only when the exact quotation aligns with a printed header."""
+    text = document.text
+    quote = normalize_whitespace(quote)
+    start = text.find(quote) if quote else -1
+    if start < 0 or document.row_at(start) is not None or text.find(quote, start + 1) != -1:
+        return []
+    boundary = bisect_right(document.block_starts, start)
+    left = document.block_starts[boundary - 1] if boundary else 0
+    right = document.block_starts[boundary] if boundary < len(document.block_starts) else len(text)
+    end = start + len(quote)
+    headers = list(FLAT_HEADER.finditer(text, left, start))
+    if not headers or end > right:
+        return []
+
+    header = headers[-1]
+    if header["year"] == header["prior"]:
+        return []
+    offset = header.end()
+    while (match := FLAT_ROW.match(text, offset, right)) and match.end() <= end:
+        if match.start("label") == start and match.end() == end:
+            break
+        offset = match.end()
+    else:
+        return []
+    if lookup and lookup.casefold() != match["label"].casefold():
+        return []
+    # An additional figure would make the five-cell layout ambiguous.
+    if re.match(r"\s+[+$€£(\-]?\d", text[end:right]):
+        return []
+
+    def cell(span: tuple[int, int], column: int, colspan: int = 1) -> Cell:
+        first, last = span
+        return Cell(text[first:last], first, last, grid_start=column, colspan=colspan)
+
+    def row(cells: list[Cell]) -> Row:
+        return Row(cells, cells[0].start, cells[-1].end, table=header.start(), grid_width=5)
+
+    years = list(YEAR.finditer(text, header.start("year"), header.end()))
+    values = list(re.finditer(FLAT_VALUE, match["values"]))
+    value_start = match.start("values")
+    return [
+        row([cell(header.span("first"), 1, 2), cell(header.span("second"), 3, 2)]),
+        row(
+            [
+                cell(header.span("scale"), 0),
+                *[cell(year.span(), i) for i, year in enumerate(years, 1)],
+            ]
+        ),
+        row(
+            [
+                cell(match.span("label"), 0),
+                *[
+                    cell((value_start + value.start(), value_start + value.end()), i)
+                    for i, value in enumerate(values, 1)
+                ],
+            ]
+        ),
+    ]
 
 
 def _metric_tokens(text: str) -> list[str]:
@@ -741,6 +820,9 @@ def verify(
             ):
                 located, lookup = row_found, fallback_label
                 break
+    if located is None and (flat_rows := _flat_comparison_rows(document, quote, lookup)):
+        located = flat_rows[-1]
+        document = replace(document, rows=flat_rows)
     if located is not None:
         start, end = located.start, located.end
     elif ":" in lookup:

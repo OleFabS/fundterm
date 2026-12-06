@@ -982,3 +982,70 @@ def test_word_coverage_allows_listed_abbreviations_only(kpi_name, label, value, 
         period="2026-Q3",
     )
     assert result.status == status
+
+
+def test_flat_comparison_table_requires_the_printed_quarter_value_and_scale():
+    doc = parse(
+        "<p>Nine Months Ended September 30, Three Months Ended September 30, "
+        "(IN MILLIONS, except %) (1) 2026 2025 2026 2025 "
+        "Monthly users 93 72 93 72 Unique buyers 128 107 94 77 "
+        "Total transactions 15,477 10,964 5,656 4,013 Ratio 19.7 % 22.0 % 20.1 % 21.0 %</p>"
+    )
+    for name, quote, quarter_value, ytd_value in [
+        ("Unique buyers", "Unique buyers 128 107 94 77", 94_000_000, 128_000_000),
+        (
+            "Total transactions",
+            "Total transactions 15,477 10,964 5,656 4,013",
+            5_656_000_000,
+            15_477_000_000,
+        ),
+    ]:
+        for label in (name, ""):
+            fields = dict(
+                kpi_name=name,
+                quote=quote,
+                row_label=label,
+                period="2026-Q3",
+                period_end="2026-09-30",
+                column="2026",
+                unit="Anzahl",
+            )
+            accepted = verify(doc, value=quarter_value, **fields)
+            assert accepted.status == CONFIRMED, accepted.reason
+            assert doc.text[accepted.quote_start : accepted.quote_end] == quote
+            assert verify(doc, value=ytd_value, **fields).status == UNCONFIRMED
+            assert verify(doc, value=quarter_value / 1e6, **fields).status == UNCONFIRMED
+            assert (
+                verify(doc, value=quarter_value, **(fields | {"column": "2025"})).status
+                == UNCONFIRMED
+            )
+            assert (
+                verify(doc, value=quarter_value, **(fields | {"period_end": "2026-06-30"})).status
+                == UNCONFIRMED
+            )
+    assert (
+        verify(
+            doc,
+            kpi_name="Repeat buyers",
+            row_label="Unique buyers",
+            quote="Unique buyers 128 107 94 77",
+            period="2026-Q3",
+            period_end="2026-09-30",
+            column="2026",
+            value=94_000_000,
+        ).status
+        == UNCONFIRMED
+    )
+    assert (
+        verify(
+            doc,
+            kpi_name="Unique buyers",
+            row_label="Unique buyers",
+            quote="Unique buyers 128 107 94 77 invented",
+            period="2026-Q3",
+            period_end="2026-09-30",
+            column="2026",
+            value=94_000_000,
+        ).status
+        == UNCONFIRMED
+    )
