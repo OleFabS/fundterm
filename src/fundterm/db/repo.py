@@ -78,6 +78,24 @@ class Repository:
                 ).fetchall()
             ]
 
+    def save_consensus(
+        self, ticker: str, fetched_at: float, observed_on: str, payload: dict
+    ) -> None:
+        with self._lock:
+            self._connection.execute(
+                "INSERT INTO consensus_snapshots VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                [ticker, fetched_at, observed_on, json.dumps(payload)],
+            )
+
+    def consensus_snapshots(self, ticker: str) -> list[dict]:
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT observed_on, payload FROM consensus_snapshots "
+                "WHERE ticker = ? ORDER BY fetched_at",
+                [ticker],
+            ).fetchall()
+        return [{**json.loads(payload), "date": day} for day, payload in rows]
+
     def save_facts(self, cik: str, data: dict, *, now: float | None = None) -> None:
         rows = []
         fetched = time.time() if now is None else now

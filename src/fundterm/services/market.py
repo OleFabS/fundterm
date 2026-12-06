@@ -39,10 +39,16 @@ class MarketCache:
         source: str,
         ttl: int,
         fetch: Callable[[], Awaitable[dict]],
+        *,
+        require_forward: bool = False,
     ) -> dict:
         async def refresh() -> dict:
             cached = await asyncio.to_thread(self.repo.get, kind, ticker, ttl=ttl, now=self.clock())
-            if cached is not None and cached.fresh:
+            if (
+                cached is not None
+                and cached.fresh
+                and (not require_forward or "forward_consensus" in cached.value)
+            ):
                 return {**cached.value, "fetched_at": cached.fetched_at, "stale": False}
             try:
                 value = await fetch()
@@ -53,6 +59,12 @@ class MarketCache:
             now = self.clock()
             if kind == "analysts":
                 value = rating_history(value, cached.value if cached is not None else {}, now)
+                consensus = value.get("forward_consensus")
+                if consensus:
+                    observed = datetime.fromtimestamp(now, UTC).date().isoformat()
+                    await asyncio.to_thread(
+                        self.repo.save_consensus, ticker, now, observed, consensus
+                    )
             await asyncio.to_thread(self.repo.put, kind, ticker, value, source, now=now)
             return {**value, "fetched_at": now, "stale": False}
 

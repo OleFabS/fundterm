@@ -68,6 +68,7 @@ def analysts(stock: Any) -> dict:
             "eps": consensus(stock.earnings_estimate),
             "revenue": consensus(stock.revenue_estimate),
         },
+        "forward_consensus": forward_consensus(stock),
         "earnings_history": [
             {
                 "date": date.date().isoformat(),
@@ -81,3 +82,48 @@ def analysts(stock: Any) -> dict:
         if history is not None
         else [],
     }
+
+
+def forward_consensus(stock: Any) -> dict:
+    analysis = getattr(stock, "_analysis", None)
+    if analysis is None:
+        return {}
+    # yfinance's public frames omit Yahoo's fiscal end dates and currencies.
+    trend = analysis._fetch_earnings_trend(None)
+    snapshot: dict[str, Any] = {
+        "source": "Yahoo · earningsTrend",
+        "eps": [],
+        "revenue": [],
+        "eps_trend": {str(days): [] for days in (7, 30, 60, 90)},
+    }
+    for row in trend.get("trend", []):
+        if row.get("period") not in {"0y", "+1y"} or not row.get("endDate"):
+            continue
+        for key, field, currency_key in (
+            ("eps", "earningsEstimate", "earningsCurrency"),
+            ("revenue", "revenueEstimate", "revenueCurrency"),
+        ):
+            estimate = row.get(field) or {}
+            value = yahoo_number(estimate, "avg")
+            unit = estimate.get(currency_key)
+            if value is not None and unit:
+                snapshot[key].append(
+                    {
+                        "value": value,
+                        "unit": unit,
+                        "end": row["endDate"],
+                        "analysts": yahoo_number(estimate, "numberOfAnalysts"),
+                    }
+                )
+        eps = row.get("epsTrend") or {}
+        unit = eps.get("epsTrendCurrency")
+        for days, entries in snapshot["eps_trend"].items():
+            value = yahoo_number(eps, f"{days}daysAgo")
+            if value is not None and unit:
+                entries.append({"value": value, "unit": unit, "end": row["endDate"]})
+    return snapshot
+
+
+def yahoo_number(entry: dict, key: str) -> float | None:
+    raw = entry.get(key)
+    return number(raw.get("raw") if isinstance(raw, dict) else raw)

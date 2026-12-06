@@ -122,3 +122,34 @@ def test_rate_limit_backoff_does_not_break_prices(monkeypatch):
 
     asyncio.run(run())
     assert pauses == [1.25, 2.25]
+
+
+def test_forward_consensus_preserves_yahoo_units_fiscal_dates_and_observations():
+    from types import SimpleNamespace
+
+    from fundterm.providers.yahoo.analysts import forward_consensus
+
+    row = {
+        "period": "0y",
+        "endDate": "2026-12-31",
+        "earningsEstimate": {
+            "avg": {"raw": 17.5},
+            "earningsCurrency": "USD",
+            "numberOfAnalysts": {"raw": 11},
+        },
+        "revenueEstimate": {"avg": {"raw": 5e12}, "revenueCurrency": "TWD"},
+        "epsTrend": {"7daysAgo": {"raw": 16.9}, "epsTrendCurrency": "USD"},
+    }
+    stock = SimpleNamespace(
+        _analysis=SimpleNamespace(_fetch_earnings_trend=lambda _: {"trend": [row]}),
+    )
+    result = forward_consensus(stock)
+    assert result["eps"][0] == {
+        "value": 17.5,
+        "unit": "USD",
+        "analysts": 11,
+        "end": "2026-12-31",
+    }
+    assert result["revenue"][0]["unit"] == "TWD"
+    assert result["eps_trend"]["7"] == [{"value": 16.9, "unit": "USD", "end": "2026-12-31"}]
+    assert result["eps_trend"]["30"] == []

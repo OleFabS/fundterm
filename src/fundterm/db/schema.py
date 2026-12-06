@@ -1,7 +1,7 @@
 from importlib.resources import files
 from typing import Any
 
-VERSION = 2
+VERSION = 3
 
 
 def migrate(connection: Any) -> int:

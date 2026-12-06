@@ -41,7 +41,7 @@ def test_persistence_migration_and_cache(tmp_path):
     repo = Repository(path)
     assert repo.get("companies", "NFLX").value["name"] == "Netflix"
     assert repo.watchlist() == ["NFLX"]
-    assert repo.version == 2
+    assert repo.version == 3
     repo.close()
 
 
@@ -56,10 +56,11 @@ def test_upgrade_from_v1_keeps_populated_data(tmp_path):
     repo.close()
     conn = duckdb.connect(str(path))
     conn.execute("DROP TABLE kpi_values")
+    conn.execute("DROP TABLE consensus_snapshots")
     conn.execute("UPDATE schema_version SET version = 1")
     conn.close()
     repo = Repository(path)
-    assert repo.version == 2
+    assert repo.version == 3
     assert repo.get("companies", "NFLX").value["name"] == "Netflix"
     assert repo.watchlist() == ["NFLX"]
     repo.close()
