@@ -17,7 +17,7 @@ from fundterm.kpi.templates import template_for
 from fundterm.llm.base import LlmError, LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
 
-PROMPT_VERSION = "kpi-propose-4"
+PROMPT_VERSION = "kpi-propose-5"
 KNOWN_SEGMENT_REVENUE = {
     "1065280": {
         "ucan",
@@ -74,7 +74,10 @@ Erfasse alle berichteten operativen Ist-Kennzahlen des einzelnen Berichtsquartal
 - Schließe Werte aus, die der Tab Segmente & KPIs bereits aus XBRL liefert.
   Ein währungsbereinigtes Wachstum ist eine eigene Kennzahl.
 - Verwende die Namen des Berichts. Kennzeichne Segmente, Regionen und Wachstumsraten
-  ausdrücklich. Verwende USD, EUR, Anzahl, %, bps ohne Skalierung."""
+  ausdrücklich. Der Name enthält nur die Kennzahl, keine Periode, kein Datum,
+  keinen Wert, keine Näherung (z. B. „approx.“) und keine Anmerkung
+  (z. B. „duplicate check“). Die Periode kommt aus der Extraktion.
+- Verwende USD, EUR, Anzahl, %, bps ohne Skalierung."""
 
 
 class Entry(BaseModel):
@@ -112,6 +115,50 @@ CURRENCY_SCALE = re.compile(
     r"\b\)?",
     re.IGNORECASE,
 )
+
+MONTH = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?"
+    r"|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+)
+YEAR = r"(?:19|20)\d{2}"
+PERIOD = (
+    rf"(?:Q[1-4]|H[12]|FY)\s*['’]?\s*(?:{YEAR}|\d{{2}})?"
+    rf"|{YEAR}\s*[- ]?\s*(?:Q[1-4]|H[12])|{YEAR}"
+    rf"|{YEAR}[-/]\d{{1,2}}[-/]\d{{1,2}}"
+    rf"|\d{{1,2}}[./-]\d{{1,2}}[./-](?:{YEAR}|\d{{2}})"
+    rf"|(?:\d{{1,2}}\s+)?{MONTH}\.?\s+{YEAR}"
+    rf"|{MONTH}\.?\s+\d{{1,2}},?\s+{YEAR}"
+    rf"|\d{{1,2}}\s+{MONTH}\.?\s*['’]\d{{2}}"
+)
+NUMBER = r"[+-]?\d+(?:[.,]\d+)*"
+SCALE = r"(?:[kmbt]|bn|mn|thousand|million|billion|trillion)"
+QUANTITY = rf"(?:[$€£]\s*{NUMBER}(?:\s*{SCALE})?|{NUMBER}\s*(?:%|bps|{SCALE}|USD|EUR))"
+VALUE = rf"(?:{QUANTITY}|{NUMBER})(?:\s+per\s+(?:day|week|month|quarter|year))?"
+APPROXIMATION = r"(?:approx\.?|approximately|around|about|~|≈)\s*"
+NOTE = r"(?:duplicate\s+check|check\s+(?:for\s+)?duplicates?)"
+DATED = rf"(?:(?:as\s+of|for|at)\s+)?(?:{PERIOD})"
+NAME_DETAIL = rf"{DATED}|(?:{APPROXIMATION})?{VALUE}|{NOTE}"
+PARENTHESIS = re.compile(r"\(([^()]*)\)")
+DETAIL = re.compile(NAME_DETAIL, re.IGNORECASE)
+DETAIL_SUFFIX = re.compile(
+    rf"(?:\s*[,;:=–—]\s*|\s+-\s+)(?:{NAME_DETAIL})$"
+    rf"|\s+(?:{DATED}|{APPROXIMATION}{VALUE}|{NOTE}|{QUANTITY})$",
+    re.IGNORECASE,
+)
+
+
+def _clean_name(name: str) -> str:
+    def clean_parenthesis(match: re.Match[str]) -> str:
+        # Keep qualifiers such as abbreviations, regions and growth types.
+        parts = re.split(r"\s*;\s*|,\s+(?!\d)", match[1])
+        parts = [part.strip() for part in parts if not DETAIL.fullmatch(part.strip())]
+        return f"({', '.join(parts)})" if parts else ""
+
+    name = " ".join(name.split())
+    name = PARENTHESIS.sub(clean_parenthesis, name).strip(" ,;:=–—")
+    while (cleaned := DETAIL_SUFFIX.sub("", name).rstrip(" ,;:=–—")) != name:
+        name = cleaned
+    return " ".join(name.split())
 
 
 def normalize_unit(unit: str) -> str | None:
@@ -229,13 +276,16 @@ async def propose(
             )
         except LlmError:
             return fallback("Das Sprachmodell konnte den Ergebnisbericht nicht auswerten.")
-        entries = [
-            Entry(name=entry.name.strip(), unit=unit)
-            for entry in answer.entries
-            if entry.name.strip()
-            and eligible(entry)
-            and (unit := normalize_unit(entry.unit)) is not None
-        ]
+        entries_by_name: dict[str, Entry] = {}
+        for entry in answer.entries:
+            clean_name = _clean_name(entry.name)
+            unit = normalize_unit(entry.unit)
+            if not clean_name or unit is None:
+                continue
+            cleaned = Entry(name=clean_name, unit=unit)
+            if eligible(cleaned):
+                entries_by_name.setdefault(clean_name.casefold(), cleaned)
+        entries = list(entries_by_name.values())
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
         return ProposalResult(

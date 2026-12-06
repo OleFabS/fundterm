@@ -182,3 +182,53 @@ def test_uber_and_nvda_reported_kpis_exclude_xbrl_segment_revenues():
         assert result.source == "model"
         assert [(entry.name, entry.unit) for entry in result.entries] == kept
         assert all(label in result.reason for label, _ in omitted)
+
+
+def test_proposal_removes_periods_values_and_notes_before_deduplicating():
+    from httpx import Response
+
+    from fundterm.kpi.propose import Entry, Proposal
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/quarterly.htm"}]
+
+        async def get(self, url):
+            return Response(200, text="<p>Quarterly operating results</p>")
+
+    class Model:
+        async def complete(self, **kwargs):
+            return Proposal(
+                entries=[
+                    Entry(name="Unique active buyers (Q3'26)", unit="count"),
+                    Entry(name="unique active buyers – Q3 2026", unit="Anzahl"),
+                    Entry(name="Credit portfolio (30 Sep 2026, approx. $18bn)", unit="USD"),
+                    Entry(
+                        name="Acquiring TPV FX-neutral YoY growth, Brazil (duplicate check)",
+                        unit="%",
+                    ),
+                    Entry(
+                        name="Fintech cost to serve per active user (Q3’26, approx. $1 per month)",
+                        unit="USD",
+                    ),
+                    Entry(name="15-90 day NPL ratio (FY 2026)", unit="%"),
+                    Entry(name="Gross merchandise volume (GMV, Q3'26)", unit="USD"),
+                    Entry(name="Take rate: 3.5%", unit="%"),
+                    Entry(name="Trips, approximately 42 million", unit="Anzahl"),
+                    Entry(name="Credit portfolio as of 2026-09-30", unit="USD"),
+                ]
+            )
+
+    filings = [{"form": "8-K", "accessionNumber": "1", "filingDate": "2026-11-04", "items": "2.02"}]
+    result = asyncio.run(propose(Model(), Sec(), "1", "Issuer", filings))
+
+    assert [(entry.name, entry.unit) for entry in result.entries] == [
+        ("Unique active buyers", "Anzahl"),
+        ("Credit portfolio", "USD"),
+        ("Acquiring TPV FX-neutral YoY growth, Brazil", "%"),
+        ("Fintech cost to serve per active user", "USD"),
+        ("15-90 day NPL ratio", "%"),
+        ("Gross merchandise volume (GMV)", "USD"),
+        ("Take rate", "%"),
+        ("Trips", "Anzahl"),
+    ]
