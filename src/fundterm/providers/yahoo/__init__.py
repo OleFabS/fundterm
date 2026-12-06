@@ -8,7 +8,7 @@ from typing import Any
 from fundterm.providers.base import ProviderError
 from fundterm.providers.yahoo.analysts import analysts
 from fundterm.providers.yahoo.financials import quarterly
-from fundterm.providers.yahoo.prices import prices
+from fundterm.providers.yahoo.prices import prices, valuation_market
 
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="yahoo")
 
@@ -43,6 +43,9 @@ class YahooProvider:
 
     async def prices(self, ticker: str) -> dict:
         return await self._run(ticker, prices)
+
+    async def valuation_market(self, ticker: str) -> dict:
+        return await self._run(ticker, valuation_market)
 
     async def analysts(self, ticker: str) -> dict:
         return await self._run(ticker, analysts)

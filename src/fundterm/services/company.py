@@ -2,6 +2,7 @@ import asyncio
 import time
 from collections.abc import Callable
 from copy import deepcopy
+from datetime import UTC, date, datetime
 from xml.etree.ElementTree import ParseError
 
 from fundterm.db.cache import SingleFlight
@@ -73,6 +74,9 @@ class CompanyService:
         self.quarterly = quarterly if quarterly is not None else yahoo
         self.news = news if news is not None else news_providers(yahoo)
         self.market = MarketCache(repo, clock)
+
+    def today(self) -> date:
+        return datetime.fromtimestamp(self.clock(), UTC).date()
 
     async def close(self) -> None:
         await self.sec.close()

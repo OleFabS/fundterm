@@ -20,17 +20,22 @@ RATIO_CONCEPTS = (
         "flow",
         (
             "DepreciationDepletionAndAmortization",
+            "DepreciationAndAmortization",
             "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment",
             "Depreciation",
         ),
-        ("DepreciationAndAmortisationExpense",),
+        (
+            "DepreciationAndAmortisationExpense",
+            "AdjustmentsForDepreciationExpense",
+            "DepreciationExpense",
+        ),
     ),
     Concept(
         "interest_expense",
         "income",
         "flow",
         ("InterestExpense", "InterestAndDebtExpense", "InterestExpenseDebt"),
-        ("InterestExpense",),
+        ("InterestExpense", "InterestExpenseOnBorrowings"),
     ),
     Concept(
         "pretax_income",
@@ -54,16 +59,31 @@ RATIO_CONCEPTS = (
         "current_debt",
         "balance",
         "instant",
-        ("DebtCurrent", "LongTermDebtCurrent"),
-        ("CurrentBorrowings",),
+        (
+            "DebtCurrent",
+            "LongTermDebtCurrent",
+            "OtherLongTermDebtCurrent",
+            "LongTermDebtAndCapitalLeaseObligationsCurrent",
+        ),
+        ("CurrentBorrowings", "CurrentPortionOfLongtermBorrowings"),
     ),
     Concept(
         "noncurrent_debt",
         "balance",
         "instant",
         ("LongTermDebtNoncurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent"),
-        ("NoncurrentBorrowings",),
+        ("NoncurrentBorrowings", "LongtermBorrowings"),
     ),
+    Concept("term_debt", "balance", "instant", ("LongTermDebt",), ()),
+    Concept(
+        "short_borrowings",
+        "balance",
+        "instant",
+        ("ShortTermBorrowings", "OtherShortTermBorrowings"),
+        ("ShorttermBorrowings",),
+    ),
+    Concept("net_interest_income", "income", "flow", ("InterestIncomeExpenseNet",), ()),
+    Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
     Concept(
         "short_investments",
         "balance",
@@ -72,6 +92,7 @@ RATIO_CONCEPTS = (
             "ShortTermInvestments",
             "MarketableSecuritiesCurrent",
             "AvailableForSaleSecuritiesCurrent",
+            "DebtSecuritiesCurrent",
         ),
         ("ShorttermInvestments", "CurrentFinancialAssetsAtFairValueThroughProfitOrLoss"),
     ),
@@ -149,6 +170,10 @@ METRIC_NAMES = {
     "fcf": "Free Cashflow",
     "ebitda": "EBITDA",
     "net_debt": "Nettoverschuldung",
+    "term_debt": "Langfristige Finanzschulden einschließlich laufender Anteile",
+    "short_borrowings": "Kurzfristige Kreditaufnahme",
+    "net_interest_income": "Nettozinsertrag",
+    "noninterest_income": "Zinsunabhängiger Ertrag",
     "invested_capital": "Investiertes Kapital",
     "tax_rate": "Effektiver Steuersatz",
 }
@@ -517,11 +542,37 @@ def enrich(values: Inputs) -> Inputs:
     )
     combine(
         values,
-        "debt",
-        ("current_debt", "noncurrent_debt"),
+        "revenue",
+        ("net_interest_income", "noninterest_income"),
         lambda a, b: a + b,
-        "Kurzfristige plus langfristige Finanzschulden",
+        "Nettozinsertrag plus zinsunabhängiger Ertrag",
     )
+    if "debt" not in values:
+        combine(
+            values,
+            "term_debt",
+            ("current_debt", "noncurrent_debt"),
+            lambda a, b: a + b,
+            "Laufende Anteile plus langfristige Finanzschulden",
+        )
+        if "short_borrowings" in values:
+            combine(
+                values,
+                "term_debt",
+                ("short_borrowings", "noncurrent_debt"),
+                lambda a, b: a + b,
+                "Kurzfristige Kreditaufnahme plus langfristige Finanzschulden",
+            )
+            if "current_debt" in values or values.get("term_debt", {}).get("tag") == "LongTermDebt":
+                combine(
+                    values,
+                    "debt",
+                    ("term_debt", "short_borrowings"),
+                    lambda a, b: a + b,
+                    "Langfristige Finanzschulden plus kurzfristige Kreditaufnahme",
+                )
+        if "debt" not in values and "term_debt" in values:
+            values["debt"] = values["term_debt"]
     combine(
         values,
         "cash_and_investments",
@@ -555,7 +606,11 @@ def enrich(values: Inputs) -> Inputs:
 
 
 def report_currency(rows: list[Fact]) -> str:
-    annual = [row for row in rows if row["metric"] == "revenue" and row["period"] == "annual"]
+    annual = [
+        row
+        for row in rows
+        if row["metric"] in {"revenue", "net_interest_income"} and row["period"] == "annual"
+    ]
     return (
         str(max(annual, key=lambda row: (row["end"], row.get("filed") or ""))["unit"])
         if annual

@@ -7,6 +7,7 @@ class ProviderError(RuntimeError):
 
 class PricesProvider(Protocol):
     async def prices(self, ticker: str) -> dict: ...
+    async def valuation_market(self, ticker: str) -> dict: ...
 
 
 class AnalystsProvider(Protocol):

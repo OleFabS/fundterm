@@ -19,3 +19,25 @@ def prices(stock: Any) -> dict:
             points.append({"time": date.date().isoformat(), "value": close})
     points.sort(key=lambda point: point["time"])
     return {"points": points, "current_price": points[-1]["value"] if points else None}
+
+
+def valuation_market(stock: Any) -> dict:
+    frame = stock.history(period="max", auto_adjust=False, actions=True, raise_errors=True)
+    metadata = stock.get_history_metadata()
+    output: dict[str, Any] = {
+        "currency": metadata.get("currency"),
+        "symbol": stock.ticker,
+        "points": [],
+        "dividends": [],
+        "splits": [],
+    }
+    for day, row in frame.iterrows():
+        for key, column in (
+            ("points", "Close"),
+            ("dividends", "Dividends"),
+            ("splits", "Stock Splits"),
+        ):
+            value = number(row.get(column))
+            if value is not None and value > 0:
+                output[key].append({"time": day.date().isoformat(), "value": value})
+    return output
