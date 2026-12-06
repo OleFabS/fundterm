@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date, timedelta
 from typing import Any
 
-from fundterm.providers.sec.concepts import CONCEPTS
+from fundterm.providers.sec.concepts import CONCEPTS, Concept
 
 PERIODIC_FORMS = {"10-K", "10-Q", "20-F", "40-F"}
 
@@ -93,12 +93,16 @@ def fiscal_period(
 
 
 def normalize(
-    payload: dict, fiscal_year_end: str = "", *, include_ytd: bool = False
+    payload: dict,
+    fiscal_year_end: str = "",
+    *,
+    include_ytd: bool = False,
+    concepts: tuple[Concept, ...] = CONCEPTS,
 ) -> list[dict[str, Any]]:
     all_facts = payload.get("facts", {})
     anchor_counts: Counter[tuple[str, str]] = Counter()
     selected: list[dict] = []
-    for concept in CONCEPTS:
+    for concept in concepts:
         by_period: dict[tuple, dict] = {}
         for namespace, tags in (("us-gaap", concept.gaap), ("ifrs-full", concept.ifrs)):
             for priority, tag in enumerate(tags):
