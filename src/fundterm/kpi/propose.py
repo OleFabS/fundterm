@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from fundterm.services.company import CompanyService
 
 PROMPT_VERSION = "kpi-propose-5"
+MAX_KPI_ENTRIES = 150
 SEGMENT_FILING_LIMIT = 4
 XBRL_METRIC = re.compile(
     r"\b(?:net )?(?:revenues?|sales|umsatz|operating (?:income|profit|loss))\b"
@@ -318,11 +319,12 @@ async def propose(
         entries = list(entries_by_name.values())
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
-        return ProposalResult(
-            entries=entries,
-            source="model",
-            reason=with_exclusions(
-                f"Aus dem Ergebnisbericht ({filing.form}, {filing.filed}) ausgewählt."
-            ),
+        reason = with_exclusions(
+            f"Aus dem Ergebnisbericht ({filing.form}, {filing.filed}) ausgewählt."
         )
+        if len(entries) > MAX_KPI_ENTRIES:
+            reason += (
+                f" Der Vorschlag wurde von {len(entries)} auf {MAX_KPI_ENTRIES} Kennzahlen gekürzt."
+            )
+        return ProposalResult(entries=entries[:MAX_KPI_ENTRIES], source="model", reason=reason)
     return fallback("Kein Ergebnisbericht gefunden.")

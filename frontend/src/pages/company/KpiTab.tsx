@@ -6,6 +6,7 @@ import { SourceViewer } from "../../components/kpi/SourceViewer";
 import { formatKpi, kpiGrid, STATUS_LABEL, statusSymbol } from "./kpiData";
 
 const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
+const MAX_KPI_ENTRIES = 150;
 const DEFAULT_ENTRIES: KpiEntry[] = [{ name: "Revenue", unit: "USD" }];
 
 export function KpiTab({ ticker }: { ticker: string }) {
@@ -37,6 +38,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
     onSuccess: async () => {
       propose.reset();
       setDraft(null);
+      if (!view.data?.entries.length) extract.mutate({ quarters: 8 });
       await cache.invalidateQueries({ queryKey: ["kpis", ticker] });
     },
   });
@@ -106,12 +108,15 @@ export function KpiTab({ ticker }: { ticker: string }) {
         </li>)}
       </ul>
       <button type="button" className="control"
+        disabled={entries.length >= MAX_KPI_ENTRIES}
         onClick={() => setDraft([...entries, { name: "", unit: "" }])}>Kennzahl hinzufügen</button>
-      <button type="button" className="control" disabled={save.isPending || !entries.every(entry => entry.name.trim())}
+      <button type="button" className="control" disabled={save.isPending || entries.length === 0 || entries.length > MAX_KPI_ENTRIES ||
+          !entries.every(entry => entry.name.trim())}
         onClick={() => save.mutate(entries.filter(entry => entry.name.trim()))}>
         Liste bestätigen
       </button>
       <button type="button" className="control" onClick={() => { propose.reset(); setDraft(null); }}>Abbrechen</button>
+      {entries.length >= MAX_KPI_ENTRIES && <p>Maximal {MAX_KPI_ENTRIES} Kennzahlen pro Liste.</p>}
       {save.isError && <p role="alert">{save.error.message}</p>}
     </div>}
 

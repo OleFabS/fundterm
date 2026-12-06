@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from fundterm.api.company import service
 from fundterm.kpi.extract import JOB_PROMPT_VERSION
-from fundterm.kpi.propose import ProposalResult, propose, segment_coverage
+from fundterm.kpi.propose import MAX_KPI_ENTRIES, ProposalResult, propose, segment_coverage
 from fundterm.llm.registry import build, unavailable_reason
 from fundterm.services.company import CompanyService
 from fundterm.services.kpi import DEFAULT_QUARTERS, Job, KpiService
@@ -27,7 +27,7 @@ class KpiEntry(BaseModel):
 
 
 class KpiListUpdate(BaseModel):
-    entries: list[KpiEntry] = Field(min_length=1, max_length=50)
+    entries: list[KpiEntry] = Field(min_length=1)
 
 
 class ExtractRequest(BaseModel):
@@ -35,6 +35,13 @@ class ExtractRequest(BaseModel):
     quarters: int = Field(default=DEFAULT_QUARTERS, ge=1, le=40)
     # A single KPI retries only that cell, not the whole quarter.
     only: list[str] = Field(default_factory=list)
+
+
+def _check_entry_limit(entries: list[KpiEntry] | None) -> None:
+    if entries is not None and len(entries) > MAX_KPI_ENTRIES:
+        raise HTTPException(
+            422, f"Die KPI-Liste darf höchstens {MAX_KPI_ENTRIES} Kennzahlen enthalten."
+        )
 
 
 @router.get("")
@@ -94,6 +101,7 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
 @router.post("/list")
 async def save_list(ticker: str, update: KpiListUpdate, request: Request) -> dict:
     """Store the confirmed KPI list. Extraction is a separate, explicit POST."""
+    _check_entry_limit(update.entries)
     company = service(request)
     issuer = await company.company(ticker)
     entries = [entry.model_dump() for entry in update.entries]
@@ -104,6 +112,7 @@ async def save_list(ticker: str, update: KpiListUpdate, request: Request) -> dic
 @router.post("/extract")
 async def start_extraction(ticker: str, body: ExtractRequest, request: Request) -> dict:
     """Start extraction in the background. The only route that calls the model."""
+    _check_entry_limit(body.entries)
     company = service(request)
     provider = build(request.app.state.config.read_llm())
     if provider is None:

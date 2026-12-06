@@ -331,3 +331,34 @@ def test_segment_coverage_uses_filing_labels_and_earlier_revenue_facts():
         )
         assert [entry.name for entry in result.entries] == kept
         assert all(name in result.reason for name in covered)
+
+
+def test_proposal_limits_distinct_cleaned_entries_and_explains_truncation():
+    from httpx import Response
+
+    from fundterm.kpi.propose import Entry, Proposal
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/quarterly.htm"}]
+
+        async def get(self, url):
+            return Response(200, text="<p>Quarterly operating results</p>")
+
+    class Model:
+        async def complete(self, **kwargs):
+            return Proposal(
+                entries=[
+                    Entry(name="Unique active buyers (Q3'26)", unit="Anzahl"),
+                    Entry(name="Unique active buyers", unit="Anzahl"),
+                    *[Entry(name=f"Metric code M{i}", unit="Anzahl") for i in range(150)],
+                ]
+            )
+
+    filings = [{"form": "8-K", "accessionNumber": "1", "filingDate": "2026-11-04", "items": "2.02"}]
+    result = asyncio.run(propose(Model(), Sec(), "1", "Issuer", filings))
+
+    assert len(result.entries) == 150
+    assert result.entries[0].name == "Unique active buyers"
+    assert result.entries[-1].name == "Metric code M148"
+    assert "von 151 auf 150 Kennzahlen gekürzt" in result.reason

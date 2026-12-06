@@ -46,3 +46,52 @@ it("renders the KPI tab when a pending query resolves", async () => {
     vi.unstubAllGlobals();
   }
 });
+
+it("saves all 57 proposed KPIs before starting the first extraction", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const entries = Array.from({ length: 57 }, (_, index) => ({
+    name: "Betriebskennzahl " + index, unit: "Anzahl",
+  }));
+  let view: KpiView = {
+    ticker: "MELI", cik: "1099590", entries: [], values: [], job: null,
+    llm_configured: true, llm_unavailable_reason: null,
+  };
+  vi.spyOn(api, "kpis").mockImplementation(async () => view);
+  vi.spyOn(api, "proposeKpis").mockResolvedValue({
+    entries, source: "model", reason: "Aus dem Ergebnisbericht.",
+  });
+  const save = vi.spyOn(api, "saveKpiList").mockImplementation(async () => {
+    view = { ...view, entries };
+    return { entries };
+  });
+  const start = vi.spyOn(api, "extractKpis").mockImplementation(async () => {
+    expect(view.entries).toEqual(entries);
+    return { ticker: "MELI", state: "fertig", done: 0, total: 0, errors: [], filing: null, period: null };
+  });
+  const cache = new QueryClient();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const button = (label: string) => Array.from(container.querySelectorAll("button"))
+    .find(item => item.textContent?.trim() === label);
+
+  try {
+    await act(async () => {
+      root.render(<QueryClientProvider client={cache}>
+        <MemoryRouter><KpiTab ticker="MELI" /></MemoryRouter>
+      </QueryClientProvider>);
+    });
+    await act(async () => { await vi.waitFor(() => expect(button("Liste vorschlagen")).toBeDefined()); });
+    await act(async () => button("Liste vorschlagen")!.click());
+    await act(async () => { await vi.waitFor(() => expect(container.querySelectorAll("input")).toHaveLength(114)); });
+    await act(async () => button("Liste bestätigen")!.click());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledWith("MELI", entries);
+      expect(start).toHaveBeenCalledWith("MELI", { quarters: 8 });
+    });
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

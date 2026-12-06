@@ -649,3 +649,46 @@ def test_nflx_falls_back_to_the_10q_only_for_missing_kpis(tmp_path):
         assert values["Other KPI"]["document"].endswith("291")
     finally:
         repo.close()
+
+
+@pytest.mark.parametrize("count, explicit_entries", [(57, False), (150, True)])
+def test_large_kpi_proposal_can_be_saved_and_extracted(
+    client, monkeypatch, count, explicit_entries
+):
+    from fundterm.api import kpi as kpi_api
+    from fundterm.kpi.propose import ProposalResult
+
+    stub_company(monkeypatch)
+    monkeypatch.setattr(kpi_api, "build", lambda settings: NoCalls())
+    entries = [{"name": f"Betriebskennzahl {index}", "unit": "Anzahl"} for index in range(count)]
+    started = []
+
+    async def proposal(*args, **kwargs):
+        return ProposalResult(entries=entries, source="model", reason="Aus dem Ergebnisbericht.")
+
+    async def run(self, job, provider):
+        started.append(job.kpis)
+
+    monkeypatch.setattr(kpi_api, "propose", proposal)
+    monkeypatch.setattr(KpiService, "run", run)
+    base = "/api/company/MELI/kpis"
+    response = client.post(f"{base}/propose", json={})
+    assert response.status_code == 200
+    assert response.json()["entries"] == entries
+    saved = client.post(f"{base}/list", json={"entries": response.json()["entries"]})
+    assert saved.status_code == 200, saved.json()
+    assert client.get(base).json()["entries"] == entries
+    body = {"quarters": 8}
+    if explicit_entries:
+        body["entries"] = entries
+    extraction = client.post(f"{base}/extract", json=body)
+    assert extraction.status_code == 200, extraction.json()
+    assert started == [[entry["name"] for entry in entries]]
+
+
+@pytest.mark.parametrize("operation", ["list", "extract"])
+def test_kpi_entry_limit_returns_localized_error(client, operation):
+    entries = [{"name": f"Betriebskennzahl {index}"} for index in range(151)]
+    rejected = client.post(f"/api/company/MELI/kpis/{operation}", json={"entries": entries})
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"] == "Die KPI-Liste darf höchstens 150 Kennzahlen enthalten."
