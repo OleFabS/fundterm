@@ -46,6 +46,7 @@ def describe_input(item: dict, indent: int) -> None:
     value = f"{item['value']:,.6g} {item['unit']}"
     details = [
         item.get("source"),
+        item.get("availability"),
         item.get("end"),
         f"Eingang {item['filed']}" if item.get("filed") else None,
         f"Gewicht {item['weight']:.2%}" if "weight" in item else None,
@@ -63,8 +64,8 @@ async def measure(service: CompanyService, ticker: str) -> dict:
         valuation_for(service, issuer),
         company_consensus(service, issuer["ticker"]),
     )
-    periods = await reporting_periods(service, issuer, valuation)
     today = service.today().isoformat()
+    periods = reporting_periods(valuation, today)
     result = {
         "ticker": ticker,
         "currency": periods.currency,
@@ -147,7 +148,9 @@ def display(result: dict) -> None:
     ):
         cell = result["current"][key]
         value = f"{cell['value']:.4f}" if cell["value"] is not None else f"n. a. · {cell['reason']}"
-        print(f"  {title} ({cell['end']}) · {value}")
+        basis = [cell.get("basis_start"), cell.get("basis_end")]
+        suffix = f" · Nennerstand {' und '.join(day for day in basis if day)}" if any(basis) else ""
+        print(f"  {title} ({cell['end']}) · {value}{suffix}")
         for item in cell["inputs"]:
             describe_input(item, 4)
 

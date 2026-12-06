@@ -76,9 +76,10 @@ export type RatioInput = {
   weight?: number;
   analysts?: number | null;
   observed?: string;
+  availability?: string;
   components?: RatioInput[];
 };
-export type RatioPoint = { end: string; value: number | null; reason: string | null; derived: boolean };
+export type RatioPoint = { end: string; basis_start?: string | null; basis_end?: string | null; value: number | null; reason: string | null; derived: boolean };
 export type RatioCellData = RatioPoint & { inputs: RatioInput[] };
 export type RatioDefinition = { key: string; name: string; group: string; unit: string; formula: string };
 export type RatioOverviewData = { rows: RatioDefinition[]; current: Record<string, RatioCellData> };

@@ -146,7 +146,14 @@ def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
         if result["value"] is None and (not valuation.bank or ratio.bank):
             if reason and (valuation.foreign or ratio.key == "forward_ev_sales"):
                 result["reason"] = reason
-        cells[ratio.key] = {"end": day, **result}
+        basis = values.get("forward_sales") if ratio.key == "forward_ev_sales" else eps
+        years = [item["end"] for item in (basis or {}).get("components", [])]
+        cells[ratio.key] = {
+            "end": day,
+            "basis_start": years[0] if years else None,
+            "basis_end": years[-1] if years else None,
+            **result,
+        }
         if ratio.key == "forward_pe" and result["value"] is not None:
             values["forward_pe"] = derived(
                 result["value"],

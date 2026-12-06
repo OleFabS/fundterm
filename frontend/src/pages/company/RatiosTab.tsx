@@ -16,7 +16,8 @@ function provenance(input: RatioInput): string[] {
       input.source,
       input.tag && [input.namespace, input.tag].filter(Boolean).join(":"),
       input.end && (input.start ? `${input.start} bis ${input.end}` : input.end),
-      input.filed && `Eingereicht am ${input.filed}`,
+      input.filed && `Verfügbar ab ${input.filed}`,
+      input.availability,
       ...(input.accessions ?? []),
       input.observed && `Beobachtet am ${input.observed}`,
       input.weight != null && `Gewicht ${percent.format(input.weight)}`,
@@ -33,10 +34,19 @@ function provenance(input: RatioInput): string[] {
   ];
 }
 
+function basisLabel(cell: RatioPoint, key: string): string {
+  const format = (day: string) => day.split("-").reverse().join(".");
+  if (!cell.basis_end) return "";
+  const end = format(cell.basis_end);
+  if (cell.basis_start) return `GJ ${format(cell.basis_start)} und ${end}`;
+  return key === "price_book" ? `Bilanz zum ${end}` : `LTM bis ${end}`;
+}
+
 function RatioCell({ cell, ratio }: { cell?: RatioCellData; ratio: RatioDefinition }) {
   const value = cell?.value;
   const available = value != null;
   const display = available ? ratioNumber.format(value) : "n. a.";
+  const basis = available && cell ? basisLabel(cell, ratio.key) : "";
   const detail = [
     ratio.formula,
     cell?.reason ?? (!available ? "Kein Wert vorhanden" : ""),
@@ -45,8 +55,9 @@ function RatioCell({ cell, ratio }: { cell?: RatioCellData; ratio: RatioDefiniti
   ].filter(Boolean).join("\n");
   return <details className="provenance">
     <summary className={available ? undefined : "missing"} title={detail}
-      aria-label={`${display} · ${detail}`}>
+      aria-label={[display, basis, detail].filter(Boolean).join(" · ")}>
       {display}{available && cell?.derived && <sup aria-hidden="true"> †</sup>}
+      {basis && <small className="ratio-basis">{basis}</small>}
     </summary>
     <div className="source-detail">{detail}</div>
   </details>;
@@ -101,7 +112,13 @@ export function DailyRatioChart({ ticker, row }: { ticker: string; row: RatioDef
   });
   if (result.isPending) return <p role="status">Tageswerte werden geladen …</p>;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
-  return <RatioChart row={row} points={result.data.points} />;
+  const last = [...result.data.points].reverse().find(point => point.value != null);
+  return <>
+    {last?.value != null && <p className="summary-period">
+      {ratioNumber.format(last.value)} {row.unit} · {basisLabel(last, row.key)}
+    </p>}
+    <RatioChart row={row} points={result.data.points} />
+  </>;
 }
 
 export function RatiosTab({ ticker }: { ticker: string }) {

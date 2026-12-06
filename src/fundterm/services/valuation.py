@@ -16,6 +16,7 @@ from fundterm.providers.sec.concepts import Concept
 from fundterm.providers.sec.filings import archive_dir
 from fundterm.providers.sec.instances import merge_instance
 from fundterm.providers.sec.normalize import normalize
+from fundterm.services.foreign_quarters import date_quarter_rows, yahoo_quarter_rows
 from fundterm.services.market import PRICE_TTL
 from fundterm.services.ratios import (
     BANK_REASON,
@@ -323,6 +324,7 @@ class Valuation:
         *,
         foreign: bool = False,
         bank: bool = False,
+        quarter_rows: list[Fact] | None = None,
     ) -> None:
         self.fundamentals = fundamentals
         self.market = market
@@ -332,6 +334,113 @@ class Valuation:
         self.security = sorted(security or [], key=lambda info: info.filed)
         self.foreign = foreign
         self.bank = bank
+        self._listed_eps = {
+            row["end"]: row for row in (quarter_rows or []) if row.get("share_basis") == "listed"
+        }
+        self.quarter_rows = self._convert_quarter_eps(quarter_rows or [])
+        self._quarter_snapshots: dict[tuple[str, ...], Inputs] = {}
+
+    def _convert_quarter_eps(self, rows: list[Fact]) -> list[Fact]:
+        result = []
+        for row in rows:
+            if row.get("share_basis") != "listed":
+                result.append(row)
+                continue
+            security = next(
+                (item for item in reversed(self.security) if item.filed <= row["filed"]), None
+            )
+            if security is None:
+                continue
+            currency = row["unit"].removesuffix("/shares")
+            reporting = self.fundamentals.currency
+            converted = self._share_conversion(
+                row,
+                currency,
+                reporting,
+                row["end"],
+                security,
+            )
+            if converted is not None:
+                result.append(
+                    {
+                        **row,
+                        **converted,
+                        "share_basis": "ordinary",
+                        "source": "Yahoo",
+                        "tag": row.get("tag"),
+                        "filed": row["filed"],
+                    }
+                )
+        return result
+
+    def _share_conversion(
+        self,
+        quote: Fact,
+        currency: str,
+        reporting: str,
+        day: str,
+        security: SecurityRatio | None,
+    ) -> Fact | None:
+        rate = 1.0
+        parts = [quote]
+        if currency != reporting:
+            fx = self.fx.at(day) if currency == self.market.get("currency") else None
+            if fx is None or fx[1] <= 0:
+                return None
+            rate = fx[1]
+            parts.append(
+                {
+                    "value": rate,
+                    "unit": f"{reporting}/{currency}",
+                    "source": f"Yahoo · {self.fx_symbol}",
+                    "end": fx[0],
+                }
+            )
+        shares = security.shares if security else 1.0
+        if security and shares != 1:
+            parts.append(
+                {
+                    "value": shares,
+                    "unit": "Aktien",
+                    "source": security.source,
+                    "filed": security.filed,
+                }
+            )
+        unit = f"{reporting}/shares" if quote["unit"].endswith("/shares") else reporting
+        if len(parts) == 1:
+            return quote
+        return {
+            **derived(
+                quote["value"] * rate / shares,
+                parts,
+                "Umrechnung in Berichtswährung je Stammaktie",
+                unit,
+            ),
+            "end": quote.get("end"),
+        }
+
+    def _fundamentals_at(self, day: str) -> Inputs:
+        sec = self.fundamentals.snapshot(day)
+        available = [row for row in self.quarter_rows if row["filed"] <= day]
+        periods_key = tuple(sorted({row["end"] for row in available}))
+        if not periods_key:
+            return sec
+        end = periods_key[-1]
+        sec_end = max(sec.get(metric, {}).get("end") or "" for metric in ("revenue", "equity"))
+        if end <= sec_end:
+            return sec
+        if periods_key not in self._quarter_snapshots:
+            quarter_periods = RatioPeriods(available, self.fundamentals.currency)
+            self._quarter_snapshots[periods_key] = enrich(
+                {
+                    **quarter_periods.ltm(end),
+                    **quarter_periods.at("instant", end),
+                }
+            )
+        result = self._quarter_snapshots[periods_key]
+        if "shares_outstanding" not in result and "shares_outstanding" in sec:
+            return {**result, "shares_outstanding": sec["shares_outstanding"]}
+        return result
 
     def quote(self, day: str) -> Inputs:
         quote = self.prices.at(day)
@@ -381,7 +490,25 @@ class Valuation:
         return values
 
     def _reported_basis(self, fact: Fact, quote_day: str, *, shares: bool = False) -> Fact:
-        if not shares and (underlying := fact.get("components")):
+        raw = (
+            self._listed_eps.get(fact.get("end")) if fact.get("share_basis") == "ordinary" else None
+        )
+        if not shares and raw:
+            security = next(
+                (item for item in reversed(self.security) if item.filed <= raw["filed"]), None
+            )
+            # Rebase a quoted EPS using the same as-of FX as the corresponding price.
+            # A common currency conversion must not alter their multiple.
+            converted = self._share_conversion(
+                raw,
+                raw["unit"].removesuffix("/shares"),
+                self.fundamentals.currency,
+                quote_day,
+                security,
+            )
+            if converted is not None:
+                fact = {**fact, **converted, "share_basis": "ordinary"}
+        if not shares and not fact.get("share_basis") and (underlying := fact.get("components")):
             components = [self._reported_basis(item, quote_day) for item in underlying]
             if all(a is b for a, b in zip(components, underlying, strict=True)):
                 return fact
@@ -407,10 +534,13 @@ class Valuation:
             "end": quote_day,
         }
         value = fact["value"] * factor if shares else fact["value"] / factor
-        return derived(value, [fact, split], "Umrechnung auf Aktienbasis des Stichtags")
+        return {
+            **derived(value, [fact, split], "Umrechnung auf Aktienbasis des Stichtags"),
+            "end": fact.get("end"),
+        }
 
     def inputs(self, day: str) -> tuple[Inputs, str | None]:
-        values = {**self.fundamentals.snapshot(day), **self.quote(day)}
+        values = {**self._fundamentals_at(day), **self.quote(day)}
         close = values.get("trading_close")
         if close is None:
             return values, "Historischer Schlusskurs fehlt"
@@ -423,29 +553,12 @@ class Valuation:
         if not reporting_currency:
             return values, "Berichtswährung fehlt"
         currency = close["unit"]
-        fx = (close["end"], 1.0) if currency == reporting_currency else self.fx.at(close["end"])
-        if fx is None or fx[1] <= 0:
-            return values, f"Wechselkurs {currency}/{reporting_currency} fehlt"
-        rate = {
-            "value": fx[1],
-            "unit": f"{reporting_currency}/{currency}",
-            "source": f"Yahoo · {self.fx_symbol}"
-            if currency != reporting_currency
-            else "Gleiche Währung",
-            "end": fx[0],
-        }
-        share_ratio = {
-            "value": security.shares if security else 1.0,
-            "unit": "Aktien",
-            "source": security.source if security else "Stammaktie",
-            "filed": security.filed if security else None,
-        }
-        values["share_price"] = derived(
-            close["value"] * rate["value"] / share_ratio["value"],
-            [close, rate, share_ratio],
-            "Kurs mal Wechselkurs geteilt durch Stammaktien je Kurseinheit",
-            reporting_currency,
+        converted = self._share_conversion(
+            close, currency, reporting_currency, close["end"], security
         )
+        if converted is None:
+            return values, f"Wechselkurs {currency}/{reporting_currency} fehlt"
+        values["share_price"] = converted
         if eps := values.get("eps_diluted"):
             values["eps_diluted"] = self._reported_basis(eps, close["end"])
         if shares := values.get("shares_outstanding"):
@@ -478,7 +591,16 @@ class Valuation:
         result = calculate(ratio, values, self.bank)
         if issue and key != "dividend_yield" and result["reason"] != BANK_REASON:
             result["reason"] = issue
-        return {"end": day, **result}
+        basis_input = {
+            "pe": "eps_diluted",
+            "ev_ebitda": "ebitda",
+            "ev_sales": "revenue",
+            "price_sales": "revenue",
+            "price_book": "equity",
+            "fcf_yield": "fcf",
+            "dividend_yield": "dividends_per_quote",
+        }[key]
+        return {"end": day, "basis_end": values.get(basis_input, {}).get("end"), **result}
 
     def series(self, key: str, start: str = "") -> list[dict]:
         return [
@@ -557,10 +679,15 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         and filing.get("reportDate") not in annuals
         and filing.get("reportDate", "") >= str(service.today().year - 12)
     ]
-    quotes, security, recovered = await asyncio.gather(
+
+    async def quarters() -> list[Fact]:
+        return await yahoo_quarter_rows(service, company) if company["foreign_issuer"] else []
+
+    quotes, security, recovered, yahoo = await asyncio.gather(
         load_market(service, ticker, "valuation_market"),
         security_history(service, company),
         asyncio.gather(*(recover(filing) for filing in missing)),
+        quarters(),
     )
     if any(recovered):
         raw = deepcopy(raw)
@@ -571,6 +698,7 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         raw,
         company.get("fiscal_year_end") or "",
     )
+    dated_quarters = await date_quarter_rows(service, company, yahoo, fundamentals.rows)
     currency = quotes.get("currency")
     reporting = fundamentals.currency
     fx = {}
@@ -583,4 +711,5 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         security,
         foreign=company["foreign_issuer"],
         bank=bank_issuer(company.get("sic")),
+        quarter_rows=dated_quarters,
     )

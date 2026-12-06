@@ -198,3 +198,4 @@ tbody tr:last-child > * { border-bottom: 0; }
 .ratio-group h2, #valuation-summary { font-size: 16px; font-weight: 650; }
 .ratio-group .table-scroll { margin-bottom: 16px; }
 .ratio-group .source-detail { min-width: 13rem; }
+.ratio-basis { display: block; color: var(--muted); font-weight: 400; }

@@ -344,4 +344,46 @@ def test_ratios_endpoints_include_groups_provenance_and_daily_closes(fixture_cli
     daily = client.get("/api/company/NFLX/ratios/daily?key=pe&start=2025-01-01")
     assert daily.status_code == 200
     assert [point["value"] for point in daily.json()["points"]] == [None, 10]
+    assert daily.json()["points"][1]["basis_end"] == "2024-12-31"
     assert client.get("/api/company/NFLX/ratios/daily?key=bogus").status_code == 422
+
+
+def test_foreign_quarter_availability_requires_matching_earnings_and_falls_back():
+    from fundterm.services.foreign_quarters import date_quarter_rows
+
+    quarter = {"metric": "revenue", "period": "quarter", "end": "2026-09-30"}
+    filings = [
+        {
+            "form": "6-K",
+            "reportDate": "2026-09-30",
+            "filingDate": "2026-10-08",
+            "accessionNumber": "0000000001-26-000001",
+            "primaryDocument": "monthly.htm",
+        },
+        {
+            "form": "6-K",
+            "reportDate": "2026-09-30",
+            "filingDate": "2026-10-15",
+            "accessionNumber": "0000000001-26-000002",
+            "primaryDocument": "results.htm",
+        },
+    ]
+
+    class Service:
+        async def _filing_document(self, kind, url):
+            if url.endswith("/monthly.htm"):
+                return "<p>Company reports September 2026 revenue</p>"
+            if url.endswith("/results.htm"):
+                return "<p>Financial results for the third quarter ended September 30, 2026</p>"
+            return ""
+
+    company = {"cik": "1", "fiscal_year_end": "1231", "filings": filings}
+    rows = asyncio.run(date_quarter_rows(Service(), company, [quarter], []))
+    assert rows[0]["filed"] == "2026-10-15"
+    assert rows[0]["accessions"] == ["0000000001-26-000002"]
+
+    rows = asyncio.run(
+        date_quarter_rows(Service(), {**company, "filings": filings[:1]}, [quarter], [])
+    )
+    assert rows[0]["filed"] == "2026-11-29"
+    assert "60 Tage" in rows[0]["availability"]

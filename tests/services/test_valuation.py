@@ -165,3 +165,76 @@ def test_direct_listing_ignores_hidden_ixbrl_metadata_before_the_cover():
         "</tr></table>"
     )
     assert security_ratio(html, "ASML") == 1
+
+
+def test_foreign_yahoo_quarters_switch_on_publication_without_mixing_periods():
+    raw = fixture("TWD")
+    dates = ("2023-12-31", "2024-03-31", "2024-06-30", "2024-09-30")
+    releases = ("2024-02-01", "2024-04-15", "2024-08-29", "2024-10-15")
+    rows = []
+    for end, filed in zip(dates, releases, strict=True):
+        flow = {
+            "period": "quarter",
+            "filed": filed,
+            "end": end,
+            "source": "Yahoo",
+            "unit": "TWD",
+        }
+        rows.extend(
+            {"metric": metric, "value": value, **flow}
+            for metric, value in {
+                "revenue": 100,
+                "operating_income": 25,
+                "depreciation": 5,
+                "operating_cash_flow": 18,
+                "capital_expenditure": 8,
+            }.items()
+        )
+        rows.append(
+            {
+                **flow,
+                "metric": "eps_diluted",
+                "value": 2,
+                "unit": "USD/shares",
+                "share_basis": "listed",
+            }
+        )
+        rows.extend(
+            {**flow, "period": "instant", "metric": metric, "value": value}
+            for metric, value in {
+                "equity": 200,
+                "debt": 50,
+                "cash_and_investments": 15,
+            }.items()
+        )
+
+    before, after = "2024-10-14", "2024-10-15"
+    quotes = market(before, after, price=48)
+    fx = market(*dates, before, after, price=30, currency="TWD")
+    for observation in fx["points"][:4]:
+        observation["value"] = 25
+    val = Valuation(
+        FiledFundamentals(raw, "1231"),
+        quotes,
+        fx,
+        [SecurityRatio("2024-02-01", 5, "20-F")],
+        foreign=True,
+        quarter_rows=rows,
+    )
+    assert val.cell("pe", before)["value"] is None
+    assert val.cell("pe", after)["value"] == pytest.approx(6)
+    assert val.cell("pe", after)["basis_end"] == "2024-09-30"
+    assert val.cell("ev_ebitda", after)["value"] == pytest.approx((48 * 30 / 5 * 8 + 50 - 15) / 120)
+    assert val.cell("ev_sales", after)["value"] == pytest.approx((48 * 30 / 5 * 8 + 50 - 15) / 400)
+    assert val.cell("fcf_yield", after)["value"] == pytest.approx(40 / (48 * 30 / 5 * 8) * 100)
+    assert val.cell("price_book", after)["value"] == pytest.approx(48 * 30 / 5 * 8 / 200)
+    assert val.cell("pe", after)["inputs"][1]["source"].startswith("Yahoo")
+
+
+def test_same_currency_ordinary_listing_omits_unit_conversion_and_reports_basis():
+    day = "2024-05-01"
+    val = Valuation(FiledFundamentals(fixture(), "1231"), market(day), {})
+    cell = val.cell("pe", day)
+    assert cell["basis_end"] == "2024-03-31"
+    assert cell["inputs"][0]["source"] == "Yahoo"
+    assert not cell["inputs"][0].get("components")

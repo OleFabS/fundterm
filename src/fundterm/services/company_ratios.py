@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Literal
 
-from fundterm.providers.base import ProviderError
 from fundterm.services.company import CompanyService
 from fundterm.services.forward_ratios import (
     FORWARD_CATALOG,
@@ -14,7 +13,6 @@ from fundterm.services.forward_ratios import (
     forward_cells,
     forward_series,
 )
-from fundterm.services.market import ANALYST_TTL
 from fundterm.services.ratios import CATALOG, Ratio, RatioPeriods, calculate
 from fundterm.services.valuation import VALUATION_CATALOG, Valuation, company_valuation
 
@@ -40,32 +38,11 @@ async def valuation_for(service: CompanyService, company: dict) -> Valuation:
     return await service.flight.run(f"valuation:{company['ticker']}", load)
 
 
-async def reporting_periods(
-    service: CompanyService, company: dict, valuation: Valuation
-) -> RatioPeriods:
-    rows = valuation.fundamentals.rows
-    if company["foreign_issuer"]:
-        ticker = company["ticker"]
-
-        async def fetch() -> dict:
-            fetch_quarters = getattr(
-                service.quarterly, "quarterly_ratios", service.quarterly.quarterly
-            )
-            return {"values": await fetch_quarters(ticker)}
-
-        try:
-            yahoo = await service.market.load(
-                "quarterly_ratios", ticker, "Yahoo", ANALYST_TTL, fetch
-            )
-            rows = [
-                *rows,
-                *(
-                    {**row, "period": "instant"} if row["statement"] == "balance" else row
-                    for row in yahoo["values"]
-                ),
-            ]
-        except ProviderError:
-            pass
+def reporting_periods(valuation: Valuation, today: str) -> RatioPeriods:
+    rows = [
+        *valuation.fundamentals.rows,
+        *(row for row in valuation.quarter_rows if row["filed"] <= today),
+    ]
     return RatioPeriods(rows, valuation.fundamentals.currency)
 
 
@@ -150,7 +127,7 @@ async def company_ratios(
             "rows": [definition(ratio) for ratio in (*VALUATION_CATALOG, *FORWARD_CATALOG)],
             "current": {key: current[key] for key in CURRENT_KEYS},
         }
-    periods = await reporting_periods(service, company, valuation)
+    periods = reporting_periods(valuation, today)
     columns = period_columns(periods, cadence, today)
     rows, history = await asyncio.gather(
         asyncio.to_thread(ratio_rows, periods, valuation, cadence, columns),
@@ -172,7 +149,7 @@ async def daily_ratios(service: CompanyService, ticker: str, key: str, start: da
 
     def series() -> list[dict]:
         return [
-            {name: cell[name] for name in ("end", "value", "derived", "reason")}
+            {name: cell[name] for name in ("end", "value", "derived", "reason", "basis_end")}
             for cell in valuation.series(key, first.isoformat())
         ]
 

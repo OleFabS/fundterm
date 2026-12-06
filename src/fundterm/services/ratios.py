@@ -526,7 +526,16 @@ def derived(value: float, components: list[Fact], formula: str, unit: str | None
         "derived": True,
         "formula": formula,
         "components": components,
-        "source": " + ".join(dict.fromkeys(fact.get("source", "SEC") for fact in components)),
+        "source": " + ".join(
+            dict.fromkeys(
+                source
+                for fact in components
+                for source in (
+                    label.partition(" · ")[0] for label in fact.get("source", "SEC").split(" + ")
+                )
+            )
+        ),
+        "end": max((fact.get("end") or "" for fact in components), default="") or None,
         "filed": max((fact.get("filed") or "" for fact in components), default="") or None,
     }
 

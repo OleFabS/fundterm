@@ -11,7 +11,7 @@ const forward: RatioDefinition = {
   ...pe, key: "forward_pe", name: "Forward-KGV", group: "Forward",
 };
 const point: RatioCellData = {
-  end: "2025-12-31", value: 30, reason: null, derived: true,
+  end: "2026-02-03", basis_end: "2025-12-31", value: 30, reason: null, derived: true,
   inputs: [{
     name: "EPS-Konsens", value: 4, unit: "USD", source: "Yahoo",
     components: [{ value: 4, unit: "USD", source: "Yahoo", end: "2025-12-31", weight: .25, analysts: 12 }],
@@ -53,6 +53,7 @@ it("shows the requested four overview values together", () => {
   const html = renderToStaticMarkup(<QueryClientProvider client={cache}>
     <RatioOverview ticker="EXAMPLE" />
   </QueryClientProvider>);
+  expect(html).toContain(">LTM bis 31.12.2025</small>");
   for (const name of ["KGV", "Forward-KGV", "EV/EBITDA", "FCF-Rendite"]) {
     expect(html).toContain(name);
   }

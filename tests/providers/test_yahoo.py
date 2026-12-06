@@ -153,3 +153,24 @@ def test_forward_consensus_preserves_yahoo_units_fiscal_dates_and_observations()
     assert result["revenue"][0]["unit"] == "TWD"
     assert result["eps_trend"]["7"] == [{"value": 16.9, "unit": "USD", "end": "2026-12-31"}]
     assert result["eps_trend"]["30"] == []
+
+
+def test_yahoo_quarterly_gaap_earnings_preserve_currency_and_quoted_share_basis():
+    from types import SimpleNamespace
+
+    from fundterm.providers.yahoo.financials import listed_earnings
+
+    history = [
+        {"quarter": {"fmt": "2026-09-30"}, "currency": "USD", "epsActual": {"raw": 4.60}},
+        {"quarter": {"fmt": "2026-06-30"}, "currency": "USD", "epsActual": {"raw": 4.31}},
+    ]
+
+    def fetch(modules):
+        assert modules == ["earningsHistoryGaap"]
+        return {"quoteSummary": {"result": [{"earningsHistoryGaap": {"history": history}}]}}
+
+    ticker = SimpleNamespace(_analysis=SimpleNamespace(_fetch=fetch))
+    result = listed_earnings(ticker, {"2026-09-30"})
+    assert [(row["end"], row["value"], row["unit"], row["share_basis"]) for row in result] == [
+        ("2026-09-30", 4.60, "USD/shares", "listed"),
+    ]

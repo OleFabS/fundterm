@@ -1,6 +1,7 @@
 from typing import Any
 
 from fundterm.providers.sec.concepts import CONCEPTS
+from fundterm.providers.yahoo.analysts import yahoo_number
 from fundterm.providers.yahoo.prices import number
 from fundterm.services.ratios import RATIO_CONCEPTS
 
@@ -90,4 +91,58 @@ def quarterly(stock: Any, *, for_ratios: bool = False) -> list[dict]:
                         "accessions": [],
                     }
                 )
+    if for_ratios:
+        balance = frames["balance"]
+        if balance is not None and "Ordinary Shares Number" in balance.index:
+            values.extend(
+                {
+                    "metric": "shares_outstanding",
+                    "statement": "balance",
+                    "period": "quarter",
+                    "end": end.date().isoformat(),
+                    "value": amount,
+                    "unit": "shares",
+                    "source": "Yahoo",
+                    "namespace": "yahoo",
+                    "tag": "Ordinary Shares Number",
+                }
+                for end, raw in balance.loc["Ordinary Shares Number"].items()
+                if (amount := number(raw)) is not None and amount > 0
+            )
+        eps_dates = {row["end"] for row in values if row["metric"] == "eps_diluted"}
+        income_dates = {row["end"] for row in values if row["metric"] == "revenue"}
+        if income_dates - eps_dates:
+            values.extend(listed_earnings(stock, income_dates - eps_dates))
     return sorted(values, key=lambda row: (row["end"], row["metric"]))
+
+
+def listed_earnings(stock: Any, ends: set[str]) -> list[dict]:
+    fetch = getattr(getattr(stock, "_analysis", None), "_fetch", None)
+    if fetch is None:
+        return []
+    module = "earningsHistoryGaap"
+    try:
+        history = fetch([module])["quoteSummary"]["result"][0][module]["history"]
+    except (KeyError, TypeError, IndexError):
+        return []
+    rows = []
+    for item in history:
+        end = item.get("quarter", {}).get("fmt")
+        currency = item.get("currency")
+        value = yahoo_number(item, "epsActual")
+        if end in ends and currency and value is not None:
+            rows.append(
+                {
+                    "metric": "eps_diluted",
+                    "statement": "income",
+                    "period": "quarter",
+                    "end": end,
+                    "value": value,
+                    "unit": f"{currency}/shares",
+                    "share_basis": "listed",
+                    "source": "Yahoo",
+                    "namespace": "yahoo",
+                    "tag": "earningsHistoryGaap · epsActual je gehandelter Einheit",
+                }
+            )
+    return rows
