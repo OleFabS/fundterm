@@ -1,7 +1,9 @@
 """Suggest operational KPIs from the newest available earnings document."""
 
+import asyncio
 import re
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+from xml.etree.ElementTree import ParseError
 
 from pydantic import BaseModel, Field
 
@@ -16,28 +18,13 @@ from fundterm.kpi.documents import (
 from fundterm.kpi.templates import template_for
 from fundterm.llm.base import LlmError, LlmProvider
 from fundterm.providers.sec.client import SecClient, SecError
+from fundterm.providers.sec.segments import parse_segments, read_labels, readable_member
+
+if TYPE_CHECKING:
+    from fundterm.services.company import CompanyService
 
 PROMPT_VERSION = "kpi-propose-5"
-KNOWN_SEGMENT_REVENUE = {
-    "1065280": {
-        "ucan",
-        "emea",
-        "latam",
-        "apac",
-        "united states and canada",
-        "latin america",
-        "asia pacific",
-    },
-    "1045810": {
-        "data center",
-        "gaming",
-        "hyperscale",
-        "edge computing",
-        "graphics",
-        "compute and networking",
-    },
-    "1543151": {"mobility", "delivery", "freight", "emea", "latam", "apac", "us and can"},
-}
+SEGMENT_FILING_LIMIT = 4
 XBRL_METRIC = re.compile(
     r"\b(?:net )?(?:revenues?|sales|umsatz|operating (?:income|profit|loss))\b"
 )
@@ -166,6 +153,52 @@ def normalize_unit(unit: str) -> str | None:
     return UNIT_ALIASES.get(folded) or UNIT_ALIASES.get(CURRENCY_SCALE.sub("", folded).strip())
 
 
+def _segment_labels(
+    xml: str, filing: dict, labels: str | None, presentation: str | None
+) -> set[tuple[str, str, str]]:
+    facts = parse_segments(xml, filing, labels, presentation)
+    alternate_labels = [read_labels(labels, {role: 1}) for role in ("terseLabel", "verboseLabel")]
+    coverage: set[tuple[str, str, str]] = set()
+    for fact in facts:
+        member = fact["member"]
+        names = {fact["label"], readable_member(member)}
+        for lookup in alternate_labels:
+            if label := lookup.get(member):
+                names.add(label)
+                if alias := re.fullmatch(r'(.+?)\s+\(["“]?([\w&]+)["”]?\)', label):
+                    names.update(alias.groups())
+        coverage.update((label, fact["metric"], fact["tag"]) for label in names if label.strip())
+    return coverage
+
+
+async def segment_coverage(
+    company: "CompanyService", cik: str, filings: list[dict]
+) -> set[tuple[str, str, str]]:
+    """Collect labels for metrics actually present in recent periodic XBRL filings."""
+    periodic = [
+        filing
+        for filing in filings
+        if filing.get("form", "").removesuffix("/A") in PERIODIC_FORMS and filing.get("isXBRL") == 1
+    ]
+    periodic.sort(key=lambda filing: filing.get("reportDate") or filing["filingDate"], reverse=True)
+    by_accession: dict[str, dict] = {}
+    for filing in periodic:
+        by_accession.setdefault(filing["accessionNumber"], filing)
+    coverage: set[tuple[str, str, str]] = set()
+    for filing in list(by_accession.values())[:SEGMENT_FILING_LIMIT]:
+        try:
+            xml, labels, presentation = await company._instance_documents(
+                cik, filing, labels=True, presentation=True
+            )
+            if xml:
+                coverage.update(
+                    await asyncio.to_thread(_segment_labels, xml, filing, labels, presentation)
+                )
+        except (SecError, ParseError):
+            continue
+    return coverage
+
+
 async def propose(
     provider: LlmProvider,
     sec: SecClient,
@@ -174,7 +207,7 @@ async def propose(
     filings: list[dict],
     *,
     sic_description: str | None = None,
-    xbrl_segments: list[dict] | None = None,
+    xbrl_segments: set[tuple[str, str, str]] | None = None,
 ) -> ProposalResult:
     base = [Entry(name=item, unit=unit) for item, unit in template_for(sic_description, name)]
     excluded: list[str] = []
@@ -183,22 +216,18 @@ async def propose(
     def terms(value: str) -> str:
         return " " + " ".join(re.findall(r"\w+", value.casefold().replace("&", " and "))) + " "
 
-    known = [
-        (terms(label), "revenue", "Umsatz")
-        for label in sorted(KNOWN_SEGMENT_REVENUE.get(str(int(cik)), set()))
-    ]
-    coverage = known + [
-        (terms(row["label"]), row["metric"], row["tag"])
-        for row in (xbrl_segments or [])
-        if row.get("label") and row["label"].strip()
+    coverage = [
+        (label, terms(label), metric, tag)
+        for label, metric, tag in sorted(xbrl_segments or ())
+        if terms(label).strip() and metric in {"revenue", "operating_income", "segment_metric"}
     ]
 
     def already_in_xbrl(entry: Entry) -> bool:
         name = terms(entry.name)
         if CHANGE_METRIC.search(name) or ADJUSTED_GROWTH.search(entry.name):
             return False
-        for label, metric, tag in coverage:
-            if label not in name:
+        for _, member, metric, tag in coverage:
+            if member not in name:
                 continue
             if metric == "revenue" and re.search(r"\b(?:revenues?|sales|umsatz)\b", name):
                 return True
@@ -268,7 +297,8 @@ async def propose(
                     + "\n".join(f"- {entry.name} ({entry.unit})" for entry in base)
                     + "\n\nBereits aus XBRL verfügbar:\n"
                     + "\n".join(
-                        f"- {label.strip()} ({tag})" for label, _, tag in sorted(set(coverage))
+                        f"- {label.strip()} ({tag})"
+                        for label, tag in sorted({(label, tag) for label, _, _, tag in coverage})
                     )
                 ),
                 text=document.text,

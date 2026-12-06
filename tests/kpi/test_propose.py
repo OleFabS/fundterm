@@ -9,6 +9,19 @@ from fundterm.llm.base import LlmError
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "filings" / "cost_submissions_excerpt.json"
 
 
+def _fixture_coverage(key):
+    from fundterm.kpi.propose import _segment_labels
+
+    base = FIXTURE.parents[1] / "sec" / "segments"
+    pre = base / (key + "_pre.xml")
+    return _segment_labels(
+        (base / (key + "_htm.xml")).read_text(),
+        {"accessionNumber": key, "filingDate": key[5:15], "form": "10-Q"},
+        (base / (key + "_lab.xml")).read_text(),
+        pre.read_text() if pre.exists() else None,
+    )
+
+
 def test_cost_monthly_sales_8k_is_excluded():
     """Use the SEC submissions rows around Costco's July 2026 monthly sales release."""
     from fundterm.kpi.documents import earnings_filings
@@ -129,6 +142,7 @@ def test_nflx_proposal_keeps_reported_regional_metrics():
                 }
             ],
             sic_description="Services-Video Tape Rental",
+            xbrl_segments=_fixture_coverage("NFLX-2026-09-30-nflx-20260930"),
         )
     )
 
@@ -178,7 +192,19 @@ def test_uber_and_nvda_reported_kpis_exclude_xbrl_segment_revenues():
         ),
         ("1045810", "NVIDIA", [("Non-GAAP Diluted EPS", "USD")], [("Data Center Revenue", "USD")]),
     ]:
-        result = asyncio.run(propose(Model(kept + omitted), Sec(), cik, name, filings))
+        key = (
+            "UBER-2026-09-30-uber-20260930" if cik == "1543151" else "NVDA-2026-07-26-nvda-20260726"
+        )
+        result = asyncio.run(
+            propose(
+                Model(kept + omitted),
+                Sec(),
+                cik,
+                name,
+                filings,
+                xbrl_segments=_fixture_coverage(key),
+            )
+        )
         assert result.source == "model"
         assert [(entry.name, entry.unit) for entry in result.entries] == kept
         assert all(label in result.reason for label, _ in omitted)
@@ -232,3 +258,76 @@ def test_proposal_removes_periods_values_and_notes_before_deduplicating():
         ("Take rate", "%"),
         ("Trips", "Anzahl"),
     ]
+
+
+def test_segment_coverage_uses_filing_labels_and_earlier_revenue_facts():
+    from httpx import Response
+
+    from fundterm.kpi.propose import Entry, Proposal, segment_coverage
+    from fundterm.providers.sec.client import SecError
+
+    fixtures = FIXTURE.parents[1] / "sec" / "segments"
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/quarterly.htm"}]
+
+        async def get(self, url):
+            return Response(200, text="<p>Quarterly operating results</p>")
+
+    class Company:
+        async def _instance_documents(self, cik, filing, **kwargs):
+            key = filing["accessionNumber"]
+            if key == "missing":
+                raise SecError("SEC HTTP 404", 404)
+            return tuple(
+                path.read_text() if (path := fixtures / (key + suffix)).exists() else None
+                for suffix in ("_htm.xml", "_lab.xml", "_pre.xml")
+            )
+
+    class Model:
+        def __init__(self, names):
+            self.names = names
+
+        async def complete(self, **kwargs):
+            return Proposal(entries=[Entry(name=name, unit="USD") for name in self.names])
+
+    for keys, covered in (
+        (
+            ["NFLX-2026-09-30-nflx-20260930"],
+            ["UCAN: Revenue", "LATAM Revenue", "APAC Revenue", "EMEA Revenue"],
+        ),
+        (
+            ["UBER-2026-09-30-uber-20260930"],
+            ["Mobility Revenue", "Delivery Revenue", "Freight Revenue", "US and CAN Revenue"],
+        ),
+        (
+            ["NVDA-2026-07-26-nvda-20260726", "NVDA-2026-01-25-nvda-20260125"],
+            ["Data Center Revenue", "Edge Computing Revenue", "Gaming Revenue"],
+        ),
+    ):
+        filings = [
+            {
+                "form": "10-Q",
+                "isXBRL": 1,
+                "accessionNumber": key,
+                "filingDate": "2026-11-30" if key == "missing" else key[5:15],
+            }
+            for key in ["missing", *keys]
+        ]
+        earnings = [
+            {"form": "8-K", "accessionNumber": "1", "filingDate": "2026-12-01", "items": "2.02"}
+        ]
+        kept = [
+            "Unknown segment revenue",
+            "Delivery Gross Bookings",
+            "APAC Revenue FX-neutral YoY growth",
+        ]
+        coverage = asyncio.run(segment_coverage(Company(), "123", filings))
+        empty = asyncio.run(propose(Model(covered), Sec(), "123", "Issuer", earnings))
+        assert [entry.name for entry in empty.entries] == covered
+        result = asyncio.run(
+            propose(Model(covered + kept), Sec(), "123", "Issuer", earnings, xbrl_segments=coverage)
+        )
+        assert [entry.name for entry in result.entries] == kept
+        assert all(name in result.reason for name in covered)
