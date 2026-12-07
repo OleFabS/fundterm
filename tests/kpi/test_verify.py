@@ -1402,3 +1402,90 @@ def test_flat_quarter_rejects_another_combined_column(column):
         column=column,
     )
     assert evidence.status == UNCONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "status"),
+    [
+        ("GMV growth (YoY, USD)", 38, CONFIRMED),
+        ("GMV growth (YoY, USD)", 33, UNCONFIRMED),
+        ("GMV growth (YoY, FX-neutral)", 33, CONFIRMED),
+        ("GMV growth (YoY, FX-neutral)", 38, UNCONFIRMED),
+    ],
+)
+def test_rate_basis_follows_its_own_percentage(name, value, status):
+    quote = "GMV grew 38% YoY in USD and 33% YoY on an FX-neutral basis."
+    evidence = verify(
+        parse(f"<p>{quote}</p>"),
+        kpi_name=name,
+        quote=quote,
+        value=value,
+        unit="%",
+        period="2026-Q3",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(("value", "status"), [(21, CONFIRMED), (40, UNCONFIRMED)])
+def test_named_scope_follows_its_own_percentage(value, status):
+    quote = "Brazil GMV grew 40% YoY and Mexico GMV grew 21% YoY."
+    evidence = verify(
+        parse(f"<p>{quote}</p>"),
+        kpi_name="Mexico: GMV growth (YoY)",
+        quote=quote,
+        value=value,
+        unit="%",
+        period="2026-Q3",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "status"),
+    [
+        ("Mexico: Gross merchandise volume growth (YoY, USD)", 11, CONFIRMED),
+        ("Mexico: Gross merchandise volume growth (YoY, USD)", 28, UNCONFIRMED),
+        ("Mexico: Gross merchandise volume growth (YoY, FX-neutral)", 28, CONFIRMED),
+        ("Mexico: Gross merchandise volume growth (YoY, FX-neutral)", 11, UNCONFIRMED),
+        ("Brazil: Gross merchandise volume growth (YoY, USD)", 11, UNCONFIRMED),
+    ],
+)
+def test_scoped_proposal_name_preserves_country_and_rate_basis(name, value, status):
+    evidence = verify(
+        document("k4_meli_2024_q4_growth.html"),
+        kpi_name=name,
+        row_label="Gross merchandise volume: Mexico",
+        value=value,
+        unit="%",
+        period="2024-Q4",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "column", "value", "status"),
+    [
+        ("Sales growth (YoY, USD)", "Q3'26", 38, CONFIRMED),
+        ("Sales growth (YoY, USD)", "Q3'26", 33, UNCONFIRMED),
+        ("Sales growth (YoY, FX-neutral)", "Q3'26", 33, CONFIRMED),
+        ("Sales growth (YoY, FX-neutral)", "Q3'26", 38, UNCONFIRMED),
+    ],
+)
+def test_rate_basis_belongs_to_the_matching_table_cell(name, column, value, status):
+    source = parse("""
+        <table>
+          <tr><th></th><th>YoY in USD</th><th>YoY FX-neutral</th></tr>
+          <tr><th></th><th>Q3'26</th><th>Q3'26</th></tr>
+          <tr><th>Sales growth</th><td>38%</td><td>33%</td></tr>
+        </table>
+    """)
+    evidence = verify(
+        source,
+        kpi_name=name,
+        row_label="Sales growth",
+        column=column,
+        value=value,
+        unit="%",
+        period="2026-Q3",
+    )
+    assert evidence.status == status, evidence.reason

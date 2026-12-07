@@ -23,7 +23,7 @@ from fundterm.providers.sec.segments import parse_segments, read_labels, readabl
 if TYPE_CHECKING:
     from fundterm.services.company import CompanyService
 
-PROMPT_VERSION = "kpi-propose-6"
+PROMPT_VERSION = "kpi-propose-7"
 MAX_KPI_ENTRIES = 150
 SEGMENT_FILING_LIMIT = 4
 XBRL_METRIC = re.compile(
@@ -66,14 +66,21 @@ Erfasse alle berichteten operativen Ist-Kennzahlen des einzelnen Berichtsquartal
 - Schließe GAAP-Posten aus dem Financials-Tab und daraus berechenbare Kennzahlen aus.
 - Schließe Werte aus, die der Tab Segmente & KPIs bereits aus XBRL liefert.
   Ein währungsbereinigtes Wachstum ist eine eigene Kennzahl.
-- Verwende die Namen des Berichts. Kennzeichne Segmente, Regionen und Wachstumsraten
-  ausdrücklich. Der Name enthält nur die Kennzahl, keine Periode, kein Datum,
+- Schreibe die Zeile und den Abschnitt wörtlich ab. Setze einen ausgewiesenen Abschnitt,
+  ein Segment oder eine Region vor die Kennzahl: „Abschnitt: Zeile“. Steht die Region in
+  der Zeile und die Kennzahl darüber, setze die Region vor die Kennzahl. Belasse
+  Abkürzungen wie im Beleg. Übernimm „Total“ nur aus der Zeile für den Gesamtwert.
+  Der Name enthält nur die Kennzahl, keine Periode, kein Datum,
   keinen Wert, keine Näherung (z. B. „approx.“) und keine Anmerkung
   (z. B. „duplicate check“). Die Periode kommt aus der Extraktion.
 - Unterscheide Betrag, Anzahl, Quote oder Wachstumsrate im Namen und wähle dazu
   die passende Einheit. Nenne bei Wachstum die ausgewiesene Vergleichsbasis
   wie Vorjahresvergleich (YoY) oder Vorquartalsvergleich (QoQ) und die
   ausgewiesene Währungsbasis wie USD oder FX-neutral.
+  Verwende dafür das Format „Abschnitt: Zeile (YoY, FX-neutral)“ oder ohne Abschnitt
+  „Zeile (YoY, FX-neutral)“. Ergänze USD nur, wenn der Bericht die Rate ausdrücklich so bezeichnet.
+  Ergänze „growth“, wenn die Zeile unter einer ausgewiesenen Wachstumstabelle steht
+  und der Zeilenname allein auch einen Betrag oder eine Anzahl bezeichnen könnte.
 - Nenne bei Anteilen, Raten und relativen Vergleichen den Nenner und die
   verglichenen Gruppen, sofern berichtet. Übernimm den genauen Umfang aus
   dem Bericht, etwa Gesamtbestand oder Teilbestand, sowie Bezugsgrößen

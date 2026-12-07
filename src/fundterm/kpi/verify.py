@@ -584,6 +584,7 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
 def _metric_tokens(text: str) -> list[str]:
     text = re.sub(r"\beps\b", "earnings per share", text.casefold())
     text = re.sub(r"\b(?:y\s*/\s*y|yoy|year[ -]+over[ -]+year)\b", "yoy", text)
+    text = re.sub(r"\b(?:q\s*/\s*q|qoq|quarter[ -]+over[ -]+quarter)\b", "qoq", text)
     text = re.sub(r"\b(?:f\s*/\s*x|fx|foreign[ -]+exchange)\b", "fx", text)
     text = re.sub(r"\b(?:fx(?:\s*\(fx\))?[ -]+neutral|constant currency)\b", "fxneutral", text)
     text = re.sub(r"\bgrew\b", "growth", text)
@@ -607,7 +608,8 @@ def _metric_words(text: str, acronym: str = "") -> set[str]:
 
 
 # Words that change what a figure measures. They must stand at the evidence.
-QUALIFIERS = frozenset({"fxneutral", "fx", "yoy"})
+RATE_BASES = frozenset({"fxneutral", "usd"})
+QUALIFIERS = RATE_BASES | {"fx", "yoy", "qoq"}
 # Words that name the kind of figure but not which one. A printed label may
 # leave them out ("Prevnar family" for "Prevnar Family Worldwide Revenue").
 GENERIC_WORDS = frozenset(
@@ -789,7 +791,7 @@ def _flat_growth_evidence(
     candidates = []
     for title in FLAT_GROWTH_TITLE.finditer(text):
         basis = _metric_words(title["basis"])
-        if not basis <= kpi_words:
+        if not basis <= kpi_words or (kpi_words & RATE_BASES) - basis:
             continue
         end = _block_end(document, title.start())
         offset = title.end()
@@ -941,9 +943,10 @@ def _forecast_governs(text: str, start: int, end: int, figure_start: int) -> boo
     return False
 
 
-def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
+def _prose_metric_words(text: str, offset: int, acronym: str, scope: set[str]) -> set[str]:
     """Keep percentage qualifiers within the clause or parenthesis of the figure."""
-    words = _metric_words(text, acronym) - {"fxneutral", "fx", "yoy"}
+    local_words = QUALIFIERS | scope
+    words = _metric_words(text, acronym) - local_words
     openings: list[int] = []
     groups = []
     for index, char in enumerate(text):
@@ -984,7 +987,7 @@ def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
             break
         qualifiers = _metric_words(clause)
         if index == 0:
-            words.update(qualifiers & {"fxneutral", "fx", "yoy"})
+            words.update(qualifiers & local_words)
             if (
                 "fxneutral" in words
                 and "yoy" not in words
@@ -1007,7 +1010,9 @@ def _prose_metric_words(text: str, offset: int, acronym: str) -> set[str]:
     return words
 
 
-def _row_context(document: Document, row: Row, label: Cell, acronym: str) -> set[str]:
+def _row_context(
+    document: Document, row: Row, label: Cell, acronym: str, value_cell: Cell | None = None
+) -> set[str]:
     above = document.preceding_rows(row)
     section = next((item.text for item in reversed(above) if len(item.cells) == 1), "")
     headers = [*takewhile(is_header_row, above), *document.header_rows(row)]
@@ -1021,9 +1026,16 @@ def _row_context(document: Document, row: Row, label: Cell, acronym: str) -> set
             item.start < end and start < item.end for item in document.rows
         ):
             heading = preceding
-    return _metric_words(
-        " ".join([label.text, section, heading, *(h.text for h in headers if len(h.cells) > 1)]),
-    ) | _metric_words(label.text, acronym)
+    header_text = [
+        cell.text
+        for header in headers
+        if len(header.cells) > 1
+        for cell in header.cells
+        if value_cell is None or (header.grid_width == row.grid_width and cell.overlaps(value_cell))
+    ]
+    return _metric_words(" ".join([label.text, section, heading, *header_text])) | _metric_words(
+        label.text, acronym
+    )
 
 
 def verify(
@@ -1157,6 +1169,8 @@ def verify(
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
     acronym = _kpi_acronym(kpi_name)
     required = _required_words(kpi_name)
+    rate_basis = required & RATE_BASES if unit == "%" else set()
+    scope = required & _metric_words(section) if unit == "%" and separator else set()
     if located is not None and label is not None and required and not section_row:
         missing = _uncovered(required, _row_context(document, located, label, acronym))
         if missing:
@@ -1234,6 +1248,19 @@ def verify(
     if not matching:
         return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
 
+    if row is not None and label is not None and (rate_basis or scope):
+        matching = [
+            number
+            for number in matching
+            if (index := row.column_of(number.start)) is not None
+            and not _uncovered(
+                scope, context := _row_context(document, row, label, acronym, row.cells[index])
+            )
+            and (not rate_basis or context & RATE_BASES == rate_basis)
+        ]
+        if not matching:
+            return Evidence(UNCONFIRMED, start, end, "Abschnitt oder Währungsbasis passt nicht.")
+
     if located is None and required:
         contexts = []
         for number in matching:
@@ -1248,11 +1275,15 @@ def verify(
                 right = following if following >= 0 else right
             text = document.text[left:right]
             context = (
-                _prose_metric_words(text, number.start - left, acronym)
-                if row is None and required & {"fxneutral", "fx", "yoy"}
+                _prose_metric_words(text, number.start - left, acronym, scope)
+                if row is None and (required & QUALIFIERS or scope)
                 else _metric_words(text, acronym)
             )
+            if row is None and rate_basis and context & RATE_BASES != rate_basis:
+                continue
             contexts.append(context)
+        if not contexts:
+            return Evidence(UNCONFIRMED, start, end, "Die Rate hat eine andere Währungsbasis.")
         missing = min((_uncovered(required, context) for context in contexts), key=len)
         if missing:
             words = ", ".join(sorted(missing))

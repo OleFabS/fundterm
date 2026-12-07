@@ -409,4 +409,12 @@ def test_proposal_names_keep_comparison_scope_and_denominator():
         "Payment volume per user uplift vs single-product users",
         "Total credit portfolio growth (YoY)",
     ]
-    assert PROMPT_VERSION == "kpi-propose-6"
+    assert PROMPT_VERSION == "kpi-propose-7"
+
+
+def test_proposal_uses_printed_metric_and_scope_in_the_verifier_name_format():
+    from fundterm.kpi.propose import INSTRUCTIONS
+
+    assert "Abschnitt: Zeile (YoY, FX-neutral)" in INSTRUCTIONS
+    assert "Schreibe die Zeile und den Abschnitt wörtlich ab" in INSTRUCTIONS
+    assert "Ergänze USD nur, wenn der Bericht die Rate ausdrücklich so bezeichnet" in INSTRUCTIONS
