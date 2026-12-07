@@ -172,6 +172,11 @@ class Evidence:
 
 CONFIRMED = "bestaetigt"
 UNCONFIRMED = "unbestaetigt"
+FX_NEUTRAL = (
+    r"\b(?:f\s*/\s*x|fx|foreign[ -]+exchange(?:\s*\(f\s*/\s*x\))?)"
+    r"[ -]+neutral\b"
+)
+FX_BASIS = re.compile(rf"\bon\s+(?:an?\s+)?{FX_NEUTRAL}\s+basis\d*\b", re.IGNORECASE)
 
 
 def find_quote(document: Document, quote: str) -> tuple[int, int] | None:
@@ -187,6 +192,15 @@ def find_quote(document: Document, quote: str) -> tuple[int, int] | None:
     exact = document.text.find(normalized)
     if exact != -1:
         return (exact, exact + len(normalized))
+    # The same FX basis is sometimes expanded in a quote from the filing.
+    if basis := FX_BASIS.search(normalized):
+        pattern = (
+            re.escape(normalized[: basis.start()])
+            + FX_BASIS.pattern
+            + re.escape(normalized[basis.end() :])
+        )
+        if match := re.search(pattern, document.text, re.IGNORECASE):
+            return match.span()
     return _fuzzy(document.text, normalized)
 
 
@@ -936,7 +950,7 @@ SEQUENTIAL = re.compile(
 # sentence: "grew 12% (...), and was in-line with our forecast".
 FORECAST_COMPARISON = re.compile(
     r"\b(?:in[- ]line\s+with|above|below|ahead\s+of|short\s+of|exceed(?:ed|ing)?|beat"
-    r"|versus|vs\.?|compared\s+(?:to|with)|than|relative\s+to)"
+    r"|versus|vs\.?|compared\s+(?:to|with)|consistent(?:\s+with)?|than|relative\s+to)"
     r"\s+(?:our\s+|the\s+|its\s+)?(?:prior\s+|previous\s+|original\s+|own\s+)?$",
     re.IGNORECASE,
 )

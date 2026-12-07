@@ -1663,3 +1663,31 @@ def test_rounded_rate_is_unconfirmed_if_the_table_has_a_precise_rate():
     )
     assert evidence.status == UNCONFIRMED
     assert evidence.reason == "gerundet, genauer Wert im Dokument"
+
+
+@pytest.mark.parametrize(
+    ("quarter", "quote", "adjusted", "reported"),
+    [
+        (
+            2,
+            "Q2 revenue grew 13% year over year (+12% on a foreign exchange (F/X) neutral basis)",
+            12,
+            13,
+        ),
+        (3, "Q3 revenue grew 12% year over year (11% on a F/X neutral basis1)", 11, 12),
+    ],
+)
+def test_nflx_2026_reported_and_fx_neutral_growth_in_earnings_highlights(
+    quarter, quote, adjusted, reported
+):
+    source = document(f"k7_nflx_2026_q{quarter}_growth.htm")
+    for value, status in [(adjusted, CONFIRMED), (reported, UNCONFIRMED)]:
+        evidence = verify(
+            source,
+            kpi_name="F/X Neutral Y/Y Growth",
+            quote=quote,
+            value=value,
+            unit="%",
+            period=f"2026-Q{quarter}",
+        )
+        assert evidence.status == status, evidence.reason
