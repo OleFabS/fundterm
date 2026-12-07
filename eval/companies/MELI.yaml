@@ -1,0 +1,336 @@
+company: MercadoLibre
+ticker: MELI
+cik: 0001099590
+status: ungeprueft
+form: 8-K
+periods:
+- period: 2026-Q3
+  period_end: '2026-09-30'
+  accession: 0001099590-26-000027
+  document: meli-20260930xex991.htm
+  source: https://www.sec.gov/Archives/edgar/data/1099590/000109959026000027/meli-20260930xex991.htm
+  targets:
+  - name: Unique active buyers
+    value: 94000000
+    unit: Anzahl
+    evidence: Unique active buyers 128 107 94 77
+  - name: Number of items sold
+    value: 867000000
+    unit: Anzahl
+    evidence: Number of items sold 2,384 1,677 867 635
+  - name: Gross merchandise volume
+    value: 22818000000
+    unit: USD
+    evidence: Gross merchandise volume 63,694 45,131 22,818 16,543
+  - name: Total payment volume
+    value: 108801000000
+    unit: USD
+    evidence: Total payment volume 296,939 194,129 108,801 71,224
+  - name: Acquiring total payment volume
+    value: 68279000000
+    unit: USD
+    evidence: Acquiring total payment volume 188,351 132,394 68,279 47,712
+  - name: Total payment transactions
+    value: 5656000000
+    unit: Anzahl
+    evidence: Total payment transactions 15,477 10,964 5,656 4,013
+  - name: Fintech monthly active users
+    value: 93000000
+    unit: Anzahl
+    evidence: Fintech monthly active users 93 72 93 72
+  - name: NIMAL
+    value: 0.201
+    unit: '%'
+    evidence: NIMAL 19.7 % 22.0 % 20.1 % 21.0 %
+  - name: Credit portfolio growth
+    value: 0.62
+    unit: '%'
+    evidence: Our credit portfolio reached almost $18bn in Q3'26, up 62% YoY.
+  - name: Adjusted EBITDA
+    value: 982000000
+    unit: USD
+    evidence: Adjusted EBITDA $ 982 $ 933
+  - name: Net revenues and financial income growth Brazil (FX-neutral)
+    value: 0.41
+    unit: '%'
+    evidence: Brazil 35 % 37 % 39 % 42 % 41 %
+  - name: Net revenues and financial income growth Mexico (FX-neutral)
+    value: 0.36
+    unit: '%'
+    evidence: Mexico 42 % 41 % 39 % 38 % 36 %
+  - name: Net revenues and financial income growth Argentina (FX-neutral)
+    value: 0.42
+    unit: '%'
+    evidence: Argentina 97 % 77 % 65 % 48 % 42 %
+  - name: Net revenues and financial income growth Commerce (FX-neutral)
+    value: 0.41
+    unit: '%'
+    evidence: Commerce 38 % 37 % 39 % 40 % 41 %
+  - name: Net revenues and financial income growth Fintech (FX-neutral)
+    value: 0.4
+    unit: '%'
+    evidence: Fintech 65 % 61 % 54 % 47 % 40 %
+  - name: Net revenues and financial income growth Brazil (USD)
+    value: 0.5
+    unit: '%'
+    evidence: Brazil 38 % 48 % 55 % 59 % 50 %
+  - name: Net revenues and financial income growth Commerce (USD)
+    value: 0.47
+    unit: '%'
+    evidence: Commerce 33 % 40 % 47 % 50 % 47 %
+  - name: Net revenues and financial income growth Fintech (USD)
+    value: 0.42
+    unit: '%'
+    evidence: Fintech 49 % 51 % 51 % 49 % 42 %
+  - name: GMV growth Mexico (USD)
+    value: 0.31
+    unit: '%'
+    evidence: Mexico 36 % 49 % 48 % 42 % 31 %
+  - name: GMV growth Mexico (FX-neutral)
+    value: 0.21
+    unit: '%'
+    evidence: Mexico 34 % 35 % 28 % 26 % 21 %
+  must_not_confirm:
+  - name: Unique active buyers
+    value: 77000000
+    unit: Anzahl
+    why: Vorjahresquartal derselben Zeile
+    row: Unique active buyers
+    evidence: Unique active buyers 128 107 94 77
+  - name: Unique active buyers
+    value: 128000000
+    unit: Anzahl
+    why: Neunmonatswert derselben Zeile
+    row: Unique active buyers
+    evidence: Unique active buyers 128 107 94 77
+  - name: Number of items sold
+    value: 635000000
+    unit: Anzahl
+    why: Vorjahresquartal derselben Zeile
+    row: Number of items sold
+    evidence: Number of items sold 2,384 1,677 867 635
+  - name: Gross merchandise volume
+    value: 63694000000
+    unit: USD
+    why: Neunmonatswert derselben Zeile
+    row: Gross merchandise volume
+    evidence: Gross merchandise volume 63,694 45,131 22,818 16,543
+  - name: Total payment volume
+    value: 71224000000
+    unit: USD
+    why: Vorjahresquartal derselben Zeile
+    row: Total payment volume
+    evidence: Total payment volume 296,939 194,129 108,801 71,224
+  - name: Total payment transactions
+    value: 15477000000
+    unit: Anzahl
+    why: Neunmonatswert derselben Zeile
+    row: Total payment transactions
+    evidence: Total payment transactions 15,477 10,964 5,656 4,013
+  - name: NIMAL
+    value: 0.21
+    unit: '%'
+    why: Vorjahresquartal derselben Zeile
+    row: NIMAL
+    evidence: NIMAL 19.7 % 22.0 % 20.1 % 21.0 %
+  - name: Adjusted EBITDA
+    value: 933000000
+    unit: USD
+    why: Vorjahresquartal derselben Zeile
+    row: Adjusted EBITDA
+    evidence: Adjusted EBITDA $ 982 $ 933
+  - name: Net revenues and financial income growth Brazil (FX-neutral)
+    value: 0.5
+    unit: '%'
+    why: USD-Wachstum für Brazil statt FX-neutral
+    row: 'USD: Brazil'
+    evidence: Brazil 38 % 48 % 55 % 59 % 50 %
+  - name: Net revenues and financial income growth Mexico (FX-neutral)
+    value: 0.42
+    unit: '%'
+    why: FX-neutrales Umsatzwachstum für Argentina statt Mexico
+    row: 'FX-neutral: Argentina'
+    evidence: Argentina 97 % 77 % 65 % 48 % 42 %
+  - name: Net revenues and financial income growth Commerce (FX-neutral)
+    value: 0.4
+    unit: '%'
+    why: FX-neutrales Umsatzwachstum für Fintech statt Commerce
+    row: 'FX-neutral: Fintech'
+    evidence: Fintech 65 % 61 % 54 % 47 % 40 %
+  - name: GMV growth Mexico (USD)
+    value: 0.21
+    unit: '%'
+    why: FX-neutrales GMV-Wachstum für Mexico statt USD
+    row: 'FX-neutral: Mexico'
+    evidence: Mexico 34 % 35 % 28 % 26 % 21 %
+  - name: GMV growth Mexico (USD)
+    value: 0.36
+    unit: '%'
+    why: Vorjahresquartal derselben USD-Zeile
+    row: 'USD: Mexico'
+    evidence: Mexico 36 % 49 % 48 % 42 % 31 %
+- period: 2026-Q2
+  period_end: '2026-06-30'
+  accession: 0001099590-26-000021
+  document: meli-20260805xex991.htm
+  source: https://www.sec.gov/Archives/edgar/data/1099590/000109959026000021/meli-20260805xex991.htm
+  targets:
+  - name: Unique active buyers
+    value: 89000000
+    unit: Anzahl
+    evidence: Unique active buyers 117 90 89 71
+  - name: Number of items sold
+    value: 795000000
+    unit: Anzahl
+    evidence: Number of items sold 1,517 1,042 795 550
+  - name: Gross merchandise volume
+    value: 21926000000
+    unit: USD
+    evidence: Gross merchandise volume 40,877 28,588 21,926 15,258
+  - name: Total payment volume
+    value: 100952000000
+    unit: USD
+    evidence: Total payment volume 188,138 122,905 100,952 64,602
+  - name: Acquiring total payment volume
+    value: 64079000000
+    unit: USD
+    evidence: Acquiring total payment volume 120,072 84,682 64,079 44,365
+  - name: Total payment transactions
+    value: 5181000000
+    unit: Anzahl
+    evidence: Total payment transactions 9,821 6,951 5,181 3,607
+  - name: Fintech monthly active users
+    value: 88000000
+    unit: Anzahl
+    evidence: Fintech monthly active users 88 68 88 68
+  - name: NIMAL
+    value: 0.207
+    unit: '%'
+    evidence: NIMAL 19.4 % 22.8 % 20.7 % 23.0 %
+  - name: Credit portfolio growth
+    value: 0.75
+    unit: '%'
+    evidence: Our credit portfolio is showing a similar dynamic as it surpassed $16bn in Q2'26, growing 75% YoY.
+  - name: Adjusted EBITDA
+    value: 975000000
+    unit: USD
+    evidence: Adjusted EBITDA $ 975 $ 1,024
+  - name: Net revenues and financial income growth Brazil (FX-neutral)
+    value: 0.42
+    unit: '%'
+    evidence: Brazil 35 % 35 % 37 % 39 % 42 %
+  - name: Net revenues and financial income growth Mexico (FX-neutral)
+    value: 0.38
+    unit: '%'
+    evidence: Mexico 41 % 42 % 41 % 39 % 38 %
+  - name: Net revenues and financial income growth Argentina (FX-neutral)
+    value: 0.48
+    unit: '%'
+    evidence: Argentina 130 % 97 % 77 % 65 % 48 %
+  - name: Net revenues and financial income growth Commerce (FX-neutral)
+    value: 0.4
+    unit: '%'
+    evidence: Commerce 45 % 38 % 37 % 39 % 40 %
+  - name: Net revenues and financial income growth Fintech (FX-neutral)
+    value: 0.47
+    unit: '%'
+    evidence: Fintech 63 % 65 % 61 % 54 % 47 %
+  - name: Net revenues and financial income growth Brazil (USD)
+    value: 0.59
+    unit: '%'
+    evidence: Brazil 25 % 38 % 48 % 55 % 59 %
+  - name: Net revenues and financial income growth Commerce (USD)
+    value: 0.5
+    unit: '%'
+    evidence: Commerce 29 % 33 % 40 % 47 % 50 %
+  - name: Net revenues and financial income growth Fintech (USD)
+    value: 0.49
+    unit: '%'
+    evidence: Fintech 40 % 49 % 51 % 51 % 49 %
+  - name: GMV growth Mexico (USD)
+    value: 0.42
+    unit: '%'
+    evidence: Mexico 16 % 36 % 49 % 48 % 42 %
+  - name: GMV growth Mexico (FX-neutral)
+    value: 0.26
+    unit: '%'
+    evidence: Mexico 32 % 34 % 35 % 28 % 26 %
+  must_not_confirm:
+  - name: Unique active buyers
+    value: 71000000
+    unit: Anzahl
+    why: Vorjahresquartal derselben Zeile
+    row: Unique active buyers
+    evidence: Unique active buyers 117 90 89 71
+  - name: Unique active buyers
+    value: 117000000
+    unit: Anzahl
+    why: Halbjahreswert derselben Zeile
+    row: Unique active buyers
+    evidence: Unique active buyers 117 90 89 71
+  - name: Number of items sold
+    value: 550000000
+    unit: Anzahl
+    why: Vorjahresquartal derselben Zeile
+    row: Number of items sold
+    evidence: Number of items sold 1,517 1,042 795 550
+  - name: Gross merchandise volume
+    value: 40877000000
+    unit: USD
+    why: Halbjahreswert derselben Zeile
+    row: Gross merchandise volume
+    evidence: Gross merchandise volume 40,877 28,588 21,926 15,258
+  - name: Total payment volume
+    value: 64602000000
+    unit: USD
+    why: Vorjahresquartal derselben Zeile
+    row: Total payment volume
+    evidence: Total payment volume 188,138 122,905 100,952 64,602
+  - name: Total payment transactions
+    value: 9821000000
+    unit: Anzahl
+    why: Halbjahreswert derselben Zeile
+    row: Total payment transactions
+    evidence: Total payment transactions 9,821 6,951 5,181 3,607
+  - name: NIMAL
+    value: 0.23
+    unit: '%'
+    why: Vorjahresquartal derselben Zeile
+    row: NIMAL
+    evidence: NIMAL 19.4 % 22.8 % 20.7 % 23.0 %
+  - name: Adjusted EBITDA
+    value: 1024000000
+    unit: USD
+    why: Vorjahresquartal derselben Zeile
+    row: Adjusted EBITDA
+    evidence: Adjusted EBITDA $ 975 $ 1,024
+  - name: Net revenues and financial income growth Brazil (FX-neutral)
+    value: 0.59
+    unit: '%'
+    why: USD-Wachstum für Brazil statt FX-neutral
+    row: 'USD: Brazil'
+    evidence: Brazil 25 % 38 % 48 % 55 % 59 %
+  - name: Net revenues and financial income growth Mexico (FX-neutral)
+    value: 0.48
+    unit: '%'
+    why: FX-neutrales Umsatzwachstum für Argentina statt Mexico
+    row: 'FX-neutral: Argentina'
+    evidence: Argentina 130 % 97 % 77 % 65 % 48 %
+  - name: Net revenues and financial income growth Commerce (FX-neutral)
+    value: 0.47
+    unit: '%'
+    why: FX-neutrales Umsatzwachstum für Fintech statt Commerce
+    row: 'FX-neutral: Fintech'
+    evidence: Fintech 63 % 65 % 61 % 54 % 47 %
+  - name: GMV growth Mexico (USD)
+    value: 0.26
+    unit: '%'
+    why: FX-neutrales GMV-Wachstum für Mexico statt USD
+    row: 'FX-neutral: Mexico'
+    evidence: Mexico 32 % 34 % 35 % 28 % 26 %
+  - name: GMV growth Mexico (USD)
+    value: 0.16
+    unit: '%'
+    why: Vorjahresquartal derselben USD-Zeile
+    row: 'USD: Mexico'
+    evidence: Mexico 16 % 36 % 49 % 48 % 42 %

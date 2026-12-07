@@ -69,8 +69,9 @@ def test_every_reference_document_is_backed_by_a_real_fixture():
     periods = {}
     for reference in load_references():
         periods.setdefault(reference.ticker, set()).add(reference.period)
-    assert len(periods) == 11
+    assert len(periods) == 12
     assert periods.pop("COST") == {"2025-Q4", "2026-Q3"}
+    assert periods.pop("MELI") == {"2026-Q2", "2026-Q3"}
     assert all(
         len(quarters) == (8 if ticker in {"NFLX", "UBER", "NVDA"} else 4)
         for ticker, quarters in periods.items()
