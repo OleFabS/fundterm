@@ -1731,3 +1731,94 @@ def test_monthly_active_users_abbreviation_preserves_metric_scope(kpi_name, quot
         period="2026-Q3",
     )
     assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("extra_table", "value", "xbrl", "expected"),
+    [
+        ("", 23_000_000_000, None, 22_818_000_000),
+        ("", 23_100_000_000, None, None),
+        ("", 23_000_000_000, 23_000_000_000, None),
+        (
+            "<table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Gross merchandise volume</td><td>23,100</td></tr></table>",
+            23_000_000_000,
+            None,
+            None,
+        ),
+        (
+            "<table><tr><th>EUR in millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Gross merchandise volume</td><td>23,100</td></tr></table>",
+            23_000_000_000,
+            None,
+            22_818_000_000,
+        ),
+        (
+            "<table><tr><th>USD in millions</th><th>Q2'26</th></tr>"
+            "<tr><td>Gross merchandise volume</td><td>23,100</td></tr></table>"
+            "<table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Acquiring gross merchandise volume</td><td>23,100</td></tr></table>",
+            23_000_000_000,
+            None,
+            22_818_000_000,
+        ),
+        (
+            "<p>EUR in millions</p><table><tr><th></th><th>Q3'26</th></tr>"
+            "<tr><td>Gross merchandise volume</td><td>23,100</td></tr></table>",
+            23_000_000_000,
+            None,
+            22_818_000_000,
+        ),
+        (
+            "<p>Quarterly guidance:</p><table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Gross merchandise volume</td><td>23,100</td></tr></table>",
+            23_000_000_000,
+            None,
+            22_818_000_000,
+        ),
+    ],
+)
+def test_resolve_rounded_amount_with_unique_quarterly_table_value(
+    extra_table, value, xbrl, expected
+):
+    quote = "Q3'26 gross merchandise volume was $23 billion."
+    source = parse(
+        f"<p>{quote}</p>"
+        "<table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+        "<tr><td>Gross merchandise volume</td><td>22,818</td></tr></table>" + extra_table
+    )
+    evidence = verify(
+        source,
+        kpi_name="Gross merchandise volume",
+        quote=quote,
+        value=value,
+        unit="USD",
+        period="2026-Q3",
+        xbrl_value=xbrl,
+        resolve_rounded_table=True,
+    )
+    assert evidence.table_value == expected
+    assert evidence.status == (CONFIRMED if expected is not None else UNCONFIRMED)
+    if expected is not None:
+        assert source.text[evidence.quote_start : evidence.quote_end] == (
+            "Gross merchandise volume | 22,818"
+        )
+
+
+def test_resolve_rounded_amount_from_flat_quarterly_table():
+    source = document("k7_meli_2026_q3_rounded_gmv.html")
+    evidence = verify(
+        source,
+        kpi_name="Gross merchandise volume",
+        quote="Gross Merchandise Volume $23 billion, up 38% YoY and 33% FX-neutral",
+        value=23_000_000_000,
+        unit="USD",
+        period="2026-Q3",
+        period_end="2026-09-30",
+        resolve_rounded_table=True,
+    )
+    assert evidence.status == CONFIRMED, evidence.reason
+    assert evidence.table_value == 22_818_000_000
+    assert source.text[evidence.quote_start : evidence.quote_end] == (
+        "Gross merchandise volume 63,694 45,131 22,818 16,543"
+    )

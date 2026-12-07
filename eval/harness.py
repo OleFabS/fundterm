@@ -372,12 +372,20 @@ async def evaluate(
                 value=answer.value or 0.0,
                 period=reference.period,
                 column=answer.column,
+                resolve_rounded_table=True,
             )
             outcome.value = answer.base_value if evidence.status == "bestaetigt" else answer.value
+            if evidence.table_value is not None:
+                outcome.value = evidence.table_value
+                outcome.quote = document.text[evidence.quote_start : evidence.quote_end]
             outcome.status = evidence.status
             outcome.reason = evidence.reason
             for wrong in reference.must_not_confirm:
-                if wrong["name"] == name and wrong["value"] in (answer.value, answer.base_value):
+                if wrong["name"] == name and wrong["value"] in (
+                    answer.value,
+                    answer.base_value,
+                    outcome.value,
+                ):
                     outcome.forbidden = True
                     outcome.reason = f"{outcome.reason} · {wrong['why']}".strip(" ·")
                     break

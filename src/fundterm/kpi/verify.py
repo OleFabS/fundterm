@@ -10,8 +10,8 @@ A model's number is trusted only when every step passes:
    A year label requires a quarterly duration heading in the same table.
 4. A value with a matching XBRL fact must agree with it within 0.5%.
 
-Any failed step yields "unbestaetigt". Nothing here repairs a model value: the
-check can only accept or reject.
+Any failed step yields "unbestaetigt". Extraction callers can request an exact
+table value with its own evidence when the rounded claim stays unconfirmed.
 """
 
 import re
@@ -168,6 +168,7 @@ class Evidence:
     quote_start: int | None = None
     quote_end: int | None = None
     reason: str = ""
+    table_value: float | None = None
 
 
 CONFIRMED = "bestaetigt"
@@ -261,14 +262,18 @@ def _table_scale(document: Document, row: Row, label: Cell) -> float:
     for header in reversed(above):
         if is_header_row(header) and (scale := heading_scale(header.text)) is not None:
             return scale
-    first = above[0] if above else row
-    before = bisect_right(document.block_starts, first.start) - 1
+    caption = _table_caption(document, above[0] if above else row)
+    if re.match(r"^\(?\s*(?:(?:[A-Za-z]+\s+)?in\s+|[$€£])", caption, re.IGNORECASE):
+        return heading_scale(caption) or 1.0
+    return 1.0
+
+
+def _table_caption(document: Document, first_row: Row) -> str:
+    before = bisect_right(document.block_starts, first_row.start) - 1
     if before > 0:
         start, end = document.block_starts[before - 1 : before + 1]
-        caption = document.text[start:end].strip()
-        if re.match(r"^\(?\s*(?:(?:[A-Za-z]+\s+)?in\s+|[$€£])", caption, re.IGNORECASE):
-            return heading_scale(caption) or 1.0
-    return 1.0
+        return document.text[start:end].strip()
+    return ""
 
 
 def _weekly_columns(
@@ -1161,7 +1166,7 @@ def _same_metric(label: str, kpi_name: str) -> bool:
     return bool(printed) and not (_uncovered(printed, wanted) or _uncovered(wanted, printed))
 
 
-def _precise_table_value(
+def _precise_row_figures(
     document: Document,
     row: Row,
     kpi_name: str,
@@ -1169,10 +1174,10 @@ def _precise_table_value(
     period: str,
     period_end: str,
     rough: Number,
-) -> bool:
+) -> Iterator[Number]:
     label = _label_cell(row)
     if not _same_metric(label.text, kpi_name):
-        return False
+        return
     headers = {
         cell.text
         for header in document.header_rows(row)
@@ -1197,8 +1202,7 @@ def _precise_table_value(
             not _column_matches(row, document, column, period, [number], period_end)
             for column in headers
         ):
-            return True
-    return False
+            yield number
 
 
 PROSE_QUARTER = re.compile(
@@ -1254,28 +1258,62 @@ def _precise_prose_value(
     return False
 
 
-def _has_precise_value(
+def _precise_table_figures(
     document: Document,
     kpi_name: str,
     unit: str | None,
     period: str,
     period_end: str,
     rough: Number,
-) -> bool:
+) -> Iterator[tuple[Document, Row, Number]]:
     for row in document.rows:
-        if len(row.cells) > 1 and _precise_table_value(
-            document, row, kpi_name, unit, period, period_end, rough
-        ):
-            return True
+        if len(row.cells) > 1:
+            for number in _precise_row_figures(
+                document, row, kpi_name, unit, period, period_end, rough
+            ):
+                yield document, row, number
     for header, match in _flat_comparison_matches(document):
         if not _same_metric(match["label"], kpi_name):
             continue
         rows = _flat_row_group(document, header, match)
-        if _precise_table_value(
-            replace(document, rows=rows), rows[-1], kpi_name, unit, period, period_end, rough
+        table = replace(document, rows=rows)
+        for number in _precise_row_figures(
+            table, rows[-1], kpi_name, unit, period, period_end, rough
         ):
-            return True
-    return _precise_prose_value(document, kpi_name, period, period_end, rough)
+            yield table, rows[-1], number
+
+
+CURRENCY_SCALE = re.compile(
+    r"\b([A-Z]{3})\s+(?:in\s+)?(?i:trillions?|billions?|millions?|thousands?)\b"
+    r"|\b(?i:in\s+(?:trillions?|billions?|millions?|thousands?)\s+of)\s+([A-Z]{3})\b"
+)
+
+
+def _resolved_table_evidence(
+    document: Document,
+    figures: list[tuple[Document, Row, Number]],
+    unit: str | None,
+    xbrl_value: float | None,
+) -> Evidence | None:
+    candidates: dict[float, Row] = {}
+    for table, row, number in figures:
+        context = " ".join(header.text for header in table.header_rows(row))
+        if table is document:
+            preceding = table.preceding_rows(row)
+            caption = _table_caption(table, preceding[0] if preceding else row)
+            context = f"{caption} {context}"
+        if FORECAST.search(context):
+            continue
+        currencies = {match[1] or match[2] for match in CURRENCY_SCALE.finditer(context)}
+        if currencies and currencies != {unit}:
+            continue
+        candidates.setdefault(as_base(number), row)
+    if len(candidates) != 1:
+        return None
+    value, row = next(iter(candidates.items()))
+    if xbrl_value is not None and not _close(value, xbrl_value):
+        return None
+    return Evidence(CONFIRMED, row.start, row.end, table_value=value)
 
 
 def verify(
@@ -1292,6 +1330,7 @@ def verify(
     unit: str | None = None,
     expected_unit: str | None = None,
     require_quarterly_prose: bool = False,
+    resolve_rounded_table: bool = False,
 ) -> Evidence:
     if (
         not document.rows
@@ -1534,15 +1573,26 @@ def verify(
             end,
             "Der Wert weicht um mehr als 0,5 % vom XBRL-Wert ab.",
         )
-    if (
-        row is None
-        and kpi_name
-        and any(
-            _has_precise_value(document, kpi_name, unit, period, period_end, number)
-            for number in matching
-        )
-    ):
-        return Evidence(UNCONFIRMED, start, end, "gerundet, genauer Wert im Dokument")
+    if row is None and kpi_name:
+        for number in matching:
+            tables = _precise_table_figures(document, kpi_name, unit, period, period_end, number)
+            if (
+                resolve_rounded_table
+                and unit not in rate_units
+                and (expected_unit is None or unit == expected_unit)
+                and len(matching) == 1
+                and value == as_base(number)
+            ):
+                candidates = list(tables)
+                if resolved := _resolved_table_evidence(document, candidates, unit, xbrl_value):
+                    return resolved
+                has_precise_table = bool(candidates)
+            else:
+                has_precise_table = next(tables, None) is not None
+            if has_precise_table or _precise_prose_value(
+                document, kpi_name, period, period_end, number
+            ):
+                return Evidence(UNCONFIRMED, start, end, "gerundet, genauer Wert im Dokument")
     return Evidence(CONFIRMED, start, end)
 
 

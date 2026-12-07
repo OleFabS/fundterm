@@ -365,6 +365,7 @@ class KpiService:
                 period=period,
                 period_end=end,
                 require_quarterly_prose=source.form == "10-K",
+                resolve_rounded_table=True,
                 column=answer.column or header_column,
                 xbrl_value=self._xbrl(job.cik, answer.name, period),
             )
@@ -380,7 +381,7 @@ class KpiService:
                 job.cik,
                 answer.name,
                 period,
-                answer.base_value,
+                evidence.table_value if evidence.table_value is not None else answer.base_value,
                 answer.unit,
                 status,
                 source.accession,

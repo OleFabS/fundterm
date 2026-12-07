@@ -145,3 +145,47 @@ def test_meli_10q_fallback_sends_only_item_2_and_uses_full_source(
         assert quarterly.text[value["start_offset"] : value["end_offset"]] == value["quote"]
     finally:
         repo.close()
+
+
+def test_job_saves_exact_table_amount_and_its_source(tmp_path, monkeypatch):
+    cik, period = "1", "2026-Q3"
+    accession = "0000000001-26-000001"
+    name = "Gross merchandise volume"
+    quote = "Gross merchandise volume was $23 billion."
+    document = parse(
+        "<p>Third quarter ended September 30, 2026</p>"
+        f"<p>{quote}</p>"
+        "<table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+        f"<tr><td>{name}</td><td>22,818</td></tr></table>"
+    )
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"name": "ex99.htm", "type": "EX-99.1", "url": "https://sec.test/ex99.htm"}]
+
+    class Model:
+        async def complete(self, *, instructions, text, schema):
+            return schema(found=True, value=23_000_000_000, unit="USD", quote=quote)
+
+    async def fetch_document(sec, source):
+        return document
+
+    monkeypatch.setattr(kpi, "fetch_document", fetch_document)
+    repo = Repository(tmp_path / "rounded.duckdb")
+    try:
+        repo.put(
+            "company",
+            cik,
+            {"filings": [{"form": "8-K", "items": "2.02", "accessionNumber": accession}]},
+            "SEC",
+        )
+        asyncio.run(
+            KpiService(repo, Sec()).run(Job("TEST", cik, [name], [period], "fake"), Model())
+        )
+        [stored] = repo.kpi_values(cik)
+        assert stored["status"] == "bestaetigt"
+        assert stored["value"] == 22_818_000_000
+        assert stored["quote"] == f"{name} | 22,818"
+        assert document.text[stored["start_offset"] : stored["end_offset"]] == stored["quote"]
+    finally:
+        repo.close()

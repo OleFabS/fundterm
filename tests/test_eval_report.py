@@ -269,12 +269,12 @@ def test_document_cache_uses_distinct_accessions(tmp_path):
 
 def test_evaluate_counts_all_cells_after_a_false_confirmation(monkeypatch, tmp_path):
     from dataclasses import replace
-    from types import SimpleNamespace
 
     import harness
     import run
 
     from fundterm.kpi.extract import KpiValue
+    from fundterm.kpi.verify import CONFIRMED, Evidence
 
     reference = next(item for item in load_references() if item.ticker == "NFLX")
     first = replace(
@@ -295,9 +295,7 @@ def test_evaluate_counts_all_cells_after_a_false_confirmation(monkeypatch, tmp_p
 
     loaded = tmp_path / "report.json"
     monkeypatch.setattr(harness, "extract", extract)
-    monkeypatch.setattr(
-        harness, "verify", lambda *args, **kwargs: SimpleNamespace(status="bestaetigt", reason="")
-    )
+    monkeypatch.setattr(harness, "verify", lambda *args, **kwargs: Evidence(CONFIRMED))
     monkeypatch.setattr(run, "load_references", lambda: [first, second])
     monkeypatch.setattr(run, "documents_for", documents_for)
     monkeypatch.setattr(run, "provider_from_args", lambda args: SilentModel())
