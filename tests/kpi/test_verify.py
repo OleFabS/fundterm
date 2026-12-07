@@ -1082,3 +1082,17 @@ def test_lower_yoy_is_not_positive_growth():
         period="2026-Q3",
     )
     assert evidence.status == UNCONFIRMED
+
+
+def test_growth_does_not_take_metric_words_from_another_independent_clause():
+    source = document("k4_meli_2026_q1_prose_scope.html")
+    evidence = verify(
+        source,
+        kpi_name="Credit portfolio growth",
+        quote="grow the portfolio by 104% YoY to $6.6bn in Q1'26",
+        value=104,
+        unit="%",
+        period="2026-Q1",
+    )
+    assert evidence.status == UNCONFIRMED
+    assert "credit" in evidence.reason

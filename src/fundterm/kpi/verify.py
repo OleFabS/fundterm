@@ -939,6 +939,10 @@ def verify(
                 if row is None
                 else (start, end)
             )
+            if row is None and unit == "%" and "growth" in _metric_words(kpi_name):
+                # A semicolon can introduce another metric with its own scope.
+                following = document.text.find(";", number.end, right)
+                right = following if following >= 0 else right
             text = document.text[left:right]
             context = (
                 _prose_metric_words(text, number.start - left, acronym)
