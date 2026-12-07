@@ -762,6 +762,7 @@ def verify(
     period_end: str = "",
     xbrl_value: float | None = None,
     unit: str | None = None,
+    expected_unit: str | None = None,
     require_quarterly_prose: bool = False,
 ) -> Evidence:
     section, separator, metric = kpi_name.partition(":")
@@ -854,6 +855,13 @@ def verify(
         if missing:
             words = ", ".join(sorted(missing))
             return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
+    rate_units = {"%", "bps"}
+    if (
+        expected_unit
+        and unit != expected_unit
+        and (unit in rate_units or expected_unit in rate_units)
+    ):
+        return Evidence(UNCONFIRMED, start, end, "Die Einheit passt nicht zur KPI-Liste.")
     if label is None:
         found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:

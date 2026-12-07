@@ -667,7 +667,7 @@ def test_large_kpi_proposal_can_be_saved_and_extracted(
         return ProposalResult(entries=entries, source="model", reason="Aus dem Ergebnisbericht.")
 
     async def run(self, job, provider):
-        started.append(job.kpis)
+        started.append((job.kpis, job.units))
 
     monkeypatch.setattr(kpi_api, "propose", proposal)
     monkeypatch.setattr(KpiService, "run", run)
@@ -683,7 +683,9 @@ def test_large_kpi_proposal_can_be_saved_and_extracted(
         body["entries"] = entries
     extraction = client.post(f"{base}/extract", json=body)
     assert extraction.status_code == 200, extraction.json()
-    assert started == [[entry["name"] for entry in entries]]
+    assert started == [
+        ([entry["name"] for entry in entries], {entry["name"]: entry["unit"] for entry in entries})
+    ]
 
 
 @pytest.mark.parametrize("operation", ["list", "extract"])

@@ -1049,3 +1049,24 @@ def test_flat_comparison_table_requires_the_printed_quarter_value_and_scale():
         ).status
         == UNCONFIRMED
     )
+
+
+@pytest.mark.parametrize(
+    ("expected_unit", "status"),
+    [("Anzahl", UNCONFIRMED), ("USD", UNCONFIRMED), ("%", CONFIRMED), (None, CONFIRMED)],
+)
+def test_percentage_requires_a_compatible_kpi_list_unit(expected_unit, status):
+    source = document("k4_meli_2024_q4_units.html")
+    evidence = verify(
+        source,
+        kpi_name="Items sold",
+        quote="Items sold grew 18% YoY in Q4'24",
+        value=18,
+        unit="%",
+        expected_unit=expected_unit,
+        period="2024-Q4",
+    )
+    assert evidence.status == status
+    assert source.text[evidence.quote_start : evidence.quote_end] == (
+        "Items sold grew 18% YoY in Q4'24"
+    )

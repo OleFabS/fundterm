@@ -5,7 +5,13 @@ from pydantic import BaseModel, Field
 
 from fundterm.api.company import service
 from fundterm.kpi.extract import JOB_PROMPT_VERSION
-from fundterm.kpi.propose import MAX_KPI_ENTRIES, ProposalResult, propose, segment_coverage
+from fundterm.kpi.propose import (
+    MAX_KPI_ENTRIES,
+    ProposalResult,
+    normalize_unit,
+    propose,
+    segment_coverage,
+)
 from fundterm.llm.registry import build, unavailable_reason
 from fundterm.services.company import CompanyService
 from fundterm.services.kpi import DEFAULT_QUARTERS, Job, KpiService
@@ -135,6 +141,11 @@ async def start_extraction(ticker: str, body: ExtractRequest, request: Request) 
         periods=[],
         quarters=body.quarters,
         provider_name=provider.name,
+        units={
+            entry["name"]: unit
+            for entry in entries
+            if (unit := normalize_unit(entry.get("unit", "")))
+        },
     )
     started = service_.start(job, provider, service_.run)
     return started.status()

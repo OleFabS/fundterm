@@ -49,6 +49,7 @@ class Job:
     quarters: int = 0
     filing: Source | None = None
     period: str | None = None
+    units: dict[str, str] = field(default_factory=dict)
 
     def call_finished(self) -> None:
         self.done += 1
@@ -359,6 +360,7 @@ class KpiService:
                 row_label=answer.row or (answer.name if not answer.quote else ""),
                 quote=answer.quote,
                 unit=answer.unit,
+                expected_unit=job.units.get(answer.name),
                 value=answer.value or 0.0,
                 period=period,
                 period_end=end,
