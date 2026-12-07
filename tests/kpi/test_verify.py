@@ -1096,3 +1096,83 @@ def test_growth_does_not_take_metric_words_from_another_independent_clause():
     )
     assert evidence.status == UNCONFIRMED
     assert "credit" in evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "quote", "row", "column", "value", "status"),
+    [
+        (
+            "Argentina GMV growth USD",
+            "",
+            "Gross merchandise volume: Argentina",
+            "Q4'24",
+            -5,
+            CONFIRMED,
+        ),
+        (
+            "Argentina GMV growth USD",
+            "",
+            "Gross merchandise volume: Argentina",
+            "Q3'24",
+            4,
+            UNCONFIRMED,
+        ),
+        (
+            "Argentina GMV growth USD",
+            "",
+            "Gross merchandise volume: Argentina",
+            "Q4'24",
+            141,
+            UNCONFIRMED,
+        ),
+        (
+            "Mexico net revenues growth USD",
+            "Mexico 51 % 59 % 66 % 44 % 43 %",
+            "",
+            "",
+            43,
+            CONFIRMED,
+        ),
+        (
+            "Mexico net revenues growth FX-neutral",
+            "Mexico 51 % 59 % 66 % 44 % 43 %",
+            "",
+            "Q4'24",
+            43,
+            UNCONFIRMED,
+        ),
+        (
+            "Mexico net revenues growth FX-neutral",
+            "",
+            "Gross merchandise volume: Mexico",
+            "Q4'24",
+            28,
+            UNCONFIRMED,
+        ),
+        (
+            "Mexico net revenues growth FX-neutral",
+            "",
+            "Consolidated net revenues and financial income: Mexico",
+            "Q4'24",
+            64,
+            CONFIRMED,
+        ),
+    ],
+)
+def test_flat_yoy_growth_keeps_metric_currency_and_quarter(name, quote, row, column, value, status):
+    source = document("k4_meli_2024_q4_growth.html")
+    evidence = verify(
+        source,
+        kpi_name=name,
+        quote=quote,
+        row_label=row,
+        column=column,
+        value=value,
+        unit="%",
+        period="2024-Q4",
+    )
+    assert evidence.status == status, evidence.reason
+    if status == CONFIRMED:
+        assert source.text[evidence.quote_start : evidence.quote_end].startswith(
+            row.partition(": ")[2] or "Mexico"
+        )

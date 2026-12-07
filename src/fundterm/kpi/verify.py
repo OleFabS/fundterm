@@ -26,11 +26,20 @@ from fundterm.kpi.documents import (
     PERIOD_END,
     YEAR,
     dated_end,
+    fiscal_quarter,
     quarter_end_of,
     quarterly_year_end,
     weekly_quarter_end,
 )
-from fundterm.kpi.numbers import OIL_THOUSANDS, Number, heading_scale, matches, numbers
+from fundterm.kpi.numbers import (
+    OIL_THOUSANDS,
+    Number,
+    heading_scale,
+    matches,
+    numbers,
+    parse_body,
+    printed_place,
+)
 from fundterm.kpi.text import (
     LABEL_FOOTNOTE,
     ORDINAL_QUARTER,
@@ -94,6 +103,19 @@ FLAT_ROW = re.compile(
     rf"\s*(?P<label>[^\W\d_][^\d:;]*?)\s+"
     rf"(?P<values>{FLAT_VALUE}(?:\s+{FLAT_VALUE}){{3}})(?=\s|$)"
 )
+
+
+FLAT_GROWTH_TITLE = re.compile(
+    r"\byear-over-year (?P<basis>FX-neutral|constant currency|[A-Z]{3}) growth rates by quarter\b",
+    re.IGNORECASE,
+)
+FLAT_GROWTH_LABEL = r"[A-Za-z][A-Za-z &,./'-]{0,119}?"
+FLAT_GROWTH_HEADER = re.compile(
+    rf"\s+(?P<label>{FLAT_GROWTH_LABEL})(?: \(\d+\))?"
+    r"\s+(?P<quarters>Q[1-4]'\d{2}(?: Q[1-4]'\d{2}){1,15})(?=\s|$)",
+    re.IGNORECASE,
+)
+FLAT_GROWTH_PERCENT = rf"(?P<body>[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))\s*%"
 
 
 @dataclass(frozen=True)
@@ -580,6 +602,95 @@ def _required_words(kpi_name: str) -> set[str]:
     return _metric_words(kpi_name) - (GENERIC_WORDS - QUALIFIERS)
 
 
+def _flat_growth_evidence(
+    document: Document,
+    kpi_name: str,
+    quote: str,
+    row_label: str,
+    column: str,
+    period: str,
+    value: float,
+) -> Evidence | None:
+    """Bind a flattened growth row to its printed metric, basis and quarter."""
+    text = document.text
+    quoted = normalize_whitespace(quote)
+    named_row = normalize_whitespace(row_label)
+    kpi_words = _metric_words(kpi_name)
+    required = _required_words(kpi_name) | (kpi_words & {"revenue", "revenues", "sales", "total"})
+    if "growth" not in kpi_words or not (quoted or named_row):
+        return None
+
+    acronym = _kpi_acronym(kpi_name)
+    current = fiscal_quarter(period) or period
+    candidates = []
+    for title in FLAT_GROWTH_TITLE.finditer(text):
+        basis = _metric_words(title["basis"])
+        if not basis <= kpi_words:
+            continue
+        boundary = bisect_right(document.block_starts, title.start())
+        end = (
+            document.block_starts[boundary] if boundary < len(document.block_starts) else len(text)
+        )
+        offset = title.end()
+        while header := FLAT_GROWTH_HEADER.match(text, offset, end):
+            columns = header["quarters"].split()
+            periods = [fiscal_quarter(label) for label in columns]
+            if periods != sorted(set(periods)):
+                break
+            row_pattern = re.compile(
+                rf"\s+(?P<label>{FLAT_GROWTH_LABEL})"
+                rf"(?P<values>(?:\s+{FLAT_GROWTH_PERCENT}){{{len(columns)}}})"
+                r"(?=\s|$)(?!\s+[+\-(]?\d)"
+            )
+            offset = header.end()
+            while row := row_pattern.match(text, offset, end):
+                offset = row.end()
+                scoped = f"{header['label']}: {row['label']}".casefold()
+                start = row.start("label")
+                row_text = text[start:offset]
+                if named_row and named_row.casefold() not in {row["label"].casefold(), scoped}:
+                    continue
+                if (
+                    quoted
+                    and quoted.casefold() != scoped
+                    and quoted != row_text
+                    and not (
+                        quoted.endswith(row_text)
+                        and offset - len(quoted) >= title.start()
+                        and text[offset - len(quoted) : offset] == quoted
+                    )
+                ):
+                    continue
+                heading = _metric_words(header["label"], acronym)
+                row_words = _metric_words(row["label"], acronym)
+                if _uncovered(required, basis | heading | row_words | {"yoy"}):
+                    continue
+                if _uncovered(row_words - heading, kpi_words) or (
+                    "total" in kpi_words and "total" not in row_words
+                ):
+                    continue
+                candidates.append((start, offset, columns, periods, row["values"]))
+    if len(candidates) != 1:
+        return None
+    start, end, columns, periods, figures = candidates[0]
+    if current not in periods:
+        return Evidence(UNCONFIRMED, start, end, "Die Tabelle nennt das angefragte Quartal nicht.")
+    index = periods.index(current)
+    if column and normalize_whitespace(column).casefold() not in {
+        columns[index].casefold(),
+        current.casefold(),
+    }:
+        return Evidence(UNCONFIRMED, start, end, "Der Spaltenkopf nennt ein anderes Quartal.")
+
+    figure = list(re.finditer(FLAT_GROWTH_PERCENT, figures))[index]
+    body = figure["body"].strip("()+-")
+    sign = -1 if figure["body"].startswith(("(", "-")) else 1
+    printed = Number(sign * parse_body(body) / 100, "%", 0, 0, place=printed_place(body, "%"))
+    if not matches(value / 100, printed):
+        return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht in der Quartalsspalte.")
+    return Evidence(CONFIRMED, start, end)
+
+
 def _kpi_acronym(kpi_name: str) -> str:
     """An acronym in the KPI name ("CET1", "MAPCs") may be spelled out in the filing."""
     match = re.search(r"\b[A-Z][A-Z0-9]{2,}s?\b", kpi_name)
@@ -769,6 +880,18 @@ def verify(
     expected_unit: str | None = None,
     require_quarterly_prose: bool = False,
 ) -> Evidence:
+    if (
+        not document.rows
+        and unit == "%"
+        and expected_unit in {None, "%"}
+        and xbrl_value is None
+        and (
+            growth := _flat_growth_evidence(
+                document, kpi_name, quote, row_label, column, period, value
+            )
+        )
+    ):
+        return growth
     section, separator, metric = kpi_name.partition(":")
     section_row = bool(separator and row_label.strip().casefold() == section.strip().casefold())
     lookup = row_label
