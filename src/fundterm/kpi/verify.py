@@ -106,6 +106,16 @@ FLAT_ROW = re.compile(
 )
 
 
+FLAT_QUARTER_HEADER = re.compile(
+    rf"(?P<first>\b(?:three months|3 months|quarter) ended\s+{PERIOD_END.pattern},?)\s+"
+    rf"(?P<scale>\(in [^()]+\))(?:\s+\(\d+\))?"
+    rf"\s+(?P<year>{YEAR.pattern})\s+(?P<prior>{YEAR.pattern})(?=\s)(?!\s+\d)",
+    re.IGNORECASE,
+)
+FLAT_QUARTER_ROW = re.compile(
+    rf"\s*(?P<label>[^\W\d_][^\d:;]*?)\s+"
+    rf"(?P<values>{FLAT_VALUE}\s+{FLAT_VALUE})(?=\s|$)(?!\s+[+$€£(\-]?\d)"
+)
 FLAT_GROWTH_TITLE = re.compile(
     r"\byear-over-year (?P<basis>FX-neutral|constant currency|[A-Z]{3}) growth rates by quarter\b",
     re.IGNORECASE,
@@ -462,7 +472,7 @@ def locate_row(document: Document, label: str) -> Row | None:
 
 
 def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[Row]:
-    """Recover a uniquely named row under an explicit four-column header."""
+    """Recover a uniquely named row under a printed comparison header."""
     text = document.text
     quoted = normalize_whitespace(quote)
     named_row = normalize_whitespace(lookup).casefold()
@@ -473,20 +483,22 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
         return []
 
     candidates = []
-    for header in FLAT_HEADER.finditer(text):
-        if header["year"] == header["prior"]:
-            continue
-        offset = header.end()
-        right = _block_end(document, header.start())
-        while match := FLAT_ROW.match(text, offset, right):
-            offset = match.end()
-            if named_row and named_row != match["label"].casefold():
+    layouts = ((FLAT_HEADER, FLAT_ROW), (FLAT_QUARTER_HEADER, FLAT_QUARTER_ROW))
+    for header_pattern, row_pattern in layouts:
+        for header in header_pattern.finditer(text):
+            if header["year"] == header["prior"]:
                 continue
-            start = match.start("label")
-            if document.row_at(start) is not None:
-                continue
-            if label_only or text[start:offset] == quoted:
-                candidates.append((header, match))
+            offset = header.end()
+            right = _block_end(document, header.start())
+            while match := row_pattern.match(text, offset, right):
+                offset = match.end()
+                if named_row and named_row != match["label"].casefold():
+                    continue
+                start = match.start("label")
+                if document.row_at(start) is not None:
+                    continue
+                if label_only or text[start:offset] == quoted:
+                    candidates.append((header, match))
     if len(candidates) != 1:
         return []
     header, match = candidates[0]
@@ -496,13 +508,18 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
         return Cell(text[first:last], first, last, grid_start=column, colspan=colspan)
 
     def row(cells: list[Cell]) -> Row:
-        return Row(cells, cells[0].start, cells[-1].end, table=header.start(), grid_width=5)
+        return Row(
+            cells, cells[0].start, cells[-1].end, table=header.start(), grid_width=len(years) + 1
+        )
 
     years = list(YEAR.finditer(text, header.start("year"), header.end()))
+    duration_cells = [cell(header.span("first"), 1, 2)]
+    if header.re is FLAT_HEADER:
+        duration_cells.append(cell(header.span("second"), 3, 2))
     values = list(re.finditer(FLAT_VALUE, match["values"]))
     value_start = match.start("values")
     return [
-        row([cell(header.span("first"), 1, 2), cell(header.span("second"), 3, 2)]),
+        row(duration_cells),
         row(
             [
                 cell(header.span("scale"), 0),

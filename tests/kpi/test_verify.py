@@ -1281,3 +1281,23 @@ def test_flat_comparison_can_use_a_unique_printed_row(quote, row, value, status)
         period_end="2025-06-30",
     )
     assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("value", "period", "status"),
+    [
+        (4_640_000_000, "2026-Q1", CONFIRMED),
+        (3_344_000_000, "2026-Q1", UNCONFIRMED),
+        (4_640_000_000, "2026-Q2", UNCONFIRMED),
+    ],
+)
+def test_flat_quarter_only_table_requires_its_header_date(value, period, status):
+    evidence = verify(
+        document("k4_meli_2026_q1_comparison.html"),
+        kpi_name="Total payment transactions",
+        row_label="Total payment transactions",
+        value=value,
+        unit="Anzahl",
+        period=period,
+    )
+    assert evidence.status == status, evidence.reason
