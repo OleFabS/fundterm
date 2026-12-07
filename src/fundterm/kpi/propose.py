@@ -23,7 +23,7 @@ from fundterm.providers.sec.segments import parse_segments, read_labels, readabl
 if TYPE_CHECKING:
     from fundterm.services.company import CompanyService
 
-PROMPT_VERSION = "kpi-propose-5"
+PROMPT_VERSION = "kpi-propose-6"
 MAX_KPI_ENTRIES = 150
 SEGMENT_FILING_LIMIT = 4
 XBRL_METRIC = re.compile(
@@ -34,6 +34,11 @@ DERIVED_METRIC = re.compile(
     r"\b(?:margins?|free cash flow|fcf|revenue growth)\b"
     r"|\b(?:y\s*[/.-]\s*y|yoy|year[ -]over[ -]year)\s+(?:%\s*)?growth\b"
     r"|\bgrowth\s*\(?\s*(?:y\s*[/.-]\s*y|yoy|year[ -]over[ -]year)\b",
+    re.IGNORECASE,
+)
+GAAP_GROWTH_BASE = re.compile(
+    r"\b(?:revenues?|sales|umsatz|net (?:income|loss)|operating (?:income|profit|loss)"
+    r"|earnings per share|eps)\b",
     re.IGNORECASE,
 )
 ADJUSTED_GROWTH = re.compile(
@@ -65,6 +70,14 @@ Erfasse alle berichteten operativen Ist-Kennzahlen des einzelnen Berichtsquartal
   ausdrücklich. Der Name enthält nur die Kennzahl, keine Periode, kein Datum,
   keinen Wert, keine Näherung (z. B. „approx.“) und keine Anmerkung
   (z. B. „duplicate check“). Die Periode kommt aus der Extraktion.
+- Unterscheide Betrag, Anzahl, Quote oder Wachstumsrate im Namen und wähle dazu
+  die passende Einheit. Nenne bei Wachstum die ausgewiesene Vergleichsbasis
+  wie Vorjahresvergleich (YoY) oder Vorquartalsvergleich (QoQ) und die
+  ausgewiesene Währungsbasis wie USD oder FX-neutral.
+- Nenne bei Anteilen, Raten und relativen Vergleichen den Nenner und die
+  verglichenen Gruppen, sofern berichtet. Übernimm den genauen Umfang aus
+  dem Bericht, etwa Gesamtbestand oder Teilbestand, sowie Bezugsgrößen
+  wie „pro Nutzer“.
 - Verwende USD, EUR, Anzahl, %, bps ohne Skalierung."""
 
 
@@ -248,7 +261,9 @@ async def propose(
         metric = DERIVED_METRIC.search(entry.name)
         if not metric or SEGMENT_OR_REGION.search(entry.name):
             return True
-        if "growth" in metric[0].casefold() and ADJUSTED_GROWTH.search(entry.name):
+        if "growth" in metric[0].casefold() and (
+            ADJUSTED_GROWTH.search(entry.name) or not GAAP_GROWTH_BASE.search(entry.name)
+        ):
             return True
         excluded.append(entry.name.strip())
         return False

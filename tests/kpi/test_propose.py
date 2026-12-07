@@ -362,3 +362,51 @@ def test_proposal_limits_distinct_cleaned_entries_and_explains_truncation():
     assert result.entries[0].name == "Unique active buyers"
     assert result.entries[-1].name == "Metric code M148"
     assert "von 151 auf 150 Kennzahlen gekürzt" in result.reason
+
+
+def test_proposal_names_keep_comparison_scope_and_denominator():
+    from httpx import Response
+
+    from fundterm.kpi.propose import PROMPT_VERSION, Entry, Proposal
+
+    class Sec:
+        async def filing_documents(self, cik, accession):
+            return [{"type": "EX-99.1", "url": "https://www.sec.gov/quarterly.htm"}]
+
+        async def get(self, url):
+            return Response(200, text="<p>Quarterly operating results</p>")
+
+    class Model:
+        async def complete(self, *, instructions, text, schema):
+            assert "Vorjahresvergleich (YoY)" in instructions
+            assert "Nenner" in instructions
+            assert "Gesamtbestand oder Teilbestand" in instructions
+            assert "Betrag, Anzahl, Quote oder Wachstumsrate" in instructions
+            return Proposal(
+                entries=[
+                    Entry(name="Payment volume per user uplift vs single-product users", unit="%"),
+                    Entry(name="Total credit portfolio growth (YoY) (Q3'26)", unit="%"),
+                ]
+            )
+
+    result = asyncio.run(
+        propose(
+            Model(),
+            Sec(),
+            "123",
+            "Example",
+            [
+                {
+                    "form": "8-K",
+                    "filingDate": "2026-10-20",
+                    "accessionNumber": "0000000123-26-000001",
+                    "items": "2.02",
+                }
+            ],
+        )
+    )
+    assert [entry.name for entry in result.entries] == [
+        "Payment volume per user uplift vs single-product users",
+        "Total credit portfolio growth (YoY)",
+    ]
+    assert PROMPT_VERSION == "kpi-propose-6"
