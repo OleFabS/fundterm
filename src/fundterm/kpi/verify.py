@@ -28,6 +28,7 @@ from fundterm.kpi.documents import (
     QUARTER_DURATION,
     YEAR,
     dated_end,
+    document_period,
     fiscal_quarter,
     quarter_end_of,
     quarterly_year_end,
@@ -36,6 +37,7 @@ from fundterm.kpi.documents import (
 from fundterm.kpi.numbers import (
     OIL_THOUSANDS,
     Number,
+    as_base,
     heading_scale,
     matches,
     numbers,
@@ -543,7 +545,11 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
     ]
     if len(candidates) != 1:
         return []
-    header, match = candidates[0]
+    return _flat_row_group(document, *candidates[0])
+
+
+def _flat_row_group(document: Document, header: re.Match[str], match: re.Match[str]) -> list[Row]:
+    text = document.text
 
     def cell(span: tuple[int, int], column: int, colspan: int = 1) -> Cell:
         first, last = span
@@ -1046,6 +1052,216 @@ def _row_context(
     )
 
 
+def _row_figures(document: Document, row: Row, label: Cell, start: int, end: int) -> list[Number]:
+    scale = _table_scale(document, row, label)
+    found = _figures(
+        document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text)), scale
+    )
+    found += _figures(
+        document.text, max(start, label.end), end, bool(PER_SHARE.search(label.text)), scale
+    )
+    if OIL_THOUSANDS.search(label.text):
+        found = [
+            replace(number, scale=1e3, place=number.place / number.scale * 1e3)
+            if not number.unit
+            else number
+            for number in found
+        ]
+    return found
+
+
+def _figures_for_unit(
+    document: Document,
+    found: list[Number],
+    unit: str | None,
+    row: Row | None = None,
+    label: Cell | None = None,
+) -> list[Number]:
+    if unit == "%":
+        printed = [
+            number
+            for number in found
+            if number.unit == "%" and "%" in document.text[number.start : number.end]
+        ]
+        if row is not None:
+            for number in found:
+                index = row.column_of(number.start)
+                if (
+                    not number.unit
+                    and index is not None
+                    and index + 1 < len(row.cells)
+                    and row.cells[index + 1].text == "%"
+                    and row.cells[index].grid_start + row.cells[index].colspan
+                    == row.cells[index + 1].grid_start
+                ):
+                    printed.append(
+                        replace(
+                            number,
+                            unit="%",
+                            value=number.value / 100,
+                            place=number.place / number.scale / 100,
+                            scale=1.0,
+                        )
+                    )
+        if label is not None and re.search(r"\(\s*%\s*\)$", label.text):
+            printed.extend(
+                replace(
+                    number,
+                    unit="%",
+                    value=number.value / 100,
+                    place=number.place / number.scale / 100,
+                )
+                for number in found
+                if not number.unit
+            )
+        found = printed
+    elif unit is not None:
+        found = [number for number in found if number.unit != "%"]
+    return found
+
+
+def _refines(precise: Number, rough: Number) -> bool:
+    exact = as_base(precise)
+    return (
+        precise.unit == rough.unit
+        and precise.place < rough.place
+        and exact != as_base(rough)
+        and matches(exact, rough)
+    )
+
+
+def _currency_symbol(document: Document, number: Number) -> str:
+    prefix = document.text[max(0, number.start - 6) : number.start]
+    symbol = re.search(r"[$€£]\s*$", prefix)
+    return symbol[0].strip() if symbol else ""
+
+
+def _same_metric(label: str, kpi_name: str) -> bool:
+    # Period and basis may be in the column, so compare the row's metric itself here.
+    qualifiers = QUALIFIERS | {"growth", "change"}
+    printed = _metric_words(re.sub(r"\(\s*%\s*\)$", "", label)) - qualifiers
+    _, separator, item = kpi_name.partition(":")
+    wanted = _metric_words(item if separator else kpi_name) - qualifiers
+    return bool(printed) and not (_uncovered(printed, wanted) or _uncovered(wanted, printed))
+
+
+def _precise_table_value(
+    document: Document,
+    row: Row,
+    kpi_name: str,
+    unit: str | None,
+    period: str,
+    period_end: str,
+    rough: Number,
+) -> bool:
+    label = _label_cell(row)
+    if not _same_metric(label.text, kpi_name):
+        return False
+    headers = {
+        cell.text
+        for header in document.header_rows(row)
+        for cell in header.cells
+        if VALUE_COLUMN.fullmatch(cell.text)
+    }
+    found = _row_figures(document, row, label, row.start, row.end)
+    required = _metric_words(kpi_name)
+    for number in _figures_for_unit(document, found, unit, row, label):
+        if not _refines(number, rough) or (index := row.column_of(number.start)) is None:
+            continue
+        printed = _row_context(document, row, label, _kpi_acronym(kpi_name), row.cells[index])
+        if _uncovered(required, printed) or (
+            unit == "%" and required & RATE_BASES != printed & RATE_BASES
+        ):
+            continue
+        rough_currency = _currency_symbol(document, rough)
+        precise_currency = _currency_symbol(document, number)
+        if rough_currency and precise_currency and rough_currency != precise_currency:
+            continue
+        if any(
+            not _column_matches(row, document, column, period, [number], period_end)
+            for column in headers
+        ):
+            return True
+    return False
+
+
+PROSE_QUARTER = re.compile(
+    rf"\b(?:Q[1-4]\s*(?:FY\s*)?'?\s*\d{{2,4}}|{ORDINAL_QUARTER}\s+\d{{4}})\b",
+    re.IGNORECASE,
+)
+PROSE_LABEL_PREFIX = re.compile(
+    rf"\W*(?:(?:(?:in|for)\s+)?{PROSE_QUARTER.pattern}[\s,:-]+)?(?:(?:the|our)\s+)?",
+    re.IGNORECASE,
+)
+PROSE_AMOUNT = re.compile(
+    rf"\s*(?:(?:in|for)\s+{PROSE_QUARTER.pattern}[\s,:-]+)?"
+    r"(?:of\s+|was\s+|were\s+|reached\s+|totaled\s+|stood at\s+|:\s*)?"
+    r"(?=[+−–($€£\d-])",
+    re.IGNORECASE,
+)
+
+
+def _precise_prose_value(
+    document: Document, kpi_name: str, period: str, period_end: str, rough: Number
+) -> bool:
+    name = re.compile(rf"(?<!\w){re.escape(kpi_name)}(?!\w)", re.IGNORECASE)
+    target = fiscal_quarter(period) or period
+    for label in name.finditer(document.text):
+        amount = PROSE_AMOUNT.match(document.text, label.end())
+        if not amount or document.row_at(label.start()) is not None:
+            continue
+        start, end = _source_sentence(document, label.start(), amount.end() + 1)
+        if not PROSE_LABEL_PREFIX.fullmatch(document.text, start, label.start()):
+            continue
+        found = numbers(document.text, start=amount.end(), end=end, heading_start=start)
+        if not found or not _refines(precise := found[0], rough):
+            continue
+        if _currency_symbol(document, precise) != _currency_symbol(document, rough):
+            continue
+        quarters = {
+            fiscal_quarter(match[0]) for match in PROSE_QUARTER.finditer(document.text, start, end)
+        }
+        if quarters:
+            if quarters != {target}:
+                continue
+        else:
+            doc_period, _, doc_end = document_period(document)
+            if doc_period != target and (not period_end or doc_end != period_end):
+                continue
+        if (
+            _forecast_governs(document.text, start, end, precise.start)
+            or NON_QUARTERLY.search(document.text, start, end)
+            or _comparative_quote(document, start, end, as_base(precise), precise.unit)
+        ):
+            continue
+        return True
+    return False
+
+
+def _has_precise_value(
+    document: Document,
+    kpi_name: str,
+    unit: str | None,
+    period: str,
+    period_end: str,
+    rough: Number,
+) -> bool:
+    for row in document.rows:
+        if len(row.cells) > 1 and _precise_table_value(
+            document, row, kpi_name, unit, period, period_end, rough
+        ):
+            return True
+    for header, match in _flat_comparison_matches(document):
+        if not _same_metric(match["label"], kpi_name):
+            continue
+        rows = _flat_row_group(document, header, match)
+        if _precise_table_value(
+            replace(document, rows=rows), rows[-1], kpi_name, unit, period, period_end, rough
+        ):
+            return True
+    return _precise_prose_value(document, kpi_name, period, period_end, rough)
+
+
 def verify(
     document: Document,
     *,
@@ -1195,63 +1411,12 @@ def verify(
         found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:
         assert row is not None
-        scale = _table_scale(document, row, label)
-        found = _figures(
-            document.text, start, min(end, label.start), bool(PER_SHARE.search(label.text)), scale
-        )
-        found += _figures(
-            document.text, max(start, label.end), end, bool(PER_SHARE.search(label.text)), scale
-        )
-        if OIL_THOUSANDS.search(label.text):
-            found = [
-                replace(number, scale=1e3, place=number.place / number.scale * 1e3)
-                if not number.unit
-                else number
-                for number in found
-            ]
+        found = _row_figures(document, row, label, start, end)
     if not found:
         return Evidence(UNCONFIRMED, start, end, "An der Fundstelle steht keine Zahl.")
     if unit == "%":
         value /= 100
-        printed = [
-            number
-            for number in found
-            if number.unit == "%" and "%" in document.text[number.start : number.end]
-        ]
-        if row is not None:
-            for number in found:
-                index = row.column_of(number.start)
-                if (
-                    not number.unit
-                    and index is not None
-                    and index + 1 < len(row.cells)
-                    and row.cells[index + 1].text == "%"
-                    and row.cells[index].grid_start + row.cells[index].colspan
-                    == row.cells[index + 1].grid_start
-                ):
-                    printed.append(
-                        replace(
-                            number,
-                            unit="%",
-                            value=number.value / 100,
-                            place=number.place / number.scale / 100,
-                            scale=1.0,
-                        )
-                    )
-        if label is not None and re.search(r"\(\s*%\s*\)$", label.text):
-            printed.extend(
-                replace(
-                    number,
-                    unit="%",
-                    value=number.value / 100,
-                    place=number.place / number.scale / 100,
-                )
-                for number in found
-                if not number.unit
-            )
-        found = printed
-    elif unit is not None:
-        found = [number for number in found if number.unit != "%"]
+    found = _figures_for_unit(document, found, unit, row, label)
     matching = [number for number in found if matches(value, number)]
     if not matching:
         return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
@@ -1353,6 +1518,15 @@ def verify(
             end,
             "Der Wert weicht um mehr als 0,5 % vom XBRL-Wert ab.",
         )
+    if (
+        row is None
+        and kpi_name
+        and any(
+            _has_precise_value(document, kpi_name, unit, period, period_end, number)
+            for number in matching
+        )
+    ):
+        return Evidence(UNCONFIRMED, start, end, "gerundet, genauer Wert im Dokument")
     return Evidence(CONFIRMED, start, end)
 
 

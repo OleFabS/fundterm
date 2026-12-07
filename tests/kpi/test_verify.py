@@ -1571,3 +1571,95 @@ def test_flat_growth_connects_a_scoped_row_to_its_printed_basis(name, row, quote
         column="Q3'26",
     )
     assert evidence.status == status, evidence.reason
+
+
+def test_rounded_meli_gmv_needs_the_precise_quarterly_amount():
+    source = document("k7_meli_2026_q3_rounded_gmv.html")
+    evidence = verify(
+        source,
+        kpi_name="Gross merchandise volume",
+        quote="Gross Merchandise Volume of $23 billion, up 38% YoY and 33% FX-neutral",
+        value=23e9,
+        unit="USD",
+        period="2026-Q3",
+        period_end="2026-09-30",
+    )
+    assert evidence.status == UNCONFIRMED
+    assert evidence.reason == "gerundet, genauer Wert im Dokument"
+    assert (
+        verify(
+            source,
+            kpi_name="Gross merchandise volume",
+            row_label="Gross merchandise volume",
+            value=22_818_000_000,
+            unit="USD",
+            period="2026-Q3",
+            period_end="2026-09-30",
+            column="Three Months Ended September 30, 2026",
+        ).status
+        == CONFIRMED
+    )
+
+
+@pytest.mark.parametrize(
+    ("other_evidence", "status"),
+    [
+        ("", CONFIRMED),
+        ("<p>Q3'26 bookings were $22.818 billion.</p>", CONFIRMED),
+        ("<p>Q3'26 deferred revenue was $22.818 billion.</p>", CONFIRMED),
+        ("<p>Q2'26 revenue was $22.818 billion.</p>", CONFIRMED),
+        ("<p>Q3'26 revenue was $22.818 billion.</p>", UNCONFIRMED),
+        ("<p>Q3'26 revenue was forecast at $22.818 billion.</p>", CONFIRMED),
+        ("<p>Q3'26 revenue is expected to be $22.818 billion.</p>", CONFIRMED),
+        ("<p>Q3'26 revenue was €22.818 billion.</p>", CONFIRMED),
+        (
+            "<table><tr><th>USD in millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Revenue</td><td>22,818</td></tr></table>",
+            UNCONFIRMED,
+        ),
+        (
+            "<table><tr><th>In millions</th><th>Q2'26</th></tr>"
+            "<tr><td>Revenue</td><td>22,818</td></tr></table>",
+            CONFIRMED,
+        ),
+        (
+            "<table><tr><th>In millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Revenue</td><td>€22,818</td></tr></table>",
+            CONFIRMED,
+        ),
+        (
+            "<table><tr><th>In millions</th><th>Q3'26</th></tr>"
+            "<tr><td>Deferred Revenue</td><td>22,818</td></tr></table>",
+            CONFIRMED,
+        ),
+    ],
+)
+def test_rounded_prose_checks_metric_and_period_of_precise_evidence(other_evidence, status):
+    quote = "Q3'26 revenue was $23 billion"
+    evidence = verify(
+        parse(f"<p>{quote}.</p>{other_evidence}"),
+        kpi_name="Revenue",
+        quote=quote,
+        value=23e9,
+        unit="USD",
+        period="2026-Q3",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+def test_rounded_rate_is_unconfirmed_if_the_table_has_a_precise_rate():
+    quote = "Q3'26 operating margin was 23%"
+    evidence = verify(
+        parse(
+            f"<p>{quote}.</p>"
+            "<table><tr><th></th><th>Q3'26</th></tr>"
+            "<tr><td>Operating margin</td><td>22.8%</td></tr></table>"
+        ),
+        kpi_name="Operating Margin",
+        quote=quote,
+        value=23,
+        unit="%",
+        period="2026-Q3",
+    )
+    assert evidence.status == UNCONFIRMED
+    assert evidence.reason == "gerundet, genauer Wert im Dokument"

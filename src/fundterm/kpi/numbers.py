@@ -141,7 +141,11 @@ def numbers(
             if match.group("percent") != "%" or not PROSE_AFTER.match(text, match.end()):
                 continue
             aside = True
-        value = parse_body(body)
+        spelled_scale = SCALE_AFTER.match(text, match.end())
+        # A decimal before a spelled-out scale can have three fractional digits.
+        # Keep the existing separator rules for unscaled figures and table cells.
+        scaled_decimal = bool(spelled_scale and re.fullmatch(r"\d{1,3}\.\d{3}", body))
+        value = float(body) if scaled_decimal else parse_body(body)
         if match.group("sign"):
             value = -value
         elif match.group("open") and not aside:
@@ -155,8 +159,9 @@ def numbers(
             elif match.group("sign"):
                 value = abs(value)
         scale = table_scale
-        if scale is None or SCALE_AFTER.match(text, match.end()):
+        if scale is None or spelled_scale:
             scale = scale_from(text, match.end(), heading_start=heading_start)
+        place = 0.001 if scaled_decimal and not unit else printed_place(body, unit)
         found.append(
             Number(
                 value=value,
@@ -164,7 +169,7 @@ def numbers(
                 start=match.start("body"),
                 end=match.end(),
                 scale=scale,
-                place=printed_place(body, unit) * (scale if unit not in {"%", "bps"} else 1.0),
+                place=place * (scale if unit not in {"%", "bps"} else 1.0),
             )
         )
     return found
