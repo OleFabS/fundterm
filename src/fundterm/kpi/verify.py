@@ -25,6 +25,7 @@ from rapidfuzz import fuzz, process
 from fundterm.kpi.documents import (
     DURATION,
     PERIOD_END,
+    QUARTER_DURATION,
     YEAR,
     dated_end,
     fiscal_quarter,
@@ -65,6 +66,11 @@ PERIOD = re.compile(r"(?P<year>\d{4})-Q(?P<quarter>[1-4])")
 # cells instead would shift every column when a leading unit cell is present or
 # when the top-left cell is empty and therefore dropped while reading.
 VALUE_COLUMN = PERIOD_LABEL
+COMBINED_QUARTER_COLUMN = re.compile(
+    rf"(?P<duration>{QUARTER_DURATION.pattern}\s+{PERIOD_END.pattern},?)\s+"
+    rf"(?P<year>{YEAR.pattern})",
+    re.IGNORECASE,
+)
 # A figure the sentence itself marks as another period ("prior-year", "last
 # year", "year ago") must not stand in for the current quarter. The marker may
 # sit before the number ("prior-year $11.5 billion") or after it ("$11.5
@@ -343,6 +349,10 @@ def _column_matches(
             return "Der regionale Spaltenkopf nennt keine weltweite Jahresspalte."
     else:
         region = ""
+    duration_label = ""
+    if not region and (combined := COMBINED_QUARTER_COLUMN.fullmatch(wanted)):
+        duration_label = combined["duration"].rstrip(",")
+        wanted = combined["year"]
     if re.fullmatch(r"fy\s*\d{2,4}", wanted):
         return "Der Spaltenkopf bezeichnet ein Geschäftsjahr."
     if "forecast" in wanted or (
@@ -370,6 +380,7 @@ def _column_matches(
                     years.index(label),
                     region=region,
                     period_end=period_end,
+                    duration_label=duration_label,
                 )
                 if not end or (end != period_end if period_end else quarter_end_of(end) != period):
                     continue

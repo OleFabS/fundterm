@@ -28,6 +28,7 @@ from fundterm.kpi.text import (
     Document,
     Row,
     is_header_row,
+    normalize_whitespace,
     parse,
 )
 from fundterm.providers.sec.client import SecClient
@@ -397,6 +398,7 @@ def quarterly_year_end(
     *,
     region: str = "",
     period_end: str = "",
+    duration_label: str = "",
 ) -> str:
     """Resolve a year column using its duration group in the same table."""
     for row in reversed(document.preceding_rows(header)[-3:]):
@@ -416,6 +418,8 @@ def quarterly_year_end(
         match = PERIOD_END.search(group)
         if region or not match or not QUARTER_DURATION.search(group):
             return ""
+        if duration_label and normalize_whitespace(group).casefold().rstrip(",") != duration_label:
+            return ""
         try:
             return date(
                 int(labels[index].text), MONTHS[match[1].title()], int(match[2])
@@ -424,6 +428,8 @@ def quarterly_year_end(
             return ""
     # Pfizer places the duration above the table and repeats years by geography.
     # Require the adjacent caption and the region that actually covers the cell.
+    if duration_label:
+        return ""
     above = document.preceding_rows(header)
     if (
         len(above) != 1

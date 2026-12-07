@@ -1349,3 +1349,56 @@ def test_undecoded_flat_balance_comparison_cannot_pass_as_prose(quote):
         period_end="2026-09-30",
     )
     assert evidence.status == UNCONFIRMED
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "values"),
+    [
+        ("Unique active buyers", "Anzahl", (94_000_000, 77_000_000, 128_000_000)),
+        ("Number of items sold", "Anzahl", (867_000_000, 635_000_000, 2_384_000_000)),
+        (
+            "Acquiring total payment volume",
+            "USD",
+            (68_279_000_000, 47_712_000_000, 188_351_000_000),
+        ),
+        ("Total payment transactions", "Anzahl", (5_656_000_000, 4_013_000_000, 15_477_000_000)),
+        ("NIMAL", "%", (20.1, 21.0, 19.7)),
+    ],
+)
+def test_flat_quarter_combines_duration_and_year_in_reported_column(name, unit, values):
+    source = document("k6_meli_2026_q3_operating_metrics.html")
+    label = name.replace("Number of items sold", "Number items sold")
+    for value, status in zip(values, (CONFIRMED, UNCONFIRMED, UNCONFIRMED), strict=True):
+        evidence = verify(
+            source,
+            kpi_name=name,
+            row_label=label,
+            value=value,
+            unit=unit,
+            period="2026-Q3",
+            period_end="2026-09-30",
+            column="Three Months Ended September 30, 2026",
+        )
+        assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "Nine Months Ended September 30, 2026",
+        "Three Months Ended September 30, 2025",
+        "Three Months Ended June 30, 2026",
+    ],
+)
+def test_flat_quarter_rejects_another_combined_column(column):
+    evidence = verify(
+        document("k6_meli_2026_q3_operating_metrics.html"),
+        kpi_name="Unique active buyers",
+        row_label="Unique active buyers",
+        value=94_000_000,
+        unit="Anzahl",
+        period="2026-Q3",
+        period_end="2026-09-30",
+        column=column,
+    )
+    assert evidence.status == UNCONFIRMED
