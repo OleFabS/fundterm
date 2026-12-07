@@ -1301,3 +1301,51 @@ def test_flat_quarter_only_table_requires_its_header_date(value, period, status)
         period=period,
     )
     assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "quote", "value", "status"),
+    [
+        ("Adjusted EBITDA", "Adjusted EBITDA $ 982 $ 933", 982_000_000, CONFIRMED),
+        ("Adjusted EBITDA", "Adjusted EBITDA $ 982 $ 933", 933_000_000, UNCONFIRMED),
+        ("Adjusted EBITDA", "Adjusted EBITDA $ 933", 933_000_000, UNCONFIRMED),
+        ("Adjusted EBITDA", "$ 933", 933_000_000, UNCONFIRMED),
+        ("Adjusted EBITDA", "$ 982 $ 933", 933_000_000, UNCONFIRMED),
+        (
+            "Adjusted EBITDA",
+            "Income tax expense 153 215 Adjusted EBITDA $ 982 $ 933",
+            933_000_000,
+            UNCONFIRMED,
+        ),
+        ("Net income", "Net income $ 448 $ 421", 421_000_000, UNCONFIRMED),
+        ("Income tax expense", "Income tax expense 153 215", 215_000_000, UNCONFIRMED),
+    ],
+)
+def test_flat_quarter_with_scale_after_years(name, quote, value, status):
+    evidence = verify(
+        document("k6_meli_2026_q3_ebitda_comparison.html"),
+        kpi_name=name,
+        quote=quote,
+        value=value,
+        unit="USD",
+        period="2026-Q3",
+        period_end="2026-09-30",
+    )
+    assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize("quote", ["Net debt $ 8,028 $ 4,682", "$ 4,682"])
+def test_undecoded_flat_balance_comparison_cannot_pass_as_prose(quote):
+    source = parse("""
+        <p>September 30, 2026 December (In millions) Net debt $ 8,028 $ 4,682</p>
+    """)
+    evidence = verify(
+        source,
+        kpi_name="Net debt",
+        quote=quote,
+        value=4_682_000_000,
+        unit="USD",
+        period="2026-Q3",
+        period_end="2026-09-30",
+    )
+    assert evidence.status == UNCONFIRMED

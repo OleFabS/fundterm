@@ -16,6 +16,7 @@ check can only accept or reject.
 
 import re
 from bisect import bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import takewhile
 
@@ -112,6 +113,13 @@ FLAT_QUARTER_HEADER = re.compile(
     rf"\s+(?P<year>{YEAR.pattern})\s+(?P<prior>{YEAR.pattern})(?=\s)(?!\s+\d)",
     re.IGNORECASE,
 )
+FLAT_RECONCILIATION_HEADER = re.compile(
+    rf"(?P<first>\b(?:three months|3 months|quarter) ended\s+{PERIOD_END.pattern},?)"
+    rf"\s+(?P<year>{YEAR.pattern})\s+(?P<prior>{YEAR.pattern})"
+    r"\s+(?P<scale>\(in [^()]+\))(?=\s)",
+    re.IGNORECASE,
+)
+FLAT_SECTION = re.compile(r"\s+[A-Za-z][A-Za-z -]*:\s*(?=[A-Za-z])")
 FLAT_QUARTER_ROW = re.compile(
     rf"\s*(?P<label>[^\W\d_][^\d:;]*?)\s+"
     rf"(?P<values>{FLAT_VALUE}\s+{FLAT_VALUE})(?=\s|$)(?!\s+[+$€£(\-]?\d)"
@@ -409,6 +417,13 @@ def _comparative_quote(
         trail = document.text[number.end : next_start]
         if COMPARATIVE.search(lead) or COMPARATIVE.search(trail):
             return "Die Zahl ist im Zitat als Vergleichsperiode gekennzeichnet."
+        # A run of adjacent figures needs columns even when the quote clips the run.
+        if (index and found[index - 1].unit == number.unit and not lead.strip(" $€£(")) or (
+            index + 1 < len(found)
+            and found[index + 1].unit == number.unit
+            and not trail.strip(" $€£(")
+        ):
+            return "Für die nebeneinanderstehenden Zahlen ist keine Spalte belegt."
     return ""
 
 
@@ -471,6 +486,34 @@ def locate_row(document: Document, label: str) -> Row | None:
     return candidates[0] if candidates else None
 
 
+def _flat_comparison_matches(
+    document: Document,
+) -> Iterator[tuple[re.Match[str], re.Match[str]]]:
+    text = document.text
+    layouts = (
+        (FLAT_HEADER, FLAT_ROW),
+        (FLAT_QUARTER_HEADER, FLAT_QUARTER_ROW),
+        (FLAT_RECONCILIATION_HEADER, FLAT_QUARTER_ROW),
+    )
+    for header_pattern, row_pattern in layouts:
+        for header in header_pattern.finditer(text):
+            if header["year"] == header["prior"]:
+                continue
+            offset = header.end()
+            right = _block_end(document, header.start())
+            while offset < right:
+                if header_pattern is FLAT_RECONCILIATION_HEADER and (
+                    section := FLAT_SECTION.match(text, offset, right)
+                ):
+                    offset = section.end()
+                match = row_pattern.match(text, offset, right)
+                if match is None:
+                    break
+                offset = match.end()
+                if document.row_at(match.start("label")) is None:
+                    yield header, match
+
+
 def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[Row]:
     """Recover a uniquely named row under a printed comparison header."""
     text = document.text
@@ -481,24 +524,12 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
     label_only = bool(named_row and (not quoted or quoted.casefold() == named_row))
     if not label_only and text.count(quoted) != 1:
         return []
-
-    candidates = []
-    layouts = ((FLAT_HEADER, FLAT_ROW), (FLAT_QUARTER_HEADER, FLAT_QUARTER_ROW))
-    for header_pattern, row_pattern in layouts:
-        for header in header_pattern.finditer(text):
-            if header["year"] == header["prior"]:
-                continue
-            offset = header.end()
-            right = _block_end(document, header.start())
-            while match := row_pattern.match(text, offset, right):
-                offset = match.end()
-                if named_row and named_row != match["label"].casefold():
-                    continue
-                start = match.start("label")
-                if document.row_at(start) is not None:
-                    continue
-                if label_only or text[start:offset] == quoted:
-                    candidates.append((header, match))
+    candidates = [
+        (header, row)
+        for header, row in _flat_comparison_matches(document)
+        if (not named_row or named_row == row["label"].casefold())
+        and (label_only or text[row.start("label") : row.end()] == quoted)
+    ]
     if len(candidates) != 1:
         return []
     header, match = candidates[0]
@@ -512,7 +543,8 @@ def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[R
             cells, cells[0].start, cells[-1].end, table=header.start(), grid_width=len(years) + 1
         )
 
-    years = list(YEAR.finditer(text, header.start("year"), header.end()))
+    year_end = header.end("prior") if header.re is FLAT_RECONCILIATION_HEADER else header.end()
+    years = list(YEAR.finditer(text, header.start("year"), year_end))
     duration_cells = [cell(header.span("first"), 1, 2)]
     if header.re is FLAT_HEADER:
         duration_cells.append(cell(header.span("second"), 3, 2))
@@ -1101,6 +1133,11 @@ def verify(
         start, end = span
 
     row = located or document.row_at(start)
+    if row is None and any(
+        candidate.start("label") < end and start < candidate.end()
+        for _, candidate in _flat_comparison_matches(document)
+    ):
+        return Evidence(UNCONFIRMED, start, end, "Das Zitat belegt keine eindeutige Tabellenzeile.")
     if located is None and any(
         item.start < end and start < item.end and item is not row for item in document.rows
     ):
