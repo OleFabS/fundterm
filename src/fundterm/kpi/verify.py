@@ -118,6 +118,24 @@ FLAT_GROWTH_HEADER = re.compile(
 FLAT_GROWTH_PERCENT = rf"(?P<body>[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))\s*%"
 
 
+FLAT_AMOUNT = rf"(?:[$€£]\s*)?(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))"
+FLAT_PERCENT = rf"(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))\s*%"
+FLAT_REPORTED = r"(?:as reported|as recast(?: \(\d+\))?)"
+FLAT_FX_HEADER = re.compile(
+    rf"\bthree months ended\s+(?P<date>{PERIOD_END.pattern}),?\s+as reported"
+    rf"(?:\s+{FLAT_REPORTED})?\s+percentage change\s+(?P<basis>FX[- ]neutral measures)"
+    rf"\s+{FLAT_REPORTED}\s+percentage change(?:\s*\(unaudited\))?"
+    rf"\s+(?P<year>{YEAR.pattern})\s+(?P<prior>{YEAR.pattern})\s+(?P=year)\s+(?P=prior)"
+    r"\s+(?P<scale>\(in [^()]+\))(?:\s+(?P=scale))?(?=\s)",
+    re.IGNORECASE,
+)
+FLAT_FX_ROW = re.compile(
+    rf"\s+(?P<label>{FLAT_GROWTH_LABEL})\s+{FLAT_AMOUNT}\s+{FLAT_AMOUNT}\s+{FLAT_PERCENT}"
+    rf"\s+(?P<adjusted>{FLAT_AMOUNT})\s+{FLAT_AMOUNT}\s+{FLAT_PERCENT}"
+    r"(?:(?=\s|$)(?!\s+[$€£+\-(]?\d)|(?=\s+\(\d+\)\s+[A-Za-z]))"
+)
+
+
 @dataclass(frozen=True)
 class Evidence:
     status: str
@@ -602,6 +620,93 @@ def _required_words(kpi_name: str) -> set[str]:
     return _metric_words(kpi_name) - (GENERIC_WORDS - QUALIFIERS)
 
 
+def _block_end(document: Document, offset: int) -> int:
+    index = bisect_right(document.block_starts, offset)
+    return (
+        document.block_starts[index] if index < len(document.block_starts) else len(document.text)
+    )
+
+
+def _flat_adjusted_amount(
+    document: Document,
+    kpi_name: str,
+    quote: str,
+    row_label: str,
+    column: str,
+    period: str,
+    period_end: str,
+    value: float,
+) -> Evidence | None:
+    """Read the current amount under an explicit FX-neutral column group."""
+    words = _metric_words(kpi_name)
+    if "fxneutral" not in words or words & {"growth", "yoy", "qoq", "change"}:
+        return None
+    text = document.text
+    quoted = normalize_whitespace(quote)
+    named_row = normalize_whitespace(row_label)
+    candidates = []
+    for header in FLAT_FX_HEADER.finditer(text):
+        if int(header["year"]) - int(header["prior"]) != 1:
+            continue
+        end = _block_end(document, header.start())
+        offset = header.end()
+        while row := FLAT_FX_ROW.match(text, offset, end):
+            offset = row.end()
+            if _metric_words(row["label"]) != words - {"fxneutral"}:
+                continue
+            start = row.start("label")
+            row_text = text[start:offset]
+            scoped = f"{header['basis']}: {row['label']}"
+            if named_row and named_row.casefold() not in {
+                row["label"].casefold(),
+                scoped.casefold(),
+            }:
+                continue
+            if quoted and quoted.casefold() not in {
+                scoped.casefold(),
+                row["label"].casefold(),
+                row_text.casefold(),
+            }:
+                lead, separator, tail = quoted.partition(" ... ")
+                if (
+                    not separator
+                    or lead.casefold() != header["basis"].casefold()
+                    or tail != row_text
+                ):
+                    continue
+            if not (named_row or quoted):
+                continue
+            candidates.append((header, row, start, offset))
+    if len(candidates) != 1:
+        return None
+    header, row, start, end = candidates[0]
+    date = dated_end(f"{header['date']} {header['year']}")
+    if not date or (
+        date != period_end
+        if period_end
+        else quarter_end_of(date) != (fiscal_quarter(period) or period)
+    ):
+        return Evidence(UNCONFIRMED, start, end, "Die Tabelle nennt das angefragte Quartal nicht.")
+    if column and normalize_whitespace(column).casefold() not in {
+        header["basis"].casefold(),
+        header["year"],
+        f"{header['basis'].casefold()} {header['year']}",
+    }:
+        return Evidence(
+            UNCONFIRMED, start, end, "Der Spaltenkopf nennt nicht die FX-neutrale Quartalsspalte."
+        )
+    scale = heading_scale(header["scale"])
+    if scale is None:
+        return Evidence(UNCONFIRMED, start, end, "Der Tabellenkopf nennt keine Skala.")
+    left, right = row.span("adjusted")
+    figures = numbers(text, start=left, end=right, table_scale=scale)
+    if len(figures) != 1 or not matches(value, figures[0]):
+        return Evidence(
+            UNCONFIRMED, start, end, "Die Zahl steht nicht in der FX-neutralen Quartalsspalte."
+        )
+    return Evidence(CONFIRMED, start, end)
+
+
 def _flat_growth_evidence(
     document: Document,
     kpi_name: str,
@@ -627,10 +732,7 @@ def _flat_growth_evidence(
         basis = _metric_words(title["basis"])
         if not basis <= kpi_words:
             continue
-        boundary = bisect_right(document.block_starts, title.start())
-        end = (
-            document.block_starts[boundary] if boundary < len(document.block_starts) else len(text)
-        )
+        end = _block_end(document, title.start())
         offset = title.end()
         while header := FLAT_GROWTH_HEADER.match(text, offset, end):
             columns = header["quarters"].split()
@@ -892,6 +994,18 @@ def verify(
         )
     ):
         return growth
+    if (
+        not document.rows
+        and unit not in {"%", "bps"}
+        and expected_unit not in {"%", "bps"}
+        and xbrl_value is None
+        and (
+            adjusted := _flat_adjusted_amount(
+                document, kpi_name, quote, row_label, column, period, period_end, value
+            )
+        )
+    ):
+        return adjusted
     section, separator, metric = kpi_name.partition(":")
     section_row = bool(separator and row_label.strip().casefold() == section.strip().casefold())
     lookup = row_label

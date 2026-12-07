@@ -1176,3 +1176,78 @@ def test_flat_yoy_growth_keeps_metric_currency_and_quarter(name, quote, row, col
         assert source.text[evidence.quote_start : evidence.quote_end].startswith(
             row.partition(": ")[2] or "Mexico"
         )
+
+
+@pytest.mark.parametrize(
+    ("name", "quote", "row", "column", "value", "status"),
+    [
+        (
+            "Income from operations FX-neutral",
+            "",
+            "FX Neutral Measures: Income from operations",
+            "2026",
+            694_000_000,
+            CONFIRMED,
+        ),
+        (
+            "Income from operations FX-neutral",
+            "Income from operations $ 676 $ 724 (6.5) % $ 694 $ 724 (4.0) %",
+            "",
+            "",
+            694_000_000,
+            CONFIRMED,
+        ),
+        (
+            "Income from operations FX-neutral",
+            "",
+            "FX Neutral Measures: Income from operations",
+            "2026",
+            676_000_000,
+            UNCONFIRMED,
+        ),
+        (
+            "Income from operations FX-neutral",
+            "",
+            "FX Neutral Measures: Income from operations",
+            "2025",
+            724_000_000,
+            UNCONFIRMED,
+        ),
+        (
+            "Income from operations FX-neutral",
+            "",
+            "FX Neutral Measures: Income from operations",
+            "As reported",
+            676_000_000,
+            UNCONFIRMED,
+        ),
+        (
+            "Net revenues and financial income FX-neutral",
+            "",
+            "FX Neutral Measures: Income from operations",
+            "2026",
+            694_000_000,
+            UNCONFIRMED,
+        ),
+    ],
+)
+def test_flat_adjusted_amount_checks_the_currency_basis_and_quarter(
+    name, quote, row, column, value, status
+):
+    source = document("k4_meli_2026_q3_fx_amounts.html")
+    evidence = verify(
+        source,
+        kpi_name=name,
+        quote=quote,
+        row_label=row,
+        column=column,
+        value=value,
+        unit="USD",
+        period="2026-Q3",
+        period_end="2026-09-30",
+    )
+    assert evidence.status == status, evidence.reason
+    if status == CONFIRMED:
+        assert source.text[evidence.quote_start : evidence.quote_end].startswith(
+            "Income from operations"
+        )
