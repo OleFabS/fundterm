@@ -72,6 +72,10 @@ NON_QUARTERLY = re.compile(
     r"|year[ -]to[ -]date|ytd|retail month)\b",
     re.IGNORECASE,
 )
+DECLINE_AFTER_PERCENT = re.compile(
+    r"\s*(?:lower|less)\s+(?:yoy|qoq|year[- ]over[- ]year|quarter[- ]over[- ]quarter)\b",
+    re.IGNORECASE,
+)
 SENTENCE_BREAK = re.compile(r"[.!?]\s+")
 PER_SHARE = re.compile(r"\b(per (?:common )?share|eps)\b", re.IGNORECASE)
 
@@ -961,6 +965,16 @@ def verify(
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
     else:
+        if (
+            unit == "%"
+            and value > 0
+            and "growth" in _metric_words(kpi_name)
+            and all(
+                DECLINE_AFTER_PERCENT.match(document.text, number.end, sentence[1])
+                for number in matching
+            )
+        ):
+            return Evidence(UNCONFIRMED, start, end, "Die Fundstelle bezeichnet einen Rückgang.")
         # Also rejects actuals in sentences such as "above our guidance of $X".
         if all(_forecast_governs(document.text, *sentence, number.start) for number in matching):
             return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")

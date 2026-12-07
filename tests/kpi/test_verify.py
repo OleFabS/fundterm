@@ -1070,3 +1070,15 @@ def test_percentage_requires_a_compatible_kpi_list_unit(expected_unit, status):
     assert source.text[evidence.quote_start : evidence.quote_end] == (
         "Items sold grew 18% YoY in Q4'24"
     )
+
+
+def test_lower_yoy_is_not_positive_growth():
+    evidence = verify(
+        document("k4_meli_2026_q3_direction.html"),
+        kpi_name="Brazil cost per shipment growth local currency",
+        quote="In Brazil, our cost per shipment in Q3'26 was 5% lower YoY in local currency",
+        value=5,
+        unit="%",
+        period="2026-Q3",
+    )
+    assert evidence.status == UNCONFIRMED
