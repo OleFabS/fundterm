@@ -805,17 +805,23 @@ def _flat_growth_evidence(
                 rf"(?P<values>(?:\s+{FLAT_GROWTH_PERCENT}){{{len(columns)}}})"
                 r"(?=\s|$)(?!\s+[+\-(]?\d)"
             )
+            heading = _metric_words(header["label"], acronym)
+            initials = "".join(word[0] for word in _metric_tokens(header["label"]))
             offset = header.end()
             while row := row_pattern.match(text, offset, end):
                 offset = row.end()
-                scoped = f"{header['label']}: {row['label']}".casefold()
+                scoped_labels = {
+                    row["label"].casefold(),
+                    f"{header['label']}: {row['label']}".casefold(),
+                    f"{title['basis']}: {row['label']}".casefold(),
+                }
                 start = row.start("label")
                 row_text = text[start:offset]
-                if named_row and named_row.casefold() not in {row["label"].casefold(), scoped}:
+                if named_row and named_row.casefold() not in scoped_labels:
                     continue
                 if (
                     quoted
-                    and quoted.casefold() != scoped
+                    and quoted.casefold() not in scoped_labels
                     and quoted != row_text
                     and not (
                         quoted.endswith(row_text)
@@ -824,12 +830,14 @@ def _flat_growth_evidence(
                     )
                 ):
                     continue
-                heading = _metric_words(header["label"], acronym)
                 row_words = _metric_words(row["label"], acronym)
+                # A row acronym can repeat the name of its parent metric.
+                # "TPV Total" still cannot prove an acquiring rate.
+                row_scope = row_words - heading - {initials}
                 if _uncovered(required, basis | heading | row_words | {"yoy"}):
                     continue
-                if _uncovered(row_words - heading, kpi_words) or (
-                    "total" in kpi_words and "total" not in row_words
+                if _uncovered(row_scope, kpi_words) or (
+                    "total" in kpi_words and "total" not in heading | row_words
                 ):
                     continue
                 candidates.append((start, offset, columns, periods, row["values"]))

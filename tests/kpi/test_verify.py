@@ -1489,3 +1489,85 @@ def test_rate_basis_belongs_to_the_matching_table_cell(name, column, value, stat
         period="2026-Q3",
     )
     assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("name", "row", "quote", "value", "status"),
+    [
+        (
+            "Mexico: Gross merchandise volume growth (YoY, FX-neutral)",
+            "FX-neutral: Mexico",
+            "Mexico 34 % 35 % 28 % 26 % 21 %",
+            21,
+            CONFIRMED,
+        ),
+        (
+            "Mexico: Gross merchandise volume growth (YoY, FX-neutral)",
+            "FX-neutral: Mexico",
+            "Mexico 36 % 49 % 48 % 42 % 31 %",
+            31,
+            UNCONFIRMED,
+        ),
+        (
+            "Brazil: Gross merchandise volume growth (YoY, FX-neutral)",
+            "FX-neutral: Mexico",
+            "Mexico 34 % 35 % 28 % 26 % 21 %",
+            21,
+            UNCONFIRMED,
+        ),
+        (
+            "Mexico: Consolidated net revenues financial income growth (YoY, FX-neutral)",
+            "FX-neutral: Mexico",
+            "Mexico 34 % 35 % 28 % 26 % 21 %",
+            21,
+            UNCONFIRMED,
+        ),
+        (
+            "Mexico: Consolidated net revenues financial income growth (YoY, FX-neutral)",
+            "FX-neutral: Mexico",
+            "Mexico 42 % 41 % 39 % 38 % 36 %",
+            36,
+            CONFIRMED,
+        ),
+        (
+            "Mexico: Consolidated net revenues financial income growth (YoY, FX-neutral)",
+            "USD: Mexico",
+            "Mexico 42 % 41 % 39 % 38 % 36 %",
+            36,
+            UNCONFIRMED,
+        ),
+        (
+            "Acquiring Total Payment Volume Growth (YoY, USD)",
+            "Total payment volume: TPV Acquiring",
+            "",
+            43,
+            CONFIRMED,
+        ),
+        (
+            "Acquiring Total Payment Volume Growth (YoY, USD)",
+            "Total payment volume: TPV Acquiring",
+            "",
+            53,
+            UNCONFIRMED,
+        ),
+        (
+            "Acquiring Total Payment Volume Growth (YoY, USD)",
+            "Total payment volume: TPV Acquiring",
+            "",
+            40,
+            UNCONFIRMED,
+        ),
+    ],
+)
+def test_flat_growth_connects_a_scoped_row_to_its_printed_basis(name, row, quote, value, status):
+    evidence = verify(
+        document("k6_meli_2026_q3_growth_sections.html"),
+        kpi_name=name,
+        row_label=row,
+        quote=quote,
+        value=value,
+        unit="%",
+        period="2026-Q3",
+        column="Q3'26",
+    )
+    assert evidence.status == status, evidence.reason
