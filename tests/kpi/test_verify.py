@@ -1691,3 +1691,43 @@ def test_nflx_2026_reported_and_fx_neutral_growth_in_earnings_highlights(
             period=f"2026-Q{quarter}",
         )
         assert evidence.status == status, evidence.reason
+
+
+@pytest.mark.parametrize(
+    ("kpi_name", "quote", "value", "status"),
+    [
+        (
+            "Subscription monthly active users",
+            "Subscriptions reached 18mn MAUs in Q3'26.",
+            18_000_000,
+            CONFIRMED,
+        ),
+        (
+            "Subscription monthly active users",
+            "Subscriptions reached 18mn MAUs in Q3'26.",
+            19_000_000,
+            UNCONFIRMED,
+        ),
+        (
+            "Enterprise monthly active users",
+            "Subscriptions reached 18mn MAUs in Q3'26.",
+            18_000_000,
+            UNCONFIRMED,
+        ),
+        (
+            "Subscription weekly active users",
+            "Subscriptions reached 18mn MAUs in Q3'26.",
+            18_000_000,
+            UNCONFIRMED,
+        ),
+    ],
+)
+def test_monthly_active_users_abbreviation_preserves_metric_scope(kpi_name, quote, value, status):
+    evidence = verify(
+        parse(f"<p>{quote}</p>"),
+        kpi_name=kpi_name,
+        quote=quote,
+        value=value,
+        period="2026-Q3",
+    )
+    assert evidence.status == status, evidence.reason

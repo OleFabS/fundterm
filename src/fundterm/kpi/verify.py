@@ -617,6 +617,8 @@ def _metric_tokens(text: str) -> list[str]:
 def _metric_words(text: str, acronym: str = "") -> set[str]:
     tokens = _metric_tokens(text)
     words = set(tokens) - {"a", "an", "the", "of", "and"}
+    if words & {"mau", "maus"}:
+        words.update(("monthly", "active", "users"))
     initials = acronym.removesuffix("s") if acronym.endswith("s") and len(acronym) > 3 else acronym
     for spelling in {acronym, initials} - {""}:
         for index in range(len(tokens) - len(spelling) + 1):
