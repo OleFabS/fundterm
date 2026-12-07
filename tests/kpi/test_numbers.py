@@ -117,3 +117,19 @@ def test_a_percent_claim_does_not_match_the_underlying_dollar_figure():
 
 def test_thousands_text_does_not_match_a_percentage_claim():
     assert not matches(0.117, one("11,662"))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected", "place"),
+    [
+        ("Reached 88mn MAUs", 88_000_000, 1_000_000),
+        ("Portfolio surpassed $16bn", 16_000_000_000, 1_000_000_000),
+        ("Portfolio reached $1.234bn", 1_234_000_000, 1_000_000),
+        ("Label 16bns", 16, 1),
+        ("Label 16 mn", 16, 1),
+    ],
+)
+def test_attached_financial_scale_abbreviations(text, expected, place):
+    figure = one(text)
+    assert as_base(figure) == expected
+    assert figure.place == place

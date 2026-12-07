@@ -23,7 +23,8 @@ SCALES = (
     ("k", 1e3),
 )
 SCALE_AFTER = re.compile(r"\s*(trillions?|billions?|millions?|thousands?)\b", re.IGNORECASE)
-# A short scale ("m", "k", "bn", "mn") only counts inside a unit heading such as
+ATTACHED_SCALE = re.compile(r"(bn|mn)\b", re.IGNORECASE)
+# A short scale ("m", "k", "bn", "mn") needs a unit prefix in a heading such as
 # "in m" or "$ m". Bare tokens would match "Form 6-K" and "5:00 p.m." and then
 # scale the next table by a factor of 1000.
 SCALE_PATTERN = re.compile(
@@ -142,9 +143,12 @@ def numbers(
                 continue
             aside = True
         spelled_scale = SCALE_AFTER.match(text, match.end())
+        attached_scale = ATTACHED_SCALE.match(text, match.end("body"))
         # A decimal before a spelled-out scale can have three fractional digits.
         # Keep the existing separator rules for unscaled figures and table cells.
-        scaled_decimal = bool(spelled_scale and re.fullmatch(r"\d{1,3}\.\d{3}", body))
+        scaled_decimal = bool(
+            (spelled_scale or attached_scale) and re.fullmatch(r"\d{1,3}\.\d{3}", body)
+        )
         value = float(body) if scaled_decimal else parse_body(body)
         if match.group("sign"):
             value = -value
@@ -159,7 +163,9 @@ def numbers(
             elif match.group("sign"):
                 value = abs(value)
         scale = table_scale
-        if scale is None or spelled_scale:
+        if attached_scale:
+            scale = dict(SCALES)[attached_scale[1].lower()]
+        elif scale is None or spelled_scale:
             scale = scale_from(text, match.end(), heading_start=heading_start)
         place = 0.001 if scaled_decimal and not unit else printed_place(body, unit)
         found.append(
