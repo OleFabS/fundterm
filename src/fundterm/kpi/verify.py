@@ -98,10 +98,11 @@ FLAT_HEADER = re.compile(
     re.IGNORECASE,
 )
 FLAT_NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
-FLAT_VALUE = rf"(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))(?:\s*%)?"
+FLAT_AMOUNT = rf"(?:[$€£]\s*)?(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))"
+FLAT_VALUE = rf"{FLAT_AMOUNT}(?:\s*%)?"
 FLAT_ROW = re.compile(
     rf"\s*(?P<label>[^\W\d_][^\d:;]*?)\s+"
-    rf"(?P<values>{FLAT_VALUE}(?:\s+{FLAT_VALUE}){{3}})(?=\s|$)"
+    rf"(?P<values>{FLAT_VALUE}(?:\s+{FLAT_VALUE}){{3}})(?=\s|$)(?!\s+[+$€£(\-]?\d)"
 )
 
 
@@ -118,7 +119,6 @@ FLAT_GROWTH_HEADER = re.compile(
 FLAT_GROWTH_PERCENT = rf"(?P<body>[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))\s*%"
 
 
-FLAT_AMOUNT = rf"(?:[$€£]\s*)?(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))"
 FLAT_PERCENT = rf"(?:[+-]?{FLAT_NUMBER}|\({FLAT_NUMBER}\))\s*%"
 FLAT_REPORTED = r"(?:as reported|as recast(?: \(\d+\))?)"
 FLAT_FX_HEADER = re.compile(
@@ -462,35 +462,34 @@ def locate_row(document: Document, label: str) -> Row | None:
 
 
 def _flat_comparison_rows(document: Document, quote: str, lookup: str) -> list[Row]:
-    """Recover a row only when the exact quotation aligns with a printed header."""
+    """Recover a uniquely named row under an explicit four-column header."""
     text = document.text
-    quote = normalize_whitespace(quote)
-    start = text.find(quote) if quote else -1
-    if start < 0 or document.row_at(start) is not None or text.find(quote, start + 1) != -1:
+    quoted = normalize_whitespace(quote)
+    named_row = normalize_whitespace(lookup).casefold()
+    if not (quoted or named_row):
         return []
-    boundary = bisect_right(document.block_starts, start)
-    left = document.block_starts[boundary - 1] if boundary else 0
-    right = document.block_starts[boundary] if boundary < len(document.block_starts) else len(text)
-    end = start + len(quote)
-    headers = list(FLAT_HEADER.finditer(text, left, start))
-    if not headers or end > right:
+    label_only = bool(named_row and (not quoted or quoted.casefold() == named_row))
+    if not label_only and text.count(quoted) != 1:
         return []
 
-    header = headers[-1]
-    if header["year"] == header["prior"]:
+    candidates = []
+    for header in FLAT_HEADER.finditer(text):
+        if header["year"] == header["prior"]:
+            continue
+        offset = header.end()
+        right = _block_end(document, header.start())
+        while match := FLAT_ROW.match(text, offset, right):
+            offset = match.end()
+            if named_row and named_row != match["label"].casefold():
+                continue
+            start = match.start("label")
+            if document.row_at(start) is not None:
+                continue
+            if label_only or text[start:offset] == quoted:
+                candidates.append((header, match))
+    if len(candidates) != 1:
         return []
-    offset = header.end()
-    while (match := FLAT_ROW.match(text, offset, right)) and match.end() <= end:
-        if match.start("label") == start and match.end() == end:
-            break
-        offset = match.end()
-    else:
-        return []
-    if lookup and lookup.casefold() != match["label"].casefold():
-        return []
-    # An additional figure would make the five-cell layout ambiguous.
-    if re.match(r"\s+[+$€£(\-]?\d", text[end:right]):
-        return []
+    header, match = candidates[0]
 
     def cell(span: tuple[int, int], column: int, colspan: int = 1) -> Cell:
         first, last = span
@@ -1065,6 +1064,8 @@ def verify(
     if located is None and (flat_rows := _flat_comparison_rows(document, quote, lookup)):
         located = flat_rows[-1]
         document = replace(document, rows=flat_rows)
+        if not column:
+            column = (period_end or fiscal_quarter(period) or period)[:4]
     if located is not None:
         start, end = located.start, located.end
     elif ":" in lookup:

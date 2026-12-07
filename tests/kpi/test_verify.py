@@ -1251,3 +1251,33 @@ def test_flat_adjusted_amount_checks_the_currency_basis_and_quarter(
         assert source.text[evidence.quote_start : evidence.quote_end].startswith(
             "Income from operations"
         )
+
+
+@pytest.mark.parametrize(
+    ("quote", "row", "value", "status"),
+    [
+        (
+            "Capital expenditures $ 543 $ 332 $ 287 $ 184",
+            "Capital expenditures",
+            287_000_000,
+            CONFIRMED,
+        ),
+        ("", "Capital expenditures", 287_000_000, CONFIRMED),
+        ("", "Capital expenditures", 543_000_000, UNCONFIRMED),
+        ("", "Capital expenditures", 184_000_000, UNCONFIRMED),
+        ("Capital expenditures $ 543 $ 332 $ 287", "", 287_000_000, UNCONFIRMED),
+    ],
+)
+def test_flat_comparison_can_use_a_unique_printed_row(quote, row, value, status):
+    source = document("k4_meli_2025_q2_comparison.html")
+    evidence = verify(
+        source,
+        kpi_name="Capital expenditures",
+        quote=quote,
+        row_label=row,
+        value=value,
+        unit="USD",
+        period="2025-Q2",
+        period_end="2025-06-30",
+    )
+    assert evidence.status == status, evidence.reason
