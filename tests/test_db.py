@@ -1,8 +1,56 @@
 import asyncio
+import subprocess
+import sys
+from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
 from fundterm.db.cache import SingleFlight
+
+
+def test_large_fact_history_insert_keeps_database_writable(tmp_path):
+    pytest.importorskip("duckdb")
+    script = dedent("""
+        import sys
+        from pathlib import Path
+
+        import duckdb
+
+        sys.path.insert(0, sys.argv[2])
+        from fundterm.db.repo import Repository
+
+        path = Path(sys.argv[1])
+        facts = [
+            {"accn": str(index), "end": "2026-09-30", "val": index}
+            for index in range(5_000)
+        ]
+        repo = Repository(path)
+        repo.save_facts("0000000000", {"facts": {"test": {"tag": {"units": {"USD": facts}}}}})
+        payload = "x" * 1_000_000
+        for index in range(20):
+            repo.put("test", str(index), payload, "SEC")
+        cached = repo.get("test", "19")
+        assert cached is not None and cached.value == payload
+        repo.close()
+
+        with duckdb.connect(str(path), read_only=True) as connection:
+            assert connection.execute("SELECT count(*) FROM fact_history").fetchone() == (5_000,)
+    """)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(tmp_path / "facts.duckdb"),
+            str(Path(__file__).resolve().parents[1] / "src"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, f"Child exited with {result.returncode}: {result.stderr}"
 
 
 def test_singleflight_collapses_simultaneous_requests():
