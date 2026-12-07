@@ -328,7 +328,6 @@ async def evaluate(
                         reason=wrong["why"],
                     )
                 )
-                return report
         expected = {target["name"]: target for target in reference.targets}
         label, _, _ = document_period(document)
         answers = await extract(
@@ -386,8 +385,6 @@ async def evaluate(
                 outcome.forbidden = True
                 if evidence.status != "bestaetigt":
                     outcome.status = "nicht_berichtet"
-            if judge(outcome) == "falsch bestaetigt":
-                return report
     return report
 
 

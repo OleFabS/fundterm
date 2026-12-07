@@ -267,32 +267,59 @@ def test_document_cache_uses_distinct_accessions(tmp_path):
     assert documents[other.key] == "<html>Earlier quarter</html>"
 
 
-def test_evaluate_stops_after_a_false_confirmation(monkeypatch):
+def test_evaluate_counts_all_cells_after_a_false_confirmation(monkeypatch, tmp_path):
     from dataclasses import replace
     from types import SimpleNamespace
 
     import harness
+    import run
 
     from fundterm.kpi.extract import KpiValue
 
     reference = next(item for item in load_references() if item.ticker == "NFLX")
-    first = replace(reference, targets=[{"name": "Revenue", "value": 10}], must_not_confirm=[])
-    second = replace(first, period="Q2'26")
+    first = replace(
+        reference,
+        status="geprüft",
+        targets=[{"name": "Revenue", "value": 10}, {"name": "Operating Margin", "value": 1}],
+        must_not_confirm=[{"name": "Revenue", "value": 2, "row": "Revenue", "why": "Vorquartal"}],
+    )
+    second = replace(first, period="Q2'26", must_not_confirm=[])
     periods = []
 
     async def extract(provider, document, names, period, **kwargs):
         periods.append(period)
-        return [KpiValue(name="Revenue", found=True, value=1, row="Revenue")]
+        return [KpiValue(name=name, found=True, value=1, row=name) for name in names]
 
+    async def documents_for(references, *args, **kwargs):
+        return {first.key: html("NFLX"), second.key: "<p>Results</p>"}
+
+    loaded = tmp_path / "report.json"
     monkeypatch.setattr(harness, "extract", extract)
     monkeypatch.setattr(
         harness, "verify", lambda *args, **kwargs: SimpleNamespace(status="bestaetigt", reason="")
     )
-    report = asyncio.run(evaluate([first, second], SilentModel(), {first.key: html("NFLX")}))
-    assert periods == [first.period]
-    assert report.references_evaluated == 1
-    assert report.counts["falsch bestaetigt"] == 1
-    assert not report.passes_release_gate
+    monkeypatch.setattr(run, "load_references", lambda: [first, second])
+    monkeypatch.setattr(run, "documents_for", documents_for)
+    monkeypatch.setattr(run, "provider_from_args", lambda args: SilentModel())
+    monkeypatch.setattr(sys, "argv", ["eval/run.py", "--json", str(loaded)])
+
+    with pytest.raises(SystemExit) as result:
+        run.main()
+
+    report = json.loads(loaded.read_text())
+    assert result.value.code == 1
+    assert periods == [first.period, second.period]
+    assert report["references_evaluated"] == report["references_requested"] == 2
+    assert [row["outcome"] for row in report["rows"]] == [
+        "falsch bestaetigt",
+        "falsch bestaetigt",
+        "treffer",
+        "falsch bestaetigt",
+        "treffer",
+    ]
+    assert report["counts"]["falsch bestaetigt"] == 3
+    assert report["counts"]["treffer"] == 2
+    assert not report["passes_release_gate"]
 
 
 def test_document_cache_can_select_the_nflx_exhibit_from_submissions(tmp_path):
