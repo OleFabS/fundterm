@@ -16,13 +16,16 @@ const data = chartData(setup, [{
   series: [{ id: "trips", kind: "kpi", name: "Trips", unit: "Fahrten",
     points: { quarter: [value], annual: [], ltm: [] } }],
 }]);
-const created = new Date(2026, 11, 8, 12);
+const square = { width: 1080, height: 1080, resolution: 2 as const };
+const title = "Uber Technologies (UBER)";
 
 it("renders an actual dashed SVG symbol for an unconfirmed KPI", () => {
-  const svg = exportSvg(data, setup.title, setup.tickers, created);
+  const svg = exportSvg(data, title, setup.tickers, square);
   expect(svg).toMatch(/stroke-dasharray="[0-9.,]+"/);
   expect(svg).toContain("Unbestätigt");
-  expect(svg).toContain("UBER Trips");
+  expect(svg).toContain(title);
+  expect(svg).toContain('width="1080"');
+  expect(svg).toContain('height="1080"');
   expect(svg).toContain("Fahrten");
   expect(svg).toContain("2025-Q1");
 });
@@ -41,8 +44,8 @@ it("rasterizes the SVG with its title and source into a double-resolution PNG", 
   vi.stubGlobal("URL", {
     createObjectURL: async (blob: Blob) => {
       const svg = await blob.text();
-      expect(svg).toContain("UBER Trips");
-      expect(svg).toContain("Quelle: SEC-Filings, Yahoo; erstellt mit fundterm, 8.12.2026");
+      expect(svg).toContain(title);
+      expect(svg).toContain("Quelle: SEC-Filings, Yahoo · fundterm");
       return svg;
     },
     revokeObjectURL: vi.fn(),
@@ -52,10 +55,17 @@ it("rasterizes the SVG with its title and source into a double-resolution PNG", 
     async decode() { await this.src; }
   });
   try {
-    expect(await exportPng(data, setup.title, setup.tickers, created)).toBe(checkBlob);
-    expect(canvas.width).toBe(2400);
-    expect(canvas.height).toBe(1200);
+    expect(await exportPng(data, title, setup.tickers, square)).toBe(checkBlob);
+    expect(canvas.width).toBe(2160);
+    expect(canvas.height).toBe(2160);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("can omit the title and legend while retaining the source", () => {
+  const svg = exportSvg(data, title, setup.tickers, { ...square, showTitle: false, showLegend: false });
+  expect(svg).not.toContain(title);
+  expect(svg).not.toContain("UBER · Trips");
+  expect(svg).toContain("Quelle: SEC-Filings, Yahoo · fundterm");
 });

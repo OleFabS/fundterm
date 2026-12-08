@@ -14,7 +14,7 @@ export function ChartWorkspace({ data, title, tickers, change, remove, clear }: 
       <ChartActions data={data} title={title} tickers={tickers} />
     </div>
     {visible.some(line => line.points.some(point => point?.value != null))
-      ? <ChartPreview data={data} title={title} tickers={tickers} />
+      ? <ChartPreview data={data} title={title} />
       : <p className="notice" role="status">Keine sichtbaren Werte im gewählten Zeitraum.</p>}
     <ChartLegend lines={data.lines} cadence={data.display.cadence} change={change} remove={remove} clear={clear} />
   </section>;

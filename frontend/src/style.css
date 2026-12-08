@@ -346,3 +346,29 @@ tbody tr:last-child > * { border-bottom: 0; }
 .chart-menu label { cursor: pointer; display: flex; gap: .35rem; }
 .chart-row-grip { margin-inline-end: .4rem; cursor: grab; padding: .1rem .25rem; }
 .chart-row-grip:active { cursor: grabbing; }
+
+.chart-export-dialog {
+  box-sizing: border-box; width: min(94vw, 90rem); max-width: 94vw; max-height: 92vh; overflow: auto;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 1rem;
+}
+.chart-export-dialog::backdrop { background: #101611c9; }
+.chart-export-dialog header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.chart-export-dialog h2 { margin: 0; }
+.chart-export-body { display: grid; grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.chart-export-controls { background: var(--surface); padding: 1rem; display: grid; gap: .8rem; }
+.chart-export-controls fieldset { display: grid; gap: .55rem; margin: 0; padding: .6rem; border: 1px solid var(--border); }
+.chart-export-controls legend { padding-inline: .3rem; }
+.chart-export-title { display: grid; gap: .35rem; }
+.chart-export-row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.chart-export-row label { display: inline-flex; align-items: center; gap: .3rem; }
+.chart-export-row input[type="number"] { width: 5.2rem; }
+.chart-export-controls input, .chart-export-controls select { color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: .25rem .4rem; }
+.chart-export-controls input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(--accent); }
+.chart-export-controls small { color: var(--muted); }
+.chart-export-preview { display: grid; place-items: center; align-self: stretch; min-width: 0; }
+.chart-export-preview img { display: block; max-width: 100%; max-height: 72vh; border: 1px solid var(--border); }
+@media (max-width: 800px) {
+  .chart-export-body { grid-template-columns: minmax(0, 1fr); }
+  .chart-export-preview { grid-row: 1; }
+  .chart-export-preview img { max-height: 42vh; }
+}

@@ -1,22 +1,23 @@
 import { BarChart, LineChart } from "echarts/charts";
-import { GraphicComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
+import { GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { init, use, type EChartsCoreOption } from "echarts/core";
 import { LabelLayout } from "echarts/features";
 import { SVGRenderer } from "echarts/renderers";
 import { guideNames, type ChartData, type PlottedPoint } from "./chartData";
-import { guideValue } from "../../components/charts/seriesDisplay";
+import { guideValue, legendLabel, seriesColor } from "../../components/charts/seriesDisplay";
+import type { ExportSettings } from "./chartExportSettings";
 
-use([BarChart, LineChart, GraphicComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, LabelLayout, SVGRenderer]);
+use([BarChart, LineChart, GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent, LabelLayout, SVGRenderer]);
 export { init };
 
-const colors = ["#205bc3", "#9d3e2d", "#007565", "#7640a8", "#9a6500", "#aa3568", "#326278", "#515966"];
-const fmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
+const themes = {
+  dark: { background: "#19221b", text: "#e6e8e1", muted: "#a7b2a8", grid: "#354438" },
+  light: { background: "#ffffff", text: "#19241c", muted: "#46574b", grid: "#dce5d8" },
+};
+export type ChartTheme = keyof typeof themes;
 export const provenanceLegend = "● Berichtet / bestätigt    ○ Abgeleitet    ◌ Unbestätigt";
-const dateFormat = new Intl.DateTimeFormat("de-DE");
-
-export function sourceLine(date: Date): string {
-  return `Quelle: SEC-Filings, Yahoo; erstellt mit fundterm, ${dateFormat.format(date)}`;
-}
+export const sourceLine = "Quelle: SEC-Filings, Yahoo · fundterm";
+const axisNumber = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 });
 
 function item(point: PlottedPoint | undefined, color: string, background: string) {
   if (point?.value == null) return { value: null };
@@ -38,24 +39,59 @@ function tooltip(text: string): string {
   })[character] ?? character);
 }
 
-export function chartOptions(data: ChartData, title: string, tickers: string[], created: Date, exporting = false): EChartsCoreOption {
-  const range = data.categories.length ? `${data.categories[0]} bis ${data.categories.at(-1)}` : "Kein Zeitraum";
-  const subtitle = [tickers.join(" · "), data.units.join(" / "), range].filter(Boolean).join("   |   ");
-  const palette = data.lines.length <= colors.length ? colors : data.lines.map((_, index) =>
-    `hsl(${Math.round(index * 137.508) % 360}, 64%, ${34 + Math.floor(index / 8) * 4}%)`,
-  );
-  const dashboard = Boolean(data.display) && !exporting;
-  const theme = dashboard ? { background: "#19221b", text: "#e6e8e1", muted: "#a7b2a8" }
-    : { background: "#ffffff", text: "#182238", muted: "#38465d" };
-  const formatted = new Intl.NumberFormat("de-DE", { maximumFractionDigits: data.display?.decimals ?? 4 });
+function exportGraphics(data: ChartData, title: string, settings: ExportSettings, theme: typeof themes.dark) {
+  const active = data.lines.filter(line => !line.display?.hidden);
+  const columns = settings.width >= 900 ? 2 : 1;
+  const rowHeight = 28;
+  const footer = 45;
+  const maxRows = Math.max(1, Math.floor((settings.height - 155) / (rowHeight * 2)));
+  const legendCount = settings.showLegend ? Math.min(active.length, maxRows * columns) : 0;
+  const legendHeight = Math.ceil(legendCount / columns) * rowHeight;
+  const cellWidth = Math.floor((settings.width - 36) / columns);
+  const top = settings.showTitle ? 58 : 31;
+
+  const graphic = [
+    ...(settings.showTitle ? [{ type: "text", left: 18, top: 16,
+      style: { text: title, font: "600 21px system-ui", fill: theme.text, width: settings.width - 36, overflow: "truncate" },
+    }] : []),
+    ...active.slice(0, legendCount).map((line, index) => {
+      const col = index % columns;
+      const row = Math.floor(index / columns);
+      const full = data.display ? legendLabel(line, data.display.cadence) : line.name;
+      const text = index === legendCount - 1 && legendCount < active.length
+        ? `${full} · +${active.length - legendCount}` : full;
+      const x = 18 + col * cellWidth;
+      const y = footer + legendHeight - (row + 1) * rowHeight;
+      return [
+        { type: "circle", left: x, bottom: y + 12,
+          shape: { r: 4 }, style: { fill: line.display?.color ?? seriesColor(index) } },
+        { type: "text", left: x + 13, bottom: y + 4,
+          style: { text, font: "11px system-ui", lineHeight: 12, fill: theme.text,
+            height: 24, width: cellWidth - 20, overflow: "break", lineOverflow: "truncate" } },
+      ];
+    }).flat(),
+    { type: "text", left: 18, bottom: 28,
+      style: { text: provenanceLegend, font: "11px system-ui", fill: theme.muted, width: settings.width - 36, overflow: "truncate" } },
+    { type: "text", left: 18, bottom: 10,
+      style: { text: sourceLine, font: "11px system-ui", fill: theme.muted, width: settings.width - 36, overflow: "truncate" } },
+  ];
+  return { graphic, top, bottom: footer + legendHeight + 34 };
+}
+
+export function chartOptions(data: ChartData, title: string, {
+  theme: themeName = "dark", width = 900, image,
+}: { theme?: ChartTheme; width?: number; image?: ExportSettings } = {}): EChartsCoreOption {
+  const theme = themes[themeName];
+  const formatted = new Intl.NumberFormat("de-DE", {
+    minimumFractionDigits: data.display?.decimals ?? 0, maximumFractionDigits: data.display?.decimals ?? 4,
+  });
   const active = data.lines.filter(line => !line.display?.hidden);
   const axes: { key: string; unit: string; inverse: boolean; color?: string }[] = [];
-  if (!data.display) data.units.forEach(unit => axes.push({ key: unit, unit, inverse: false }));
   const lines = active.map(line => {
-    const color = line.display?.color ?? palette[data.lines.indexOf(line)];
+    const color = line.display?.color ?? seriesColor(data.lines.indexOf(line));
     const inverse = line.display?.inverse ?? false;
     const axisKey = line.display?.ownAxis ? line.id : JSON.stringify([line.unit, inverse]);
-    let axis = data.display ? axes.findIndex(item => item.key === axisKey) : data.units.indexOf(line.unit);
+    let axis = axes.findIndex(item => item.key === axisKey);
     if (axis < 0) {
       axis = axes.length;
       axes.push({ key: axisKey, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
@@ -70,7 +106,8 @@ export function chartOptions(data: ChartData, title: string, tickers: string[], 
       itemStyle: { color },
       data: line.points.map(point => item(point, color, theme.background)),
       label: {
-        show: line.display?.labels ?? false, position: inverse ? "bottom" : "top", color: theme.text,
+        show: line.display?.labels ?? false, position: inverse ? "bottom" : "top",
+        color: image?.labelColor || theme.text, fontSize: image?.labelSize ?? 11,
         formatter: ({ value }: { value?: number }) => value == null ? "" : formatted.format(value),
       },
       labelLayout: { hideOverlap: true },
@@ -88,38 +125,21 @@ export function chartOptions(data: ChartData, title: string, tickers: string[], 
     };
   });
 
+  const decoration = image ? exportGraphics(data, title, image, theme) : { graphic: [], top: 36, bottom: 38 };
+  const gap = Math.min(60, Math.max(0, width * .4 - 58) / Math.max(axes.length - 1, 1));
   return {
     animation: false,
     backgroundColor: theme.background,
     textStyle: { color: theme.text, fontFamily: "system-ui, sans-serif" },
-    graphic: dashboard ? [] : [
-      ...(exporting ? data.lines.map((line, index) => {
-        const col = index % 4;
-        const row = Math.floor(index / 4);
-        return {
-          type: "text", left: 18 + col * 295, top: 72 + row * 16,
-          style: {
-            text: `● ${line.name}`, font: "11px system-ui", fill: palette[index],
-            width: 281, overflow: "truncate",
-          },
-        };
-      }) : []),
-      { type: "text", left: 18, top: 14, style: { text: title, font: "600 21px system-ui", fill: "#182238" } },
-      { type: "text", left: 18, top: 47, style: { text: subtitle, font: "13px system-ui", fill: "#38465d" } },
-      { type: "text", left: 18, bottom: 38, style: { text: provenanceLegend, font: "13px system-ui", fill: "#38465d" } },
-      { type: "text", left: 18, bottom: 16, style: { text: sourceLine(created), font: "12px system-ui", fill: "#38465d" } },
-    ],
-    legend: { type: "scroll", top: 70, left: 18, right: 18, show: !exporting && !data.display },
-    grid: dashboard ? { top: 42, bottom: 42, left: 18, right: Math.min(290, 65 * Math.max(axes.length, 1)) } : { top: exporting ? Math.max(100, 91 + Math.ceil(lines.length / 4) * 16) : 132, bottom: 91, left: 98, right: 98 },
+    graphic: decoration.graphic,
+    grid: { top: decoration.top, bottom: decoration.bottom, left: 18, right: 58 + gap * Math.max(axes.length - 1, 0) },
     xAxis: { type: "category", data: data.categories, axisLabel: { hideOverlap: true, color: theme.muted } },
     yAxis: axes.map((axis, index) => ({
-      type: "value", name: axis.unit, inverse: axis.inverse, position: dashboard || data.display || index ? "right" : "left",
-      offset: data.display ? index * Math.min(60, 210 / Math.max(axes.length - 1, 1)) : 0,
-      alignTicks: !data.display, splitLine: { show: index === 0, lineStyle: { color: dashboard ? "#354438" : "#e4e9ef" } },
+      type: "value", name: axis.unit, inverse: axis.inverse, position: "right", offset: index * gap,
+      splitLine: { show: index === 0, lineStyle: { color: theme.grid } },
       nameTextStyle: { color: axis.color ?? theme.muted },
-      axisLabel: { color: axis.color ?? theme.muted, formatter: (value: number) =>
-      new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 }).format(value),
-    } })),
+      axisLabel: { color: axis.color ?? theme.muted, formatter: (value: number) => axisNumber.format(value) },
+    })),
     tooltip: {
       trigger: "axis", renderMode: "richText", confine: true,
       formatter: (params: { dataIndex: number }[]) => {
@@ -132,7 +152,8 @@ export function chartOptions(data: ChartData, title: string, tickers: string[], 
             point?.confirmed === false && "unbestätigt",
             point?.confirmed === true && "bestätigt",
           ].filter(Boolean).join(", ");
-          const value = point?.value == null ? point?.reason ?? "kein Wert" : `${fmt.format(point.value)} ${line.unit}`;
+          const value = point?.value == null ? point?.reason ?? "kein Wert"
+            : `${formatted.format(point.value)} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
           return tooltip([
             `${line.name} · ${value}`, status, point?.end,
             point?.estimated_end && "Periodenende geschätzt", point?.source, point?.document,

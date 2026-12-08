@@ -194,7 +194,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     {[...chart.missing, ...chart.skipped, ...chart.unavailable].map((message, index) => <p role="status" className="notice" key={index}>{message}</p>)}
     {chart.lines.length > 0 && <>
       <ChartActions data={chart} title={chartTitle} tickers={setup.tickers} />
-      <ChartPreview data={chart} title={chartTitle} tickers={setup.tickers} />
+      <ChartPreview data={chart} title={chartTitle} />
     </>}
     <TemplateControls setup={namedSetup} apply={template => { setSetup(template); setStackNotice(""); }} />
   </section>;

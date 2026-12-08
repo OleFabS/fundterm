@@ -1,15 +1,16 @@
 import type { chartData } from "./chartData";
 import { chartOptions, init } from "./chartOptions";
 
-const width = 1200;
-const height = 600;
+import { exportSettings, pngSize, type ExportSettings } from "./chartExportSettings";
 
 export function exportSvg(
-  data: ReturnType<typeof chartData>, title: string, tickers: string[], created = new Date(),
+  data: ReturnType<typeof chartData>, title: string, tickers: string[], settings?: Partial<ExportSettings>,
 ): string {
+  const image = exportSettings(settings);
+  const { width, height } = image;
   const instance = init(null, undefined, { renderer: "svg", ssr: true, width, height });
   try {
-    instance.setOption(chartOptions(data, title, tickers, created, true));
+    instance.setOption(chartOptions(data, title || tickers.join(" · "), { image, width }));
     return instance.renderToSVGString();
   } finally {
     instance.dispose();
@@ -17,20 +18,22 @@ export function exportSvg(
 }
 
 export async function exportPng(
-  data: ReturnType<typeof chartData>, title: string, tickers: string[], created = new Date(),
+  data: ReturnType<typeof chartData>, title: string, tickers: string[], settings?: Partial<ExportSettings>,
 ): Promise<Blob> {
-  const svg = exportSvg(data, title, tickers, created);
+  const imageSettings = exportSettings(settings);
+  const svg = exportSvg(data, title, tickers, imageSettings);
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   try {
     const image = new Image();
     image.src = url;
     await image.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = width * 2;
-    canvas.height = height * 2;
+    const { width, height } = pngSize(imageSettings);
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("PNG kann hier nicht erstellt werden.");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, width, height);
     return await new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new Error("PNG konnte nicht erstellt werden.")), "image/png",
     ));

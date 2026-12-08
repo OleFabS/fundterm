@@ -1,29 +1,81 @@
-import { useState } from "react";
-import type { chartData } from "./chartData";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChartData } from "./chartData";
 import { download, exportPng, exportSvg } from "./chartExport";
+import { defaultExportSettings, exportSettings, maxDimension, minDimension, pngSize, type ExportSettings } from "./chartExportSettings";
 
-export function ChartActions({ data, title, tickers }: {
-  data: ReturnType<typeof chartData>; title: string; tickers: string[];
-}) {
+type ChartProps = { data: ChartData; title: string; tickers: string[] };
+const presets = [
+  ["1200×675", 1200, 675], ["1080×1080", 1080, 1080], ["1200×627", 1200, 627], ["1280×720", 1280, 720],
+] as const;
+
+export function ChartActions(props: ChartProps) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button className="control" type="button" onClick={() => setOpen(true)} disabled={
+      !props.data.lines.some(line => !line.display?.hidden && line.points.some(point => point?.value != null))
+    }>Download</button>
+    {open && <ChartExportDialog {...props} close={() => setOpen(false)} />}
+  </>;
+}
+
+function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [settings, setSettings] = useState(defaultExportSettings);
+  const [preset, setPreset] = useState<string>(presets[0][0]);
+  const [customTitle, setTitle] = useState("");
+  const [customColor, setCustomColor] = useState(false);
+  const [color, setColor] = useState("#e6e8e1");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState<"png" | "svg">("png");
 
-  async function run(format: "png" | "svg" | "clipboard") {
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  const imageTitle = customTitle.trim() || title;
+  const preview = useMemo(() => {
+    try {
+      const image = exportSettings({ ...settings, labelColor: customColor ? color : "" });
+      const svg = exportSvg(data, imageTitle, tickers, image);
+      return { image, svg, error: "" };
+    } catch (error) {
+      return { image: null, svg: "", error: error instanceof Error ? error.message : "Vorschau konnte nicht erstellt werden." };
+    }
+  }, [data, imageTitle, tickers, settings, customColor, color]);
+
+  function update(patch: Partial<ExportSettings>) {
+    setSettings(current => ({ ...current, ...patch }));
+    setMessage("");
+  }
+
+  function reset() {
+    setSettings(defaultExportSettings);
+    setPreset(presets[0][0]);
+    setTitle("");
+    setColor("#e6e8e1");
+    setCustomColor(false);
+    setFormat("png");
+    setMessage("");
+  }
+
+  async function run(action: "png" | "svg" | "clipboard") {
+    if (!preview.image) return;
     setBusy(true);
     setMessage("");
     try {
-      if (format === "svg") {
-        download(new Blob([exportSvg(data, title, tickers)], { type: "image/svg+xml" }), "svg");
-      } else if (format === "clipboard") {
+      if (action === "svg") {
+        download(new Blob([preview.svg], { type: "image/svg+xml" }), "svg");
+      } else if (action === "clipboard") {
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
           throw new Error("Dieser Browser unterstützt keine Bilder in der Zwischenablage.");
         }
         await navigator.clipboard.write([new ClipboardItem({
-          "image/png": exportPng(data, title, tickers),
+          "image/png": exportPng(data, imageTitle, tickers, preview.image),
         })]);
         setMessage("Bild kopiert.");
       } else {
-        download(await exportPng(data, title, tickers), "png");
+        download(await exportPng(data, imageTitle, tickers, preview.image), "png");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Export fehlgeschlagen.");
@@ -32,10 +84,68 @@ export function ChartActions({ data, title, tickers }: {
     }
   }
 
-  return <div className="builder-fields" aria-label="Export">
-    <button className="control" disabled={busy} onClick={() => void run("png")}>PNG (2×)</button>
-    <button className="control" disabled={busy} onClick={() => void run("svg")}>SVG</button>
-    <button className="control" disabled={busy} onClick={() => void run("clipboard")}>Bild kopieren</button>
-    {message && <small role="status">{message}</small>}
-  </div>;
+  const size = preview.image ? pngSize(preview.image) : null;
+  return <dialog ref={dialog} onClose={close} className="chart-export-dialog" aria-labelledby="chart-export-title">
+    <header>
+      <h2 id="chart-export-title">Chart exportieren</h2>
+      <button className="control" type="button" aria-label="Export schließen" onClick={() => dialog.current?.close()}>×</button>
+    </header>
+    <div className="chart-export-body">
+      <div className="chart-export-controls">
+        <label className="chart-export-title">Bildtitel
+          <input value={customTitle} placeholder={title} maxLength={140} onChange={event => setTitle(event.target.value)} />
+        </label>
+        <div className="chart-export-row">
+          <label><input type="checkbox" checked={settings.showTitle} onChange={event => update({ showTitle: event.target.checked })} /> Titel zeigen</label>
+          <label><input type="checkbox" checked={settings.showLegend} onChange={event => update({ showLegend: event.target.checked })} /> Legende zeigen</label>
+        </div>
+        <fieldset>
+          <legend>Bildgröße</legend>
+          <div className="segmented">
+            <button type="button" className="control" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>Frei</button>
+            {presets.map(([name, width, height]) => <button key={name} type="button" className="control" aria-pressed={preset === name}
+              onClick={() => { setPreset(name); update({ width, height }); }}>{name}</button>)}
+          </div>
+          <div className="chart-export-row">
+            <label>Breite (px) <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
+              value={settings.width || ""} onChange={event => update({ width: Number(event.target.value) })} /></label>
+            <label>Höhe (px) <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
+              value={settings.height || ""} onChange={event => update({ height: Number(event.target.value) })} /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Auflösung</legend>
+          <div className="chart-export-row">{([1, 2, 3] as const).map(resolution =>
+            <label key={resolution}><input type="radio" name="chart-resolution" value={resolution}
+              checked={settings.resolution === resolution} onChange={() => update({ resolution })} /> {resolution}×</label>,
+          )}</div>
+          {size && <small>PNG {size.width} × {size.height} px</small>}
+        </fieldset>
+        <label className="chart-export-title">Größe der Wertbeschriftung · {settings.labelSize} px
+          <input type="range" min="8" max="16" value={settings.labelSize} aria-label="Größe der Wertbeschriftung"
+            onChange={event => update({ labelSize: Number(event.target.value) })} />
+        </label>
+        <div className="chart-export-row">
+          <label><input type="checkbox" checked={!customColor} onChange={event => setCustomColor(!event.target.checked)} /> Automatische Beschriftungsfarbe</label>
+          <input type="color" aria-label="Farbe der Wertbeschriftung" disabled={!customColor} value={color}
+            onChange={event => setColor(event.target.value)} />
+        </div>
+        <div className="chart-export-row">
+          <button type="button" className="control" onClick={reset} disabled={busy}>Zurücksetzen</button>
+          <button type="button" className="control" onClick={() => void run("clipboard")} disabled={busy || !preview.image}>In Zwischenablage kopieren</button>
+        </div>
+        <div className="chart-export-row">
+          <label>Format <select value={format} onChange={event => setFormat(event.target.value as typeof format)}>
+            <option value="png">PNG</option><option value="svg">SVG</option>
+          </select></label>
+          <button type="button" className="control" onClick={() => void run(format)} disabled={busy || !preview.image}>Exportieren</button>
+        </div>
+        {message && <p role="status">{message}</p>}
+      </div>
+      <div className="chart-export-preview">
+        {preview.svg ? <img alt="Exportvorschau" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />
+          : <p role="status">{preview.error}</p>}
+      </div>
+    </div>
+  </dialog>;
 }
