@@ -110,6 +110,23 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     assert partial.json()["warnings"] == ["Segmente vorübergehend nicht verfügbar."]
     assert {row["kind"] for row in partial.json()["series"]} == {"financial", "kpi", "ratio"}
 
+    async def unavailable(*args):
+        raise RuntimeError("internal detail")
+
+    monkeypatch.setattr("fundterm.api.charts.company_segments", unavailable)
+    monkeypatch.setattr("fundterm.api.charts.chart_ratio_rows", unavailable)
+    monkeypatch.setattr("fundterm.api.charts.stored_kpi_values", unavailable)
+    with TestClient(app, base_url="http://localhost") as client:
+        partial = client.get("/api/company/NVDA/chart-series")
+    assert partial.status_code == 200
+    assert {row["name"] for row in partial.json()["series"]} == {"Umsatz", "Bookings"}
+    assert len(partial.json()["warnings"]) == 3
+    assert "internal detail" not in partial.text
+
+    monkeypatch.setattr("fundterm.api.charts.financial_data", unavailable)
+    with TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as client:
+        assert client.get("/api/company/NVDA/chart-series").status_code == 500
+
 
 def test_templates_survive_restart_and_validate_limits(tmp_path, monkeypatch):
     from fundterm.db.repo import Repository
@@ -222,3 +239,22 @@ def test_segment_blocks_with_the_same_title_remain_separate():
     assert len({row["id"] for row in catalog["series"]}) == 2
     assert len({row["group_key"] for row in catalog["series"]}) == 2
     assert [row["points"]["quarter"][0]["value"] for row in catalog["series"]] == [20, 30]
+
+
+def test_invalid_optional_points_do_not_hide_healthy_rows():
+    from fundterm.services.charts import build_catalog
+
+    catalog = build_catalog(
+        {"ticker": "META"},
+        {"values": []},
+        {"blocks": []},
+        [
+            {"name": "Bad", "period": "invalid", "status": "bestaetigt", "value": 2},
+            {"name": "Good", "period": "2025-03-31", "status": "bestaetigt", "value": 3},
+        ],
+        {},
+    )
+    good = next(row for row in catalog["series"] if row["name"] == "Good")
+    assert good["points"]["quarter"][0]["value"] == 3
+    assert good["unit"] == ""
+    assert len(catalog["warnings"]) == 1

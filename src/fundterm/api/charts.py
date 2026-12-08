@@ -1,11 +1,11 @@
 import asyncio
+from collections.abc import Awaitable
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request
 
 from fundterm.api.company import financial_data, service
 from fundterm.api.kpi import stored_kpi_entries, stored_kpi_values
-from fundterm.providers.sec.client import SecError
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.charts import build_catalog, point
 from fundterm.services.company import CompanyService
@@ -25,24 +25,40 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
     issuer = await provider.company(ticker)
     warnings = []
 
-    async def segment_data() -> dict:
+    async def optional[T](operation: Awaitable[T], fallback: T, warning: str) -> T:
         try:
-            return await company_segments(provider, issuer["ticker"])
-        except SecError:
-            warnings.append("Segmente vorübergehend nicht verfügbar.")
-            return {"blocks": []}
+            return await operation
+        except Exception:
+            warnings.append(warning)
+            return fallback
 
     financials, segments, kpis, entries, (ratios, basis) = await asyncio.gather(
         financial_data(provider, issuer),
-        segment_data(),
-        stored_kpi_values(provider, issuer["cik"]),
-        stored_kpi_entries(provider, issuer["cik"]),
-        chart_ratio_rows(provider, issuer),
+        optional(
+            company_segments(provider, issuer["ticker"]),
+            {"blocks": []},
+            "Segmente vorübergehend nicht verfügbar.",
+        ),
+        optional(
+            stored_kpi_values(provider, issuer["cik"]),
+            [],
+            "KPI-Werte vorübergehend nicht verfügbar.",
+        ),
+        optional(
+            stored_kpi_entries(provider, issuer["cik"]),
+            [],
+            "KPI-Liste vorübergehend nicht verfügbar.",
+        ),
+        optional(
+            chart_ratio_rows(provider, issuer),
+            ({}, {}),
+            "Kennzahlen vorübergehend nicht verfügbar.",
+        ),
     )
     catalog = build_catalog(
         issuer, financials, segments, kpis, ratios, basis=basis, kpi_entries=entries or []
     )
-    return {**catalog, "warnings": warnings}
+    return {**catalog, "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]]))}
 
 
 @router.get("/company/{ticker}/chart-series/daily")

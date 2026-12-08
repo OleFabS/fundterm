@@ -120,3 +120,80 @@ def test_common_size_balance_and_adjacent_quarter_use_the_same_catalog():
     assert current["asset_share"]["value"] == 30
     assert current["asset_share"]["derived"]
     assert current["quarter_growth"]["value"] == 50
+
+
+def test_annual_only_series_and_empty_kpi_keep_their_points():
+    annual = [
+        {**financial("revenue", "2024-12-31", 100), "period": "annual"},
+        {**financial("revenue", "2025-12-31", 120), "period": "annual"},
+    ]
+    catalog = build_catalog(
+        {"ticker": "META"},
+        {"values": annual},
+        {"blocks": []},
+        [],
+        {},
+        kpi_entries=[{"name": "Bookings"}],
+    )
+    revenue, kpi = catalog["series"]
+    points = revenue["points"]["annual"]
+    assert points[1]["conversions"]["growth"]["value"] == 20
+    assert points[1]["conversions"]["quarter_growth"]["value"] is None
+    assert kpi["unit"] == ""
+    assert all(not points for points in kpi["points"].values())
+    assert not catalog.get("warnings")
+
+
+def test_a_failed_conversion_does_not_remove_reported_values_or_other_conversions(monkeypatch):
+    from fundterm.services import chart_conversions
+
+    original = chart_conversions.growth
+
+    def growth(current, prior):
+        if current == 120:
+            raise RuntimeError("internal detail")
+        return original(current, prior)
+
+    monkeypatch.setattr(chart_conversions, "growth", growth)
+    previous, current = "2024-03-31", "2025-03-31"
+    rows = [
+        financial("revenue", previous, 100),
+        financial("revenue", current, 120),
+        financial("gross_profit", previous, 30),
+        financial("gross_profit", current, 60),
+    ]
+    catalog = build_catalog({"ticker": "META"}, {"values": rows}, {"blocks": []}, [], {})
+    revenue, profit = catalog["series"]
+    failed = revenue["points"]["quarter"][1]
+    assert failed["value"] == 120
+    assert failed["conversions"]["growth"]["value"] is None
+    assert failed["conversions"]["margin"]["value"] == 100
+    assert profit["points"]["quarter"][1]["conversions"]["growth"]["value"] == 100
+    assert len(catalog["warnings"]) == 1
+    assert "Umsatz" in catalog["warnings"][0]
+    assert "internal detail" not in catalog["warnings"][0]
+
+
+def test_conversion_setup_failure_keeps_raw_points_and_other_series(monkeypatch):
+    from datetime import date
+
+    from fundterm.services import chart_conversions
+
+    original = chart_conversions._prior
+
+    def lookup(days, end, months=12):
+        if end == date(2025, 6, 30):
+            raise RuntimeError("comparison lookup failed")
+        return original(days, end, months)
+
+    monkeypatch.setattr(chart_conversions, "_prior", lookup)
+    rows = [
+        financial("revenue", "2025-06-30", 120),
+        financial("gross_profit", "2025-03-31", 60),
+    ]
+    catalog = build_catalog({"ticker": "META"}, {"values": rows}, {"blocks": []}, [], {})
+    revenue, profit = catalog["series"]
+    assert revenue["points"]["quarter"][0]["value"] == 120
+    assert revenue["points"]["quarter"][0]["conversions"] == {}
+    assert profit["points"]["quarter"][0]["conversions"]["growth"]["value"] is None
+    assert len(catalog["warnings"]) == 1

@@ -3,7 +3,10 @@
 import json
 from calendar import monthrange
 from collections import Counter, defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
+from math import isfinite
 
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
@@ -33,10 +36,14 @@ FINANCIAL_NAMES = {
 
 
 def point(row: dict, *, source: str = "SEC", **details: object) -> dict:
+    end = date.fromisoformat(row["end"]).isoformat()
+    value = row["value"]
+    if value is not None and (not isinstance(value, (int, float)) or not isfinite(value)):
+        raise ValueError("Ungültiger Reihenwert")
     return {
-        "end": row["end"],
-        "calendar_quarter": quarter_end_of(row["end"]),
-        "value": row["value"],
+        "end": end,
+        "calendar_quarter": quarter_end_of(end),
+        "value": value,
         "derived": row.get("derived", False),
         "confirmed": None,
         "source": row.get("source") or source,
@@ -44,6 +51,16 @@ def point(row: dict, *, source: str = "SEC", **details: object) -> dict:
         "accessions": row.get("accessions", []),
         **details,
     }
+
+
+@contextmanager
+def _optional_values(warnings: list[str], section: str) -> Iterator[None]:
+    try:
+        yield
+    except Exception:
+        warning = f"{section} teilweise nicht verfügbar."
+        if warning not in warnings:
+            warnings.append(warning)
 
 
 def _add(series: dict, cadence: str, row: dict, converted: dict) -> None:
@@ -84,6 +101,7 @@ def build_catalog(
     kpi_entries: list[dict] | None = None,
 ) -> dict:
     catalog: dict[str, dict] = {}
+    warnings: list[str] = []
 
     def series(key: str, kind: str, name: str, unit: str, **details: object) -> dict:
         return catalog.setdefault(
@@ -152,45 +170,48 @@ def build_catalog(
                 ),
             )
 
-    counts = Counter(block["title"] for block in segments["blocks"])
-    for block in segments["blocks"]:
-        group = block["title"]
-        group_key = _identity(
-            *(
-                block.get(field) or ""
-                for field in ("tag", "axis", "fixed_axis", "fixed_member", "title")
+    blocks = segments.get("blocks") or []
+    counts = Counter(block.get("title") for block in blocks if isinstance(block, dict))
+    for block in blocks:
+        with _optional_values(warnings, "Segmente"):
+            group = block["title"]
+            group_key = _identity(
+                *(
+                    block.get(field) or ""
+                    for field in ("tag", "axis", "fixed_axis", "fixed_member", "title")
+                )
             )
-        )
-        for item in [*block["rows"], block["total"]]:
-            total = item is block["total"]
-            for value in item["values"]:
-                unit = value["unit"]
-                parts = ["segment", group, item["label"], unit, "total" if total else "row"]
-                if counts[group] > 1:
-                    parts.append(group_key)
-                key = _identity(*parts)
-                row = series(
-                    key,
-                    "segment",
-                    item["label"],
-                    unit,
-                    group=group,
-                    group_key=group_key,
-                    total=total,
-                )
-                _add(
-                    row,
-                    value["period"],
-                    value,
-                    point(
-                        value,
-                        axis=value.get("axis"),
-                        member=value.get("member"),
-                        fixed_axis=value.get("fixed_axis"),
-                        fixed_member=value.get("fixed_member"),
-                        stack_component=not total and counts_toward_total(item, value),
-                    ),
-                )
+            for item in [*block["rows"], block["total"]]:
+                total = item is block["total"]
+                for value in item["values"]:
+                    with _optional_values(warnings, "Segmente"):
+                        unit = value.get("unit") or ""
+                        parts = ["segment", group, item["label"], unit, "total" if total else "row"]
+                        if counts[group] > 1:
+                            parts.append(group_key)
+                        key = _identity(*parts)
+                        row = series(
+                            key,
+                            "segment",
+                            item["label"],
+                            unit,
+                            group=group,
+                            group_key=group_key,
+                            total=total,
+                        )
+                        _add(
+                            row,
+                            value["period"],
+                            value,
+                            point(
+                                value,
+                                axis=value.get("axis"),
+                                member=value.get("member"),
+                                fixed_axis=value.get("fixed_axis"),
+                                fixed_member=value.get("fixed_member"),
+                                stack_component=not total and counts_toward_total(item, value),
+                            ),
+                        )
 
     filings = {
         filing["accessionNumber"]: filing["reportDate"]
@@ -200,87 +221,97 @@ def build_catalog(
     }
     units_by_kpi: dict[str, set[str]] = defaultdict(set)
     for value in kpis:
-        if value["unit"]:
+        if isinstance(value, dict) and value.get("name") and value.get("unit"):
             units_by_kpi[value["name"]].add(value["unit"])
     for entry in kpi_entries or []:
-        name, unit = entry["name"], entry["unit"]
-        if not units_by_kpi[name] or unit in units_by_kpi[name]:
-            series(_identity("kpi", name, unit), "kpi", name, unit)
-        if unit and not units_by_kpi[name]:
-            units_by_kpi[name].add(unit)
+        with _optional_values(warnings, "KPIs"):
+            name, unit = entry["name"], entry.get("unit") or ""
+            if not units_by_kpi[name] or unit in units_by_kpi[name]:
+                series(_identity("kpi", name, unit), "kpi", name, unit)
+            if unit and not units_by_kpi[name]:
+                units_by_kpi[name].add(unit)
+
     for value in kpis:
-        name, unit = value["name"], value["unit"]
-        if not unit and len(units_by_kpi[name]) == 1:
-            unit = next(iter(units_by_kpi[name]))
-        end, estimated = _kpi_end(value, fiscal, filings, known)
-        row = series(_identity("kpi", name, unit), "kpi", name, unit)
-        status = value["status"]
-        amount = value["value"]
-        raw_percent = value.get("prompt_version") == "kpi-extract-3" and status == "unbestaetigt"
-        if unit == "%" and amount is not None and not raw_percent:
-            amount *= 100
-        _add(
-            row,
-            "quarter",
-            {"end": end},
-            point(
-                {**value, "end": end, "value": amount},
-                confirmed={"bestaetigt": True, "unbestaetigt": False}.get(status),
-                status=status,
-                document=value["document"],
-                document_url=value.get("document_url"),
-                quote=value.get("quote"),
-                estimated_end=estimated,
-                reported_period=value["period"],
-            ),
-        )
+        with _optional_values(warnings, "KPIs"):
+            name, unit = value["name"], value.get("unit") or ""
+            if not unit and len(units_by_kpi[name]) == 1:
+                unit = next(iter(units_by_kpi[name]))
+            end, estimated = _kpi_end(value, fiscal, filings, known)
+            row = series(_identity("kpi", name, unit), "kpi", name, unit)
+            status = value["status"]
+            amount = value["value"]
+            raw_percent = (
+                value.get("prompt_version") == "kpi-extract-3" and status == "unbestaetigt"
+            )
+            if unit == "%" and amount is not None and not raw_percent:
+                amount *= 100
+            _add(
+                row,
+                "quarter",
+                {"end": end},
+                point(
+                    {**value, "end": end, "value": amount},
+                    confirmed={"bestaetigt": True, "unbestaetigt": False}.get(status),
+                    status=status,
+                    document=value.get("document"),
+                    document_url=value.get("document_url"),
+                    quote=value.get("quote"),
+                    estimated_end=estimated,
+                    reported_period=value["period"],
+                ),
+            )
 
     for cadence, rows in ratios.items():
         for item in rows:
-            row = series(
-                f"ratio:{item['key']}",
-                "ratio",
-                item["name"],
-                item["unit"],
-                metric=item["key"],
-                section=item.get("group"),
-                formula=item.get("formula"),
-                observation=item.get("observation", False),
-                daily=item["key"] in VALUATIONS,
-            )
-            for value in item["cells"]:
-                inputs = value.get("inputs", [])
-                sources = dict.fromkeys(part["source"] for part in inputs if part.get("source"))
-                accessions = list(
-                    dict.fromkeys(
-                        acc for part in inputs for acc in part.get("accessions", []) if acc
-                    )
+            with _optional_values(warnings, "Kennzahlen"):
+                row = series(
+                    f"ratio:{item['key']}",
+                    "ratio",
+                    item["name"],
+                    item.get("unit") or "",
+                    metric=item["key"],
+                    section=item.get("group"),
+                    formula=item.get("formula"),
+                    observation=item.get("observation", False),
+                    daily=item["key"] in VALUATIONS,
                 )
-                _add(
-                    row,
-                    cadence,
-                    value,
-                    point(
-                        value,
-                        source=" + ".join(sources),
-                        inputs=inputs,
-                        basis_start=value.get("basis_start"),
-                        basis_end=value.get("basis_end"),
-                        accessions=accessions,
-                    ),
-                )
+                for value in item.get("cells") or []:
+                    with _optional_values(warnings, "Kennzahlen"):
+                        inputs = value.get("inputs", [])
+                        sources = dict.fromkeys(
+                            part["source"] for part in inputs if part.get("source")
+                        )
+                        accessions = list(
+                            dict.fromkeys(
+                                acc for part in inputs for acc in part.get("accessions", []) if acc
+                            )
+                        )
+                        _add(
+                            row,
+                            cadence,
+                            value,
+                            point(
+                                value,
+                                source=" + ".join(sources),
+                                inputs=inputs,
+                                basis_start=value.get("basis_start"),
+                                basis_end=value.get("basis_end"),
+                                accessions=accessions,
+                            ),
+                        )
 
     for row in catalog.values():
         row["points"] = {
             cadence: [item[1] for _, item in sorted(cells.items())]
             for cadence, cells in row["points"].items()
         }
-    add_conversions(list(catalog.values()), basis or {})
+    warnings.extend(add_conversions(list(catalog.values()), basis or {}))
     return {
         "ticker": issuer["ticker"],
         "name": issuer.get("name"),
         "fiscal_year_end": issuer.get("fiscal_year_end"),
         "series": list(catalog.values()),
+        "warnings": list(dict.fromkeys(warnings)),
         "financial_notes": {
             key: financials[key]
             for key in ("stale", "fetched_at", "quarterly_note", "quarterly_stale", "hint")
