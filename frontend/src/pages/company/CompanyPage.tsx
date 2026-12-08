@@ -4,16 +4,14 @@ import { api, ApiError } from "../../api/client";
 import { WatchButton } from "../../components/watchlist/Watchlist";
 import { AnalystsTab } from "./AnalystsTab";
 import { FilingsTab } from "./FilingsTab";
-import { KpiTab } from "./KpiTab";
-import { SegmentTables } from "./SegmentTable";
 import { NewsTab } from "./NewsTab";
 import { PricePanel } from "./PricePanel";
 import { FinancialsTab } from "./FinancialsTab";
 import { OverviewTab } from "./OverviewTab";
-import { RatioOverview, RatiosTab } from "./RatiosTab";
+import { RatioOverview } from "./RatiosTab";
 
 const tabs = [
-  ["overview", "Übersicht"], ["financials", "Financials"], ["ratios", "Kennzahlen"], ["kpis", "Segmente & KPIs"],
+  ["overview", "Übersicht"], ["financials", "Financials"],
   ["analysts", "Analysten"], ["news", "News"], ["filings", "Filings"],
 ] as const;
 
@@ -22,7 +20,7 @@ export function CompanyPage() {
   const canonical = ticker.toUpperCase().replaceAll(".", "-");
   const base = `/company/${encodeURIComponent(canonical)}`;
   if (!tab || canonical !== ticker) return <Navigate to={`${base}/${encodeURIComponent(tab ?? "overview")}`} replace />;
-  if (!tabs.some(([key]) => key === tab)) return <h1>Tab nicht gefunden</h1>;
+  if (tab !== "ratios" && tab !== "kpis" && !tabs.some(([key]) => key === tab)) return <h1>Tab nicht gefunden</h1>;
   return <CompanyView key={canonical} ticker={canonical} tab={tab} base={base} />;
 }
 
@@ -52,20 +50,28 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
       {tabs.map(([key, label]) => <NavLink key={key} to={`${base}/${key}`}>{label}</NavLink>)}
     </nav>
     {tab === "overview" && <><PricePanel ticker={ticker} /><RatioOverview ticker={ticker} /></>}
-    {tab === "ratios" && <RatiosTab ticker={ticker} />}
-    {(tab === "overview" || tab === "financials") && <CompanyFinancials ticker={ticker} overview={tab === "overview"} />}
-    {tab === "overview" && <NewsTab ticker={ticker} preview />}
-    {tab === "kpis" && <>
-      <SegmentTables ticker={ticker} cik={data.cik} />
-      <KpiTab ticker={ticker} />
-    </>}
+    {tab === "overview" && <><CompanyOverview ticker={ticker} /><NewsTab ticker={ticker} preview /></>}
+    {["financials", "ratios", "kpis"].includes(tab) && <CompanyFinancials key={tab} ticker={ticker} cik={data.cik}
+      initial={tab === "ratios" || tab === "kpis" ? tab : "income"} />}
     {tab === "analysts" && <AnalystsTab ticker={ticker} />}
     {tab === "news" && <NewsTab ticker={ticker} />}
     {tab === "filings" && <FilingsTab ticker={ticker} />}
   </>;
 }
 
-function CompanyFinancials({ ticker, overview }: { ticker: string; overview: boolean }) {
+function CompanyOverview({ ticker }: { ticker: string }) {
+  return <FinancialData ticker={ticker} render={data => <OverviewTab data={data} />} />;
+}
+
+function CompanyFinancials({ ticker, cik, initial }: {
+  ticker: string; cik: string; initial: "income" | "ratios" | "kpis";
+}) {
+  return <FinancialData ticker={ticker} render={data => <FinancialsTab data={data} ticker={ticker} cik={cik} initial={initial} />} />;
+}
+
+function FinancialData({ ticker, render }: {
+  ticker: string; render: (data: Awaited<ReturnType<typeof api.financials>>) => React.ReactNode;
+}) {
   const result = useQuery({
     queryKey: ["financials", ticker], queryFn: ({ signal }) => api.financials(ticker, signal),
   });
@@ -76,6 +82,6 @@ function CompanyFinancials({ ticker, overview }: { ticker: string; overview: boo
     {data.stale && <p className="notice" role="status">
       SEC-Daten aus dem Cache · Stand {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
     </p>}
-    {overview ? <OverviewTab data={data} /> : <FinancialsTab data={data} ticker={ticker} />}
+    {render(data)}
   </>;
 }

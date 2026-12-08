@@ -4,10 +4,35 @@ import type { Financials, Statement } from "../../api/client";
 import { FinancialCell } from "./FinancialCell";
 import { financialGrid, metricName, periodLabel, statements } from "./financialData";
 
+import { RatiosTab } from "./RatiosTab";
+import { SegmentTables } from "./SegmentTable";
+import { KpiTab } from "./KpiTab";
+
+const sections = { income: "GuV", balance: "Bilanz", cashflow: "Cashflow", ratios: "Kennzahlen", kpis: "Segmente & KPIs" } as const;
+export type FinancialSection = keyof typeof sections;
+
+export function FinancialsTab({ data, ticker, cik = "", initial = "income" }: {
+  data: Financials; ticker: string; cik?: string; initial?: FinancialSection;
+}) {
+  const [section, setSection] = useState(initial);
+  return <section aria-label="Financials">
+    <div className="segmented" role="tablist" aria-label="Financials-Bereiche">
+      {(Object.keys(sections) as FinancialSection[]).map(item =>
+        <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
+          onClick={() => setSection(item)}>{sections[item]}</button>,
+      )}
+    </div>
+    <div role="tabpanel" aria-label={sections[section]}>
+      {section === "ratios" ? <RatiosTab ticker={ticker} /> : section === "kpis" ? <>
+        <SegmentTables ticker={ticker} cik={cik} /><KpiTab ticker={ticker} />
+      </> : <StatementTable data={data} ticker={ticker} statement={section} />}
+    </div>
+  </section>;
+}
+
 const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
 
-export function FinancialsTab({ data, ticker }: { data: Financials; ticker: string }) {
-  const [statement, setStatement] = useState<Statement>("income");
+function StatementTable({ data, ticker, statement }: { data: Financials; ticker: string; statement: Statement }) {
   const [cadence, setCadence] = useState<"annual" | "quarter">("annual");
   const [selected, setSelected] = useState("");
   const grid = useMemo(() => financialGrid(data.values, statement, cadence, data.ltm), [data.values, data.ltm, statement, cadence]);
@@ -20,12 +45,6 @@ export function FinancialsTab({ data, ticker }: { data: Financials; ticker: stri
 
   return <section className="financials" aria-label="Financials">
     <div className="financial-toolbar">
-      <div className="segmented" role="group" aria-label="Abschluss">
-        {(Object.keys(statements) as Statement[]).map(item =>
-          <button type="button" className="control" key={item} aria-pressed={statement === item}
-            onClick={() => setStatement(item)}>{statements[item]}</button>,
-        )}
-      </div>
       <div className="segmented" role="group" aria-label="Zeitraum">
         <button type="button" className="control" aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>Jährlich</button>
         <button type="button" className="control" aria-pressed={cadence === "quarter"} onClick={() => setCadence("quarter")}>Quartalsweise</button>
