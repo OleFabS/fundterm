@@ -242,6 +242,12 @@ def test_proposal_removes_periods_values_and_notes_before_deduplicating():
                     Entry(name="Take rate: 3.5%", unit="%"),
                     Entry(name="Trips, approximately 42 million", unit="Anzahl"),
                     Entry(name="Credit portfolio as of 2026-09-30", unit="USD"),
+                    Entry(name="Number of items sold (Q3'26)", unit="Anzahl"),
+                    Entry(name="NUMBER OF ITEMS SOLD", unit="USD"),
+                    Entry(name="Depreciation and amortization (duplicate check)", unit="USD"),
+                    Entry(name="Credit card share of credit portfolio (approx. 28%)", unit="%"),
+                    Entry(name="15-90 day NPL ratio: portfolio (FY 2026)", unit="%"),
+                    Entry(name="Share of the total (YoY; Q3'26; FX-neutral).", unit="%"),
                 ]
             )
 
@@ -257,6 +263,11 @@ def test_proposal_removes_periods_values_and_notes_before_deduplicating():
         ("Gross merchandise volume (GMV)", "USD"),
         ("Take rate", "%"),
         ("Trips", "Anzahl"),
+        ("Number of items sold", "Anzahl"),
+        ("Depreciation and amortization", "USD"),
+        ("Credit card share of credit portfolio", "%"),
+        ("15-90 day NPL ratio: portfolio", "%"),
+        ("Share of the total (YoY; FX-neutral).", "%"),
     ]
 
 

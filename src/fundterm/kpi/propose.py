@@ -146,7 +146,7 @@ APPROXIMATION = r"(?:approx\.?|approximately|around|about|~|≈)\s*"
 NOTE = r"(?:duplicate\s+check|check\s+(?:for\s+)?duplicates?)"
 DATED = rf"(?:(?:as\s+of|for|at)\s+)?(?:{PERIOD})"
 NAME_DETAIL = rf"{DATED}|(?:{APPROXIMATION})?{VALUE}|{NOTE}"
-PARENTHESIS = re.compile(r"\(([^()]*)\)")
+PARENTHESIS = re.compile(r"\s*\(([^()]*)\)")
 DETAIL = re.compile(NAME_DETAIL, re.IGNORECASE)
 DETAIL_SUFFIX = re.compile(
     rf"(?:\s*[,;:=–—]\s*|\s+-\s+)(?:{NAME_DETAIL})$"
@@ -158,15 +158,24 @@ DETAIL_SUFFIX = re.compile(
 def _clean_name(name: str) -> str:
     def clean_parenthesis(match: re.Match[str]) -> str:
         # Keep qualifiers such as abbreviations, regions and growth types.
-        parts = re.split(r"\s*;\s*|,\s+(?!\d)", match[1])
-        parts = [part.strip() for part in parts if not DETAIL.fullmatch(part.strip())]
-        return f"({', '.join(parts)})" if parts else ""
+        parts = re.split(r"(\s*;\s*|,\s+(?![\s\d]))", match[1])
+        retained: list[str] = []
+        for index in range(0, len(parts), 2):
+            part = parts[index]
+            if DETAIL.fullmatch(part.strip()):
+                continue
+            if retained:
+                retained.append(parts[index - 1])
+            retained.append(part)
+        if not retained:
+            return ""
+        prefix = match[0][: match.start(1) - match.start()]
+        return prefix + "".join(retained) + ")"
 
-    name = " ".join(name.split())
-    name = PARENTHESIS.sub(clean_parenthesis, name).strip(" ,;:=–—")
-    while (cleaned := DETAIL_SUFFIX.sub("", name).rstrip(" ,;:=–—")) != name:
+    name = PARENTHESIS.sub(clean_parenthesis, name).strip()
+    while (cleaned := DETAIL_SUFFIX.sub("", name).rstrip()) != name:
         name = cleaned
-    return " ".join(name.split())
+    return name
 
 
 def normalize_unit(unit: str) -> str | None:
@@ -337,7 +346,8 @@ async def propose(
                 continue
             cleaned = Entry(name=clean_name, unit=unit)
             if eligible(cleaned):
-                entries_by_name.setdefault(clean_name.casefold(), cleaned)
+                key = " ".join(clean_name.casefold().split())
+                entries_by_name.setdefault(key, cleaned)
         entries = list(entries_by_name.values())
         if not entries:
             return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
