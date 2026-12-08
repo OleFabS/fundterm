@@ -56,7 +56,7 @@ async def kpi_view(ticker: str, request: Request) -> dict:
     company = service(request)
     issuer = await company.company(ticker)
     cik = issuer["cik"]
-    stored = await _read(company, cik)
+    stored = await stored_kpi_values(company, cik)
     job = kpi_service(request).jobs.get(ticker)
     settings = request.app.state.config.read_llm()
     reason = unavailable_reason(settings)
@@ -71,7 +71,7 @@ async def kpi_view(ticker: str, request: Request) -> dict:
     }
 
 
-async def _read(company: CompanyService, cik: str) -> list[dict]:
+async def stored_kpi_values(company: CompanyService, cik: str) -> list[dict]:
     values = await asyncio.to_thread(company.repo.kpi_values, cik)
     return [value for value in values if value["prompt_version"] == JOB_PROMPT_VERSION]
 

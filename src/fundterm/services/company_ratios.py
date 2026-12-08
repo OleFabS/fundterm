@@ -154,3 +154,28 @@ async def daily_ratios(service: CompanyService, ticker: str, key: str, start: da
         ]
 
     return {"points": await asyncio.to_thread(series)}
+
+
+async def chart_ratio_rows(service: CompanyService, company: dict) -> dict[str, list[dict]]:
+    valuation, snapshots = await asyncio.gather(
+        valuation_for(service, company),
+        company_consensus(service, company["ticker"]),
+    )
+    today = service.today().isoformat()
+    periods = reporting_periods(valuation, today)
+
+    def build() -> dict[str, list[dict]]:
+        forward = forward_series(valuation, snapshots)
+        cadences: tuple[Cadence, ...] = ("annual", "quarter", "ltm")
+        return {
+            cadence: [
+                *ratio_rows(periods, valuation, cadence, period_columns(periods, cadence, today)),
+                *(
+                    {**definition(ratio), "cells": forward[ratio.key], "observation": True}
+                    for ratio in FORWARD_CATALOG
+                ),
+            ]
+            for cadence in cadences
+        }
+
+    return await asyncio.to_thread(build)

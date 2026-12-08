@@ -51,11 +51,14 @@ async def company(ticker: str, request: Request) -> dict:
 
 @router.get("/company/{ticker}/financials")
 async def company_financials(ticker: str, request: Request) -> dict:
-    result = await service(request).company(ticker)
+    provider = service(request)
+    return await financial_data(provider, await provider.company(ticker))
+
+
+async def financial_data(provider: CompanyService, result: dict) -> dict:
     sec = result["financials"]
     if not result["foreign_issuer"]:
         return {**sec, **freshness(result)}
-    provider = service(request)
 
     async def fetch() -> dict:
         return {"values": await provider.quarterly.quarterly(result["ticker"])}

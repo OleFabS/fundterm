@@ -1,0 +1,187 @@
+"""Adapt reported series to the chart API without calculating the source figures."""
+
+import json
+from calendar import monthrange
+from datetime import date
+
+from fundterm.kpi.documents import quarter_end_of
+from fundterm.services.segments import _counts_toward_total
+
+CADENCES = ("annual", "quarter", "ltm")
+FINANCIAL_NAMES = {
+    "revenue": "Umsatz",
+    "cost_of_revenue": "Umsatzkosten",
+    "gross_profit": "Bruttoergebnis",
+    "operating_income": "Betriebsergebnis",
+    "net_income": "Nettoergebnis",
+    "eps_basic": "Ergebnis je Aktie (unverwässert)",
+    "eps_diluted": "Ergebnis je Aktie (verwässert)",
+    "assets": "Vermögen",
+    "current_assets": "Kurzfristiges Vermögen",
+    "liabilities": "Verbindlichkeiten",
+    "current_liabilities": "Kurzfristige Verbindlichkeiten",
+    "equity": "Eigenkapital",
+    "cash": "Zahlungsmittel",
+    "operating_cash_flow": "Operativer Cashflow",
+    "investing_cash_flow": "Investitions-Cashflow",
+    "financing_cash_flow": "Finanzierungs-Cashflow",
+    "capital_expenditure": "Investitionsausgaben",
+}
+
+
+def point(row: dict, *, source: str = "SEC", **details: object) -> dict:
+    return {
+        "end": row["end"],
+        "calendar_quarter": quarter_end_of(row["end"]),
+        "value": row["value"],
+        "derived": row.get("derived", False),
+        "confirmed": None,
+        "source": row.get("source") or source,
+        "reason": row.get("reason"),
+        "accessions": row.get("accessions", []),
+        **details,
+    }
+
+
+def _add(series: dict, cadence: str, row: dict, converted: dict) -> None:
+    cells = series["points"][cadence]
+    previous = cells.get(row["end"])
+    rank = (not converted["derived"], row.get("filed") or "")
+    if previous is None or rank > previous[0]:
+        cells[row["end"]] = rank, converted
+
+
+def _identity(*parts: str) -> str:
+    return json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+
+
+def _kpi_end(
+    row: dict, fiscal: dict[str, str], filings: dict[str, str], known: dict[str, str]
+) -> tuple[str, bool]:
+    period = row["period"]
+    if "-Q" not in period:
+        return period, False
+    if end := fiscal.get(period) or filings.get(row["document"]) or known.get(period):
+        return end, False
+    year, quarter = period.split("-Q")
+    month = int(quarter) * 3
+    return date(int(year), month, monthrange(int(year), month)[1]).isoformat(), True
+
+
+def build_catalog(
+    issuer: dict, financials: dict, segments: dict, kpis: list[dict], ratios: dict
+) -> dict:
+    catalog: dict[str, dict] = {}
+
+    def series(key: str, kind: str, name: str, unit: str, **details: object) -> dict:
+        return catalog.setdefault(
+            key,
+            {
+                "id": key,
+                "kind": kind,
+                "name": name,
+                "unit": unit,
+                "points": {cadence: {} for cadence in CADENCES},
+                **details,
+            },
+        )
+
+    financial_rows = financials["values"]
+    fiscal: dict[str, str] = {}
+    known: dict[str, str] = {}
+    for value in [*financial_rows, *(financials.get("ltm") or {}).get("values", [])]:
+        metric, unit, period = value["metric"], value["unit"], value["period"]
+        if period == "quarter":
+            known[quarter_end_of(value["end"])] = value["end"]
+            if value.get("fiscal_year") and value.get("fiscal_quarter"):
+                fiscal[f"{value['fiscal_year']}-Q{value['fiscal_quarter']}"] = value["end"]
+        row = series(
+            f"financial:{metric}:{unit}",
+            "financial",
+            FINANCIAL_NAMES.get(metric, metric),
+            unit,
+            metric=metric,
+        )
+        if period == "instant":
+            _add(row, "quarter", value, point(value))
+            if value["end"] == value.get("fiscal_year_end"):
+                _add(row, "annual", value, point(value))
+        elif period in CADENCES:
+            _add(row, period, value, point(value))
+
+    for block in segments["blocks"]:
+        group = block["title"]
+        for item in [*block["rows"], block["total"]]:
+            total = item is block["total"]
+            for value in item["values"]:
+                unit = value["unit"]
+                key = _identity("segment", group, item["label"], unit, "total" if total else "row")
+                row = series(
+                    key,
+                    "segment",
+                    item["label"],
+                    unit,
+                    group=group,
+                    total=total,
+                )
+                _add(
+                    row,
+                    value["period"],
+                    value,
+                    point(
+                        value,
+                        stack_component=not total and _counts_toward_total(item, value),
+                    ),
+                )
+
+    filings = {
+        filing["accessionNumber"]: filing["reportDate"]
+        for filing in issuer.get("filings", [])
+        if filing.get("reportDate")
+        and filing.get("form", "").removesuffix("/A") in {"10-K", "10-Q", "20-F", "40-F"}
+    }
+    for value in kpis:
+        name, unit = value["name"], value["unit"]
+        end, estimated = _kpi_end(value, fiscal, filings, known)
+        row = series(_identity("kpi", name, unit), "kpi", name, unit)
+        status = value["status"]
+        _add(
+            row,
+            "quarter",
+            {"end": end},
+            point(
+                {**value, "end": end},
+                confirmed={"bestaetigt": True, "unbestaetigt": False}.get(status),
+                status=status,
+                document=value["document"],
+                quote=value.get("quote"),
+                estimated_end=estimated,
+            ),
+        )
+
+    for cadence, rows in ratios.items():
+        for item in rows:
+            row = series(
+                f"ratio:{item['key']}",
+                "ratio",
+                item["name"],
+                item["unit"],
+                metric=item["key"],
+                observation=item.get("observation", False),
+            )
+            for value in item["cells"]:
+                sources = dict.fromkeys(
+                    part["source"] for part in value.get("inputs", []) if part.get("source")
+                )
+                _add(row, cadence, value, point(value, source=" + ".join(sources)))
+
+    for row in catalog.values():
+        row["points"] = {
+            cadence: [item[1] for _, item in sorted(cells.items())]
+            for cadence, cells in row["points"].items()
+        }
+    return {
+        "ticker": issuer["ticker"],
+        "fiscal_year_end": issuer.get("fiscal_year_end"),
+        "series": list(catalog.values()),
+    }
