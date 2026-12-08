@@ -1405,6 +1405,41 @@ def test_flat_quarter_rejects_another_combined_column(column):
 
 
 @pytest.mark.parametrize(
+    ("name", "unit", "figures"),
+    [
+        ("Unique active buyers", "Anzahl", (117, 90, 89, 71)),
+        ("Number of items sold", "Anzahl", (1517, 1042, 795, 550)),
+        ("Acquiring total payment volume", "USD", (120072, 84682, 64079, 44365)),
+        ("Total payment transactions", "Anzahl", (9821, 6951, 5181, 3607)),
+    ],
+)
+def test_flat_quarter_accepts_duration_and_year_separated_by_pipe(name, unit, figures):
+    source = document("k10_meli_2026_q2_operating_metrics_ex991.html")
+    kwargs = dict(
+        kpi_name=name, row_label=name, unit=unit, period="2026-Q2", period_end="2026-06-30"
+    )
+    column = "Three Months Ended June 30 | 2026"
+    evidence = verify(source, column=column, value=figures[2] * 1_000_000, **kwargs)
+    assert evidence.status == CONFIRMED, evidence.reason
+    expected_quote = f"{name} " + " ".join(f"{figure:,}" for figure in figures)
+    assert source.text[evidence.quote_start : evidence.quote_end] == expected_quote
+    for wrong in (figures[0], figures[1], figures[3]):
+        assert (
+            verify(source, column=column, value=wrong * 1_000_000, **kwargs).status == UNCONFIRMED
+        )
+    for wrong_column in (
+        "Six Months Ended June 30 | 2026",
+        "Three Months Ended September 30 | 2026",
+        "Three Months Ended June 30 | 2025",
+        "Worldwide | 2026",
+        "United States | 2026",
+        "Fintech | 2026",
+    ):
+        wrong = verify(source, column=wrong_column, value=figures[2] * 1_000_000, **kwargs)
+        assert wrong.status == UNCONFIRMED
+
+
+@pytest.mark.parametrize(
     ("name", "value", "status"),
     [
         ("GMV growth (YoY, USD)", 38, CONFIRMED),

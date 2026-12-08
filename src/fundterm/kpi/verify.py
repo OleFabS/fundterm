@@ -69,7 +69,8 @@ PERIOD = re.compile(r"(?P<year>\d{4})-Q(?P<quarter>[1-4])")
 # when the top-left cell is empty and therefore dropped while reading.
 VALUE_COLUMN = PERIOD_LABEL
 COMBINED_QUARTER_COLUMN = re.compile(
-    rf"(?P<duration>{QUARTER_DURATION.pattern}\s+{PERIOD_END.pattern},?)\s+"
+    rf"(?P<duration>{QUARTER_DURATION.pattern}\s+{PERIOD_END.pattern})"
+    r"(?:\s*\|\s*|\s+)"
     rf"(?P<year>{YEAR.pattern})",
     re.IGNORECASE,
 )
@@ -363,17 +364,14 @@ def _column_matches(
         return "" if weekly else "Der Wert steht nicht in der angeforderten Quartalsspalte."
 
     wanted = normalize_whitespace(column).casefold()
-    region, separator, label_text = wanted.partition(" | ")
-    if separator:
-        wanted = label_text
-        if region != "worldwide" or not YEAR.fullmatch(wanted):
-            return "Der regionale Spaltenkopf nennt keine weltweite Jahresspalte."
-    else:
-        region = ""
+    region = ""
     duration_label = ""
-    if not region and (combined := COMBINED_QUARTER_COLUMN.fullmatch(wanted)):
+    if combined := COMBINED_QUARTER_COLUMN.fullmatch(wanted):
         duration_label = combined["duration"].rstrip(",")
         wanted = combined["year"]
+    elif wanted.startswith("worldwide | ") and YEAR.fullmatch(wanted.removeprefix("worldwide | ")):
+        # quarterly_year_end checks that the filing places this year under Worldwide.
+        region, _, wanted = wanted.partition(" | ")
     if re.fullmatch(r"fy\s*\d{2,4}", wanted):
         return "Der Spaltenkopf bezeichnet ein Geschäftsjahr."
     if "forecast" in wanted or (
