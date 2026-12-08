@@ -15,7 +15,16 @@ export const kinds: Record<ChartSeries["kind"], string> = {
   financial: "Financials", segment: "Segmente", kpi: "KPIs", ratio: "Kennzahlen",
 };
 
-export type Selection = { id: string; label?: string; style: "line" | "bar"; transform: ChartTransform; stack: boolean };
+export type SeriesStyle = "line" | "bar" | "stack";
+export type CompanySeriesOptions = Partial<Omit<SeriesDisplay, "color">> & { style?: SeriesStyle; removed?: boolean };
+export type Selection = {
+  id: string;
+  label?: string;
+  style: "line" | "bar";
+  transform: ChartTransform;
+  stack: boolean;
+  companies?: Record<string, CompanySeriesOptions>;
+};
 export type ChartSetup = {
   tickers: string[];
   selections: Selection[];
@@ -92,6 +101,7 @@ export type ChartLine = {
   observation?: boolean;
   display?: SeriesDisplay;
   selectionId?: string;
+  ticker?: string;
   scale?: string;
 };
 
@@ -144,6 +154,8 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
   for (const selection of setup.selections) {
     const original = catalogs.map(catalog => matchingSeries(catalog, selection.id)).find(Boolean);
     for (const catalog of catalogs) {
+      const companyOptions = selection.companies?.[catalog.ticker];
+      if (companyOptions?.removed) continue;
       const row = matchingSeries(catalog, selection.id);
       if (!row) {
         missing.push(`${catalog.ticker} · ${original ? label(original) : selection.label || selectionName(selection.id)}`);
@@ -158,13 +170,16 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
       const points = available.filter(point =>
         (!setup.start || point.end >= setup.start) && (!setup.end || point.end <= setup.end),
       );
-      const stack = selection.stack && selection.style === "bar" && row.kind === "segment" && !row.total
-        ? JSON.stringify([catalog.ticker, row.group, unit, selection.transform]) : undefined;
+      const style = companyOptions?.style ?? selection.style;
+      const segmentStack = row.kind === "segment" && !row.total;
+      const autoStack = !companyOptions?.style && selection.stack && style === "bar" && segmentStack;
+      const stack = autoStack || style === "stack"
+        ? JSON.stringify([catalog.ticker, segmentStack ? row.group_key ?? row.group : "", unit, selection.transform]) : undefined;
       const byDate = new Map<string, PlottedPoint>();
       for (const point of points) {
         const date = slot(point, setup.cadence, compare);
         dates.add(date);
-        if (stack && !point.stack_component) continue;
+        if (autoStack && !point.stack_component) continue;
         const cell = selection.transform === "value" ? point : point.conversions[selection.transform];
         if (!cell) continue;
         // An observed series can have several intraperiod samples. Use the latest usable one.
@@ -179,15 +194,10 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
         const reasons = [...new Set([...byDate.values()].map(point => point.reason).filter(Boolean))];
         unavailable.push(`${name} (${reasons.join(" · ") || "keine Werte im Zeitraum"})`);
       }
-      if (!units.includes(unit)) {
-        if (units.length === 2) {
-          skipped.push(`${name} (mehr als zwei Einheiten ausgewählt)`);
-          continue;
-        }
-        units.push(unit);
-      }
+      if (!units.includes(unit)) units.push(unit);
       pending.push({
-        id: JSON.stringify([catalog.ticker, selection.id]), name, unit, style: selection.style,
+        id: JSON.stringify([catalog.ticker, selection.id]), name, unit,
+        selectionId: selection.id, ticker: catalog.ticker, style: style === "line" ? "line" : "bar",
         stack, observation: row.observation, byDate,
       });
     }

@@ -1,7 +1,6 @@
 import type { ChartSeries } from "../../api/client";
 import { defaultDisplay, seriesColor } from "../charts/seriesDisplay";
-import type { SeriesStyle } from "../charts/ChartLegend";
-import type { ChartData, ChartLine, SeriesDisplay } from "../../pages/charts/chartData";
+import type { ChartData, ChartLine, SeriesDisplay, SeriesStyle } from "../../pages/charts/chartData";
 import { periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
 export type FinancialSelection = SeriesDisplay & { id: string; style: SeriesStyle };
@@ -31,7 +30,7 @@ export function financialChart(
       unit,
       scale: cells[0]?.scale,
       style: selection.style === "line" ? "line" : "bar",
-      stack: selection.style === "stack" ? JSON.stringify([row.kind === "segment" && !row.total ? row.group : "", unit]) : undefined,
+      stack: selection.style === "stack" ? JSON.stringify([row.kind === "segment" && !row.total ? row.group_key ?? row.group : "", unit]) : undefined,
       display: selection,
       points: cells.map(cell => cell.point && cell.provenance && { ...cell.point, ...cell.provenance, value: cell.value }),
     }];

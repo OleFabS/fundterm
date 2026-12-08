@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import { api, type ChartCatalog, type ChartSeries, type ChartTransform } from "../../api/client";
 import {
   addSelection, cadences, chartData, dailyKey, kinds, label, MAX_COMPANIES, MAX_LINES,
-  matchingSeries, searchSeries, selectionName, tickerInput, transforms, validTicker, type ChartCadence, type ChartSetup, type Selection,
+  matchingSeries, searchSeries, selectionName, tickerInput, transforms, validTicker, type ChartCadence, type ChartSetup, type Selection, type CompanySeriesOptions, type ChartLine,
 } from "./chartData";
-import { ChartActions } from "./ChartActions";
+import { ChartWorkspace } from "../../components/charts/ChartWorkspace";
+import { defaultDisplay, seriesColor } from "../../components/charts/seriesDisplay";
 import { TemplateControls } from "./TemplateControls";
-import { ChartPreview } from "./ChartPreview";
 
 function initial(params: URLSearchParams): ChartSetup {
   const ticker = tickerInput(params.get("ticker") ?? "");
@@ -49,6 +49,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   const matches = searchSeries(selectedCatalog?.series ?? [], search);
   const dailyRows = setup.cadence === "daily" ? catalogs.flatMap(catalog =>
     setup.selections.flatMap(selection => {
+      if (selection.companies?.[catalog.ticker]?.removed) return [];
       const row = matchingSeries(catalog, selection.id);
       return row?.daily ? [{ ticker: catalog.ticker, row }] : [];
     }),
@@ -61,11 +62,23 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     })),
   });
   const plotted = useMemo(() => chartData(setup, catalogs), [setup, catalogs]);
-  const chart = setup.cadence === "daily" ? chartData(setup, catalogs, Object.fromEntries(
+  const comparison = setup.cadence === "daily" ? chartData(setup, catalogs, Object.fromEntries(
     dailyRows.map(({ ticker, row }, index) => [dailyKey(ticker, row), dailyQueries[index].data?.points ?? []]),
   )) : plotted;
-  const singleLine = setup.selections.length === 1 ? chart.lines[0] : undefined;
-  const chartTitle = setup.title.trim() || singleLine?.name.split(" · ").slice(1).join(" · ") || "Chart";
+  const chart = {
+    ...comparison,
+    display: { cadence: setup.cadence, decimals: 2 },
+    lines: comparison.lines.map(line => {
+      const slot = setup.selections.findIndex(item => item.id === line.selectionId);
+      const company = setup.tickers.indexOf(line.ticker ?? "");
+      const options = setup.selections[slot]?.companies?.[line.ticker ?? ""];
+      return { ...line, display: { ...defaultDisplay(seriesColor(slot * MAX_COMPANIES + company)), ...options } };
+    }),
+  };
+  const chartTitle = setup.title.trim() || setup.tickers.map(symbol => {
+    const name = catalogs.find(catalog => catalog.ticker === symbol)?.name;
+    return name ? `${name} (${symbol})` : symbol;
+  }).join(" · ");
   const namedSetup = {
     ...setup,
     selections: setup.selections.map(item => {
@@ -83,13 +96,30 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   }
 
   function addSeries(row: ChartSeries) {
-    setSetup(previous => ({ ...previous, selections: addSelection(previous.selections, row.id) }));
+    setSetup(previous => {
+      const existing = previous.selections.find(item => item.id === row.id);
+      if (existing) return {
+        ...previous,
+        selections: previous.selections.map(item => item !== existing ? item : {
+          ...item,
+          companies: Object.fromEntries(Object.entries(item.companies ?? {}).map(([symbol, options]) =>
+            [symbol, { ...options, removed: false }],
+          )),
+        }),
+      };
+      return {
+        ...previous,
+        selections: addSelection(previous.selections, row.id).map(item =>
+          item.id === row.id ? { ...item, style: "bar" } : item,
+        ),
+      };
+    });
   }
 
   function addStack(group: string, unit: string) {
     if (!selectedCatalog || setup.cadence === "daily") return;
     const cadence = setup.cadence;
-    const rows = selectedCatalog.series.filter(row => row.group === group && row.unit === unit &&
+    const rows = selectedCatalog.series.filter(row => (row.group_key ?? row.group) === group && row.unit === unit &&
       row.points[cadence].some(point => point.stack_component && point.value != null));
     const additions = rows.filter(row => !setup.selections.some(selection => selection.id === row.id));
     const remaining = MAX_LINES - setup.selections.length;
@@ -102,7 +132,12 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       return {
         ...previous,
         selections: selections.map(item => ids.has(item.id)
-          ? { ...item, style: "bar", stack: true, transform: "value" } : item),
+          ? {
+            ...item, style: "bar", stack: true, transform: "value",
+            companies: item.companies && Object.fromEntries(Object.entries(item.companies).map(([ticker, options]) =>
+              [ticker, { ...options, style: undefined, removed: false }],
+            )),
+          } : item),
       };
     });
   }
@@ -114,11 +149,38 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     }));
   }
 
+  function removeCompany(symbol: string) {
+    setSetup(previous => ({
+      ...previous,
+      tickers: previous.tickers.filter(item => item !== symbol),
+      selections: previous.selections.map(item => ({
+        ...item,
+        companies: item.companies && Object.fromEntries(Object.entries(item.companies).filter(([ticker]) => ticker !== symbol)),
+      })),
+    }));
+  }
+
+  function updateLine(line: ChartLine, patch: CompanySeriesOptions) {
+    const symbol = line.ticker;
+    if (!symbol) return;
+    setSetup(previous => ({
+      ...previous,
+      selections: previous.selections.flatMap(item => {
+        if (item.id !== line.selectionId) return [item];
+        const companies = { ...item.companies, [symbol]: { ...item.companies?.[symbol], ...patch } };
+        return previous.tickers.every(ticker => companies[ticker]?.removed) ? [] : [{ ...item, companies }];
+      }),
+    }));
+  }
+
   const stacks = [...new Map(matches.filter(row => setup.cadence !== "daily" && row.group && !row.total)
-    .map(row => [JSON.stringify([row.group, row.unit]), row])).values()];
+    .map(row => [JSON.stringify([row.group_key ?? row.group, row.unit]), row])).values()];
 
   return <section className="chart-builder" aria-label="Chart-Builder">
-    <h1>Charts</h1>
+    <h1>Firmenvergleich</h1>
+    {setup.tickers.length > 1 && chart.lines.length > 0 && <ChartWorkspace data={chart} title={chartTitle}
+      tickers={setup.tickers} change={updateLine} remove={line => updateLine(line, { removed: true })}
+      clear={() => setSetup(previous => ({ ...previous, selections: [] }))} />}
     <div className="builder-controls">
       <form className="builder-fields" onSubmit={addCompany}>
         <label>Ticker <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder="z. B. NFLX" maxLength={16} /></label>
@@ -126,15 +188,14 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       </form>
       {setup.tickers.length > 0 && <ul className="builder-companies" aria-label="Firmen">
         {setup.tickers.map((symbol, index) => <li key={symbol}>
-          {symbol} <button type="button" className="control" aria-label={`${symbol} entfernen`} onClick={() =>
-            setSetup(previous => ({ ...previous, tickers: previous.tickers.filter(item => item !== symbol) }))
-          }>×</button>
+          {symbol} <button type="button" className="control" aria-label={`${symbol} entfernen`} onClick={() => removeCompany(symbol)}>×</button>
           {queries[index].isPending && <small role="status">Reihen werden geladen …</small>}
           {queries[index].isError && <small role="alert">{queries[index].error?.message}{" "}
             <button type="button" className="control" onClick={() => void queries[index].refetch()}>Erneut versuchen</button>
           </small>}
         </li>)}
       </ul>}
+      {setup.tickers.length < 2 && <p className="notice">Füge mindestens zwei Firmen zum Vergleich hinzu.</p>}
       <div className="builder-fields">
         <label>Titel <input value={setup.title} onChange={event => setSetup({ ...setup, title: event.target.value })} maxLength={100} /></label>
         <label>Zeitraum <select value={setup.cadence} onChange={event => setSetup({ ...setup, cadence: event.target.value as ChartCadence })}>
@@ -154,12 +215,16 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       <p className="notice">{setup.selections.length} / {MAX_LINES} Reihen</p>
       {stacks.length > 0 && <div className="builder-fields">
         {stacks.map(row => <button key={row.id} type="button" className="control" disabled={setup.selections.length >= MAX_LINES}
-          onClick={() => addStack(row.group!, row.unit)}>{row.group} ({row.unit}) stapeln</button>)}
+          onClick={() => addStack(row.group_key ?? row.group!, row.unit)}>{row.group} ({row.unit}) stapeln</button>)}
       </div>}
       <ul className="builder-results" aria-label="Verfügbare Reihen">
-        {matches.map(row => <li key={row.id}><button className="control" type="button"
-          disabled={setup.selections.length >= MAX_LINES || setup.selections.some(item => item.id === row.id)}
-          onClick={() => addSeries(row)}>{label(row)} <small>{row.unit} · {kinds[row.kind]}</small></button></li>)}
+        {matches.map(row => {
+          const selected = setup.selections.find(item => item.id === row.id);
+          const canRestore = selected && Object.values(selected.companies ?? {}).some(options => options.removed);
+          return <li key={row.id}><button className="control" type="button"
+            disabled={selected ? !canRestore : setup.selections.length >= MAX_LINES}
+            onClick={() => addSeries(row)}>{label(row)} <small>{row.unit} · {kinds[row.kind]}</small></button></li>;
+        })}
       </ul>
       {stackNotice && <p role="status" className="notice">{stackNotice}</p>}
       {matches.length === 0 && <p className="notice">Keine passenden Reihen.</p>}
@@ -170,15 +235,9 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
         const name = row ? label(row) : item.label ?? selectionName(item.id);
         return <li key={item.id} className="builder-fields">
           <span>{name}</span>
-          <label>Darstellung <select aria-label={`Darstellung für ${name}`} value={item.style} onChange={event => update(item.id, { style: event.target.value as Selection["style"] })}>
-            <option value="line">Linie</option><option value="bar">Balken</option>
-          </select></label>
           <label>Umrechnung <select aria-label={`Umrechnung für ${name}`} value={item.transform} onChange={event => update(item.id, { transform: event.target.value as ChartTransform })}>
             {Object.entries(transforms).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
-          {row?.kind === "segment" && !row.total && item.style === "bar" && <label>
-            <input type="checkbox" checked={item.stack} onChange={event => update(item.id, { stack: event.target.checked })} /> Stapeln
-          </label>}
           <button type="button" className="control" aria-label={`${name} entfernen`} onClick={() =>
             setSetup(previous => ({ ...previous, selections: previous.selections.filter(option => option.id !== item.id) }))
           }>×</button>
@@ -192,10 +251,6 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     {dailyQueries.some(query => query.isPending) && <p role="status">Tageswerte werden geladen …</p>}
     {dailyQueries.map((query, index) => query.isError && <p role="alert" key={dailyKey(dailyRows[index].ticker, dailyRows[index].row)}>{query.error.message}</p>)}
     {[...chart.missing, ...chart.skipped, ...chart.unavailable].map((message, index) => <p role="status" className="notice" key={index}>{message}</p>)}
-    {chart.lines.length > 0 && <>
-      <ChartActions data={chart} title={chartTitle} tickers={setup.tickers} />
-      <ChartPreview data={chart} title={chartTitle} />
-    </>}
     <TemplateControls setup={namedSetup} apply={template => { setSetup(template); setStackNotice(""); }} />
   </section>;
 }

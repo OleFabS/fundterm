@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
 import { ratioProvenance } from "../../pages/company/RatiosTab";
+import { STATUS_LABEL } from "../../pages/company/kpiData";
 import { isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
 export type TableRow = { series: ChartSeries; parent?: string };
@@ -22,11 +23,13 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   const point = cell.point;
   const display = cell.value == null ? "–" : financialNumber(cell.value, decimals, cell.unit);
   const marker = `${info?.derived ? " †" : ""}${info?.confirmed === false ? " ?" : ""}`;
+  const basis = point?.basis_end && (point.basis_start ? `${point.basis_start} bis ${point.basis_end}` : point.basis_end);
   if (!info) return <span className="missing" aria-label="Kein Wert vorhanden">{display}</span>;
   const facts = [
     info.source, [point?.namespace, point?.tag].filter(Boolean).join(":"), point?.axis, point?.member,
     [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
-    info.derived && "Abgeleitet", info.confirmed === false && "Unbestätigt", info.reason,
+    info.derived && "Abgeleitet", point?.status ? STATUS_LABEL[point.status] ?? point.status : info.confirmed === false && "Unbestätigt",
+    info.reason, basis && `Periodenbasis ${basis}`,
     point?.estimated_end && "Periodenende geschätzt", point?.derivation?.formula, formula,
     ...(point?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
@@ -120,7 +123,7 @@ export function downloadTable(ticker: string, rows: ChartSeries[], columns: Tabl
   const records = rows.flatMap(row => {
     const cells = periodPoints(row, columns, filters);
     return [
-      [row.name, cells[0]?.unit ?? row.unit, ...cells.map(cell => cell.value ?? "")],
+      [row.name, [cells[0]?.scale, cells[0]?.unit ?? row.unit].filter(Boolean).join(" "), ...cells.map(cell => cell.value ?? "")],
       ...(filters.growth ? [[`${row.name} · % Veränderung`, "%", ...cells.map(cell => cell.growth?.value ?? "")]] : []),
     ];
   });

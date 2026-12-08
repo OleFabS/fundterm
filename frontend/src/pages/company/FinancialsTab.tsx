@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
-import { api, type ChartSeries, type Financials, type SegmentBlock } from "../../api/client";
+import { lazy, Suspense, useId, useState } from "react";
+import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
@@ -15,11 +15,13 @@ import { moveRow } from "../../components/charts/seriesDisplay";
 const ChartWorkspace = lazy(() => import("../../components/charts/ChartWorkspace").then(module => ({ default: module.ChartWorkspace })));
 
 const emptyRows: ChartSeries[] = [];
+const tabs = Object.keys(sections) as FinancialSection[];
 
-export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "income" }: {
-  data?: Financials; ticker: string; companyName?: string; cik?: string; initial?: FinancialSection;
+export function FinancialsTab({ ticker, companyName, cik = "", initial = "income" }: {
+  ticker: string; companyName?: string; cik?: string; initial?: FinancialSection;
 }) {
   const [section, setSection] = useState(initial);
+  const tabId = useId();
   const [filters, setFilters] = useState(defaultFilters);
   const [selection, setSelection] = useState<FinancialSelection[]>([]);
   const catalog = useQuery({
@@ -27,6 +29,7 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
     staleTime: 300_000,
   });
   const allRows = catalog.data?.series ?? emptyRows;
+  const notes = catalog.data?.financial_notes;
   const currencyRows = allRows.filter(row => !filters.currency || !currencyOf(row.unit) || currencyOf(row.unit) === filters.currency);
   const periods = periodColumns(allRows, filters.cadence);
   const visible = periods.filter(period => (!filters.start || period.end >= filters.start) && (!filters.end || period.end <= filters.end));
@@ -49,7 +52,7 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
   function toggle(id: string) {
     const row = allRows.find(item => item.id === id);
     const currency = currencyOf(row?.unit ?? "");
-    if (currency && filters.currency && currency !== filters.currency) update({ currency });
+    if (currency && filters.currency && currency !== filters.currency) update({ currency: "" });
     if (row && !selected.includes(id) && !selection.length && !row.points[filters.cadence].length) {
       const cadence = (["quarter", "annual", "ltm"] as const).find(period => row.points[period].length);
       if (cadence && !(filters.cadence === "annual" && cadence === "ltm")) update({ cadence, start: "", end: "" });
@@ -73,9 +76,21 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
       toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
       download={() => downloadTable(ticker, rows, columns, filters)} />
     <div className="financial-tabs segmented" role="tablist" aria-label="Financials-Bereiche">
-      {(Object.keys(sections) as FinancialSection[]).map(item =>
+      {tabs.map((item, index) =>
         <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
-          onClick={() => setSection(item)}>{sections[item]}</button>,
+          id={`${tabId}-${item}`} aria-controls={`${tabId}-panel`} tabIndex={section === item ? 0 : -1}
+          onClick={() => setSection(item)}
+          onKeyDown={event => {
+            const targets: Record<string, number> = {
+              ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+              Home: 0, End: tabs.length - 1,
+            };
+            const next = tabs[targets[event.key]];
+            if (!next) return;
+            event.preventDefault();
+            setSection(next);
+            document.getElementById(`${tabId}-${next}`)?.focus();
+          }}>{sections[item]}</button>,
       )}
     </div>
     {catalog.isPending && <p role="status">Reihen werden geladen …</p>}
@@ -83,9 +98,12 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
       <button type="button" className="control" onClick={() => void catalog.refetch()}>Erneut versuchen</button>
     </p>}
     {catalog.data?.warnings?.map(warning => <p role="status" className="notice" key={warning}>{warning}</p>)}
-    {filters.cadence === "quarter" && data?.quarterly_note && <p className="notice">{data.quarterly_note}</p>}
-    {filters.cadence === "quarter" && data?.quarterly_stale && <p className="notice">Yahoo-Quartalswerte aus dem Cache.</p>}
-    <div role="tabpanel" aria-label={sections[section]}>
+    {notes?.stale && <p className="notice" role="status">SEC-Daten aus dem Cache
+      {notes.fetched_at && ` · Stand ${new Date(notes.fetched_at * 1000).toLocaleString("de-DE")}`}
+    </p>}
+    {filters.cadence === "quarter" && notes?.quarterly_note && <p className="notice">{notes.quarterly_note}</p>}
+    {filters.cadence === "quarter" && notes?.quarterly_stale && <p className="notice">Yahoo-Quartalswerte aus dem Cache.</p>}
+    <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${section}`}>
       {section === "ratios" ? <RatiosTab ticker={ticker} workspace={{ cadence: filters.cadence, render: ratioData =>
         grouped(rows, series => series.section ?? "Kennzahlen").map(([group, groupRows]) =>
           <FinancialTable key={group} {...tableProps} title={group} rows={groupRows.map(series => ({ series }))}
@@ -96,9 +114,11 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
         ),
       }} /> : section === "kpis" ? <>
         <SegmentTables ticker={ticker} cik={cik} renderBlocks={blocks =>
-          grouped(rows.filter(row => row.kind === "segment"), series => series.group ?? "Segmente").map(([title, groupRows]) =>
-            <SegmentBlockTable key={title} title={title} rows={groupRows} blocks={blocks} tableProps={tableProps} />,
-          )} />
+          blocks.map(block => {
+            const key = JSON.stringify([block.tag, block.axis, block.fixed_axis ?? "", block.fixed_member ?? "", block.title]);
+            const groupRows = rows.filter(row => row.kind === "segment" && (row.group_key ?? row.group) === (row.group_key ? key : block.title));
+            return <SegmentBlockTable key={key} block={block} rows={groupRows} tableProps={tableProps} />;
+          })} />
         <KpiTab ticker={ticker} renderTable={openSource => {
           const kpis = rows.filter(row => row.kind === "kpi");
           return kpis.length ? <FinancialTable {...tableProps} openSource={openSource} title="KPIs"
@@ -106,7 +126,7 @@ export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "
         }} />
       </> : rows.length ? <FinancialTable key={section} {...tableProps} title={sections[section]}
         rows={rows.map(series => ({ series }))} /> : catalog.isSuccess && <p className="notice">
-        {data?.hint ?? "Keine Werte für diesen Zeitraum verfügbar."}
+        {notes?.hint ?? "Keine Werte für diesen Zeitraum verfügbar."}
       </p>}
     </div>
   </section>;
@@ -123,21 +143,20 @@ function grouped(rows: ChartSeries[], key: (series: ChartSeries) => string) {
   return [...groups];
 }
 
-function SegmentBlockTable({ title, rows, blocks, tableProps }: {
-  title: string; rows: ChartSeries[]; blocks: SegmentBlock[]; tableProps: TableProps;
+function SegmentBlockTable({ block, rows, tableProps }: {
+  block: SegmentBlock; rows: ChartSeries[]; tableProps: TableProps;
 }) {
-  const relevant = blocks.filter(block => block.title === title);
-  const segments = relevant.flatMap(block => block.rows);
-  const labels = new Map(segments.map(row => [row.member, row.label]));
+  const labels = new Map(block.rows.map(row => [row.member, row.label]));
   const table: TableRow[] = rows.map(series => {
-    const row = segments.find(item => item.label === series.name);
+    const row = block.rows.find(item => item.label === series.name);
     const label = row?.parent ? labels.get(row.parent) : undefined;
     const parent = rows.find(item => item.name === label && item.unit === series.unit)?.id;
     return { series, parent };
   });
-  return <section className="segment-block" aria-label={title}>
-    {relevant.flatMap((block, index) => block.warning ? <p className="notice" key={index}>{block.warning}</p> : [])}
-    <FinancialTable {...tableProps} title={title} rows={table} />
+  if (!table.length && !block.warning) return null;
+  return <section className="segment-block" aria-label={block.title}>
+    {block.warning && <p className="notice">{block.title} · {block.warning}</p>}
+    {table.length > 0 && <FinancialTable {...tableProps} title={block.title} rows={table} />}
   </section>;
 }
 

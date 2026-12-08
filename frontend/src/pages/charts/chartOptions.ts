@@ -73,7 +73,7 @@ function exportGraphics(data: ChartData, title: string, settings: ExportSettings
     { type: "text", left: 18, bottom: 28,
       style: { text: provenanceLegend, font: "11px system-ui", fill: theme.muted, width: settings.width - 36, overflow: "truncate" } },
     { type: "text", left: 18, bottom: 10,
-      style: { text: sourceLine, font: "11px system-ui", fill: theme.muted, width: settings.width - 36, overflow: "truncate" } },
+      style: { text: sourceLine, font: `${Math.min(11, (settings.width - 36) / 22)}px system-ui`, fill: theme.muted } },
   ];
   return { graphic, top, bottom: footer + legendHeight + 34 };
 }

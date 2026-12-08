@@ -49,9 +49,9 @@ export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): Table
       if (!current || (row.kind === "financial" && point.end > current)) anchors.set(point.calendar_quarter, point.end);
     }
   }
-  const dates = new Set(rows.flatMap(row => row.points[cadence].map(point =>
+  const dates = new Set(rows.flatMap(row => row.points[cadence].flatMap(point => point.value == null ? [] : [
     row.observation ? anchors.get(point.calendar_quarter) ?? point.end : point.end,
-  )));
+  ])));
   const periods = [...dates].sort().map(end => ({
     id: end, end, cadence, label: cadence === "ltm" ? `LTM · ${end}` : end,
   }));
@@ -79,7 +79,8 @@ export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: 
     const common = filters.common && row.kind === "financial";
     const conversion = common ? point?.conversions[section === "balance" ? "asset_share" : "margin"] : undefined;
     const unit = common ? "%" : row.unit;
-    const scaled = !common && Boolean(currencyOf(unit)) && !unit.includes("/") && filters.scale !== "1";
+    const scalable = currencyOf(unit) || (row.kind === "kpi" && !["", "%", "bps", "×", "pure"].includes(unit));
+    const scaled = !common && Boolean(scalable) && !unit.includes("/") && filters.scale !== "1";
     const value = common ? conversion?.value ?? null : point?.value ?? null;
     return {
       point, unit, value: value == null ? null : value / (scaled ? Number(filters.scale) : 1),

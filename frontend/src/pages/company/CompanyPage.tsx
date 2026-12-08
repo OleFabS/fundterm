@@ -51,7 +51,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
     </nav>
     {tab === "overview" && <><PricePanel ticker={ticker} /><RatioOverview ticker={ticker} /></>}
     {tab === "overview" && <><CompanyOverview ticker={ticker} /><NewsTab ticker={ticker} preview /></>}
-    {["financials", "ratios", "kpis"].includes(tab) && <CompanyFinancials key={tab} ticker={ticker} cik={data.cik} companyName={data.name}
+    {["financials", "ratios", "kpis"].includes(tab) && <FinancialsTab key={tab} ticker={ticker} cik={data.cik} companyName={data.name}
       initial={tab === "ratios" || tab === "kpis" ? tab : "income"} />}
     {tab === "analysts" && <AnalystsTab ticker={ticker} />}
     {tab === "news" && <NewsTab ticker={ticker} />}
@@ -60,18 +60,6 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
 }
 
 function CompanyOverview({ ticker }: { ticker: string }) {
-  return <FinancialData ticker={ticker} render={data => <OverviewTab data={data} />} />;
-}
-
-function CompanyFinancials({ ticker, cik, companyName, initial }: {
-  ticker: string; cik: string; companyName: string; initial: "income" | "ratios" | "kpis";
-}) {
-  return <FinancialData ticker={ticker} render={data => <FinancialsTab data={data} ticker={ticker} cik={cik} companyName={companyName} initial={initial} />} />;
-}
-
-function FinancialData({ ticker, render }: {
-  ticker: string; render: (data: Awaited<ReturnType<typeof api.financials>>) => React.ReactNode;
-}) {
   const result = useQuery({
     queryKey: ["financials", ticker], queryFn: ({ signal }) => api.financials(ticker, signal),
   });
@@ -82,6 +70,6 @@ function FinancialData({ ticker, render }: {
     {data.stale && <p className="notice" role="status">
       SEC-Daten aus dem Cache · Stand {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
     </p>}
-    {render(data)}
+    <OverviewTab data={data} />
   </>;
 }

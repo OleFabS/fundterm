@@ -48,6 +48,9 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
             }
         ]
 
+    async def entries(*args):
+        return [{"name": "Bookings", "unit": "USD"}]
+
     async def ratios(*args):
         return {
             "quarter": [
@@ -76,6 +79,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
         ("financial_data", financials),
         ("company_segments", segments),
         ("stored_kpi_values", kpis),
+        ("stored_kpi_entries", entries),
         ("chart_ratio_rows", ratios),
     ):
         monkeypatch.setattr(f"fundterm.api.charts.{name}", stub, raising=False)
@@ -90,6 +94,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     revenue = rows["Umsatz"]["points"]["quarter"][0]
     assert revenue["calendar_quarter"] == "2025-Q1"
     assert revenue["derived"] and revenue["source"] == "SEC"
+    assert rows["Bookings"]["points"]["quarter"] == []
     trips = rows["Trips"]["points"]["quarter"][0]
     assert trips["confirmed"] is False
     assert trips["document"] == "filing.htm"
@@ -114,7 +119,7 @@ def test_templates_survive_restart_and_validate_limits(tmp_path, monkeypatch):
     document = {
         "name": "Wachstum",
         "setup": {
-            "tickers": ["NFLX"],
+            "tickers": ["NFLX", "META"],
             "cadence": "quarter",
             "start": "2024-01-01",
             "end": "",
@@ -126,6 +131,15 @@ def test_templates_survive_restart_and_validate_limits(tmp_path, monkeypatch):
                     "transform": "growth",
                     "style": "bar",
                     "stack": False,
+                    "companies": {
+                        "NFLX": {
+                            "style": "stack",
+                            "ownAxis": True,
+                            "inverse": True,
+                            "guides": ["mean"],
+                        },
+                        "META": {"removed": True},
+                    },
                 }
             ],
         },
@@ -183,3 +197,28 @@ def test_stored_kpi_evidence_includes_document_url_and_extraction_period(tmp_pat
         assert value["period_end"] == "2025-03-29"
     finally:
         repo.close()
+
+
+def test_segment_blocks_with_the_same_title_remain_separate():
+    from fundterm.services.charts import build_catalog
+
+    def block(axis, value):
+        point = {"end": "2025-03-31", "unit": "USD", "period": "quarter", "value": value}
+        return {
+            "tag": "Revenue",
+            "axis": axis,
+            "title": "Umsatz nach Region",
+            "rows": [{"label": "Asien", "parent": None, "values": [point]}],
+            "total": {"label": "Gesamt", "values": []},
+        }
+
+    catalog = build_catalog(
+        {"ticker": "NFLX"},
+        {"values": []},
+        {"blocks": [block("RegionAxis", 20), block("CountryAxis", 30)]},
+        [],
+        {},
+    )
+    assert len({row["id"] for row in catalog["series"]}) == 2
+    assert len({row["group_key"] for row in catalog["series"]}) == 2
+    assert [row["points"]["quarter"][0]["value"] for row in catalog["series"]] == [20, 30]

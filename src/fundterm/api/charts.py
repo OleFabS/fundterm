@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request
 
 from fundterm.api.company import financial_data, service
-from fundterm.api.kpi import stored_kpi_values
+from fundterm.api.kpi import stored_kpi_entries, stored_kpi_values
 from fundterm.providers.sec.client import SecError
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.charts import build_catalog, point
@@ -32,13 +32,16 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
             warnings.append("Segmente vorübergehend nicht verfügbar.")
             return {"blocks": []}
 
-    financials, segments, kpis, (ratios, basis) = await asyncio.gather(
+    financials, segments, kpis, entries, (ratios, basis) = await asyncio.gather(
         financial_data(provider, issuer),
         segment_data(),
         stored_kpi_values(provider, issuer["cik"]),
+        stored_kpi_entries(provider, issuer["cik"]),
         chart_ratio_rows(provider, issuer),
     )
-    catalog = build_catalog(issuer, financials, segments, kpis, ratios, basis=basis)
+    catalog = build_catalog(
+        issuer, financials, segments, kpis, ratios, basis=basis, kpi_entries=entries or []
+    )
     return {**catalog, "warnings": warnings}
 
 

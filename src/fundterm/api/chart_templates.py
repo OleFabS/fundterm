@@ -12,12 +12,25 @@ from fundterm.providers.sec.tickers import normalize_ticker
 router = APIRouter(prefix="/api/chart-templates")
 
 
+class CompanySeriesOptions(BaseModel):
+    style: Literal["line", "bar", "stack"] | None = None
+    own_axis: bool | None = Field(default=None, alias="ownAxis")
+    inverse: bool | None = None
+    labels: bool | None = None
+    hidden: bool | None = None
+    removed: bool | None = None
+    guides: list[Literal["mean", "median", "low", "high"]] | None = Field(
+        default=None, max_length=4
+    )
+
+
 class Selection(BaseModel):
     id: str = Field(min_length=1, max_length=600)
     label: str = Field(default="", max_length=600)
     style: Literal["line", "bar"]
     transform: Literal["value", "growth", "margin", "per_share"]
     stack: bool
+    companies: dict[str, CompanySeriesOptions] | None = Field(default=None, max_length=5)
 
 
 class Setup(BaseModel):
@@ -42,6 +55,8 @@ class Setup(BaseModel):
     def validate_setup(self) -> "Setup":
         if self.start and self.end and self.start > self.end:
             raise ValueError("Das Startdatum liegt nach dem Enddatum")
+        if any(set(item.companies or {}) - set(self.tickers) for item in self.selections):
+            raise ValueError("Reiheneinstellungen erfordern eine ausgewählte Firma")
         if len({item.id for item in self.selections}) != len(self.selections):
             raise ValueError("Reihen müssen eindeutig sein")
         return self
@@ -68,7 +83,7 @@ async def save_chart_template(request: Request, body: Template) -> Template:
         service(request).repo.put,
         "chart_template",
         body.name,
-        body.model_dump(mode="json"),
+        body.model_dump(mode="json", by_alias=True, exclude_none=True),
         "local",
     )
     return body

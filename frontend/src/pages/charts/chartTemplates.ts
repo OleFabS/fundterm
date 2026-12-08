@@ -6,6 +6,11 @@ export function applyTemplate(template: ChartTemplate, ticker?: string): ChartSe
   return {
     ...template.setup,
     tickers: ticker ? [ticker] : [...template.setup.tickers],
-    selections: template.setup.selections.map(selection => ({ ...selection })),
+    selections: template.setup.selections.map(selection => ({
+      ...selection,
+      companies: ticker && selection.companies
+        ? Object.fromEntries(Object.entries(selection.companies).filter(([symbol]) => symbol === ticker))
+        : selection.companies,
+    })),
   };
 }

@@ -1,7 +1,6 @@
-import { guideNames, type ChartCadence, type ChartGuide, type ChartLine, type SeriesDisplay } from "../../pages/charts/chartData";
+import { guideNames, type ChartCadence, type ChartGuide, type ChartLine, type SeriesDisplay, type SeriesStyle } from "../../pages/charts/chartData";
 import { legendLabel } from "./seriesDisplay";
 
-export type SeriesStyle = "line" | "bar" | "stack";
 export type SeriesPatch = Partial<SeriesDisplay> & { style?: SeriesStyle };
 
 export function ChartLegend({ lines, cadence, change, remove, clear }: {

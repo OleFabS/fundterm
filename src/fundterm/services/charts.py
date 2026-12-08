@@ -2,7 +2,7 @@
 
 import json
 from calendar import monthrange
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 
 from fundterm.kpi.documents import quarter_end_of
@@ -81,6 +81,7 @@ def build_catalog(
     ratios: dict,
     *,
     basis: dict | None = None,
+    kpi_entries: list[dict] | None = None,
 ) -> dict:
     catalog: dict[str, dict] = {}
 
@@ -151,19 +152,30 @@ def build_catalog(
                 ),
             )
 
+    counts = Counter(block["title"] for block in segments["blocks"])
     for block in segments["blocks"]:
         group = block["title"]
+        group_key = _identity(
+            *(
+                block.get(field) or ""
+                for field in ("tag", "axis", "fixed_axis", "fixed_member", "title")
+            )
+        )
         for item in [*block["rows"], block["total"]]:
             total = item is block["total"]
             for value in item["values"]:
                 unit = value["unit"]
-                key = _identity("segment", group, item["label"], unit, "total" if total else "row")
+                parts = ["segment", group, item["label"], unit, "total" if total else "row"]
+                if counts[group] > 1:
+                    parts.append(group_key)
+                key = _identity(*parts)
                 row = series(
                     key,
                     "segment",
                     item["label"],
                     unit,
                     group=group,
+                    group_key=group_key,
                     total=total,
                 )
                 _add(
@@ -190,6 +202,12 @@ def build_catalog(
     for value in kpis:
         if value["unit"]:
             units_by_kpi[value["name"]].add(value["unit"])
+    for entry in kpi_entries or []:
+        name, unit = entry["name"], entry["unit"]
+        if not units_by_kpi[name] or unit in units_by_kpi[name]:
+            series(_identity("kpi", name, unit), "kpi", name, unit)
+        if unit and not units_by_kpi[name]:
+            units_by_kpi[name].add(unit)
     for value in kpis:
         name, unit = value["name"], value["unit"]
         if not unit and len(units_by_kpi[name]) == 1:
@@ -198,7 +216,8 @@ def build_catalog(
         row = series(_identity("kpi", name, unit), "kpi", name, unit)
         status = value["status"]
         amount = value["value"]
-        if unit == "%" and amount is not None:
+        raw_percent = value.get("prompt_version") == "kpi-extract-3" and status == "unbestaetigt"
+        if unit == "%" and amount is not None and not raw_percent:
             amount *= 100
         _add(
             row,
@@ -245,6 +264,8 @@ def build_catalog(
                         value,
                         source=" + ".join(sources),
                         inputs=inputs,
+                        basis_start=value.get("basis_start"),
+                        basis_end=value.get("basis_end"),
                         accessions=accessions,
                     ),
                 )
@@ -257,6 +278,12 @@ def build_catalog(
     add_conversions(list(catalog.values()), basis or {})
     return {
         "ticker": issuer["ticker"],
+        "name": issuer.get("name"),
         "fiscal_year_end": issuer.get("fiscal_year_end"),
         "series": list(catalog.values()),
+        "financial_notes": {
+            key: financials[key]
+            for key in ("stale", "fetched_at", "quarterly_note", "quarterly_stale", "hint")
+            if key in financials
+        },
     }

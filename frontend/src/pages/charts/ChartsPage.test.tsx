@@ -37,7 +37,7 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
       <MemoryRouter initialEntries={["/charts?ticker=NFLX"]}><ChartsPage /></MemoryRouter>
     </QueryClientProvider>));
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Verfügbare Reihen"] button')!.click());
-    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Reihen");
+    expect(container.querySelector('[role="img"]')).toBeNull();
     const ticker = container.querySelector<HTMLInputElement>('input[placeholder="z. B. NFLX"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(ticker, "NVDA");
@@ -46,6 +46,15 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
     await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     expect(container.textContent).toContain("Abweichende Geschäftsjahre");
     expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 2 Reihen");
+    const legend = container.querySelector(".chart-series-legend")!;
+    expect(legend.textContent).toContain("NFLX · Umsatz");
+    expect(legend.textContent).toContain("NVDA · Umsatz");
+    for (const name of ["Eigene Achse", "Durchschnitt", "Gestapelte Balken"]) {
+      expect(legend.querySelector(`[aria-label="${name} für NFLX · Umsatz"]`)).not.toBeNull();
+    }
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "Download")).toBe(true);
+    await act(async () => legend.querySelector<HTMLButtonElement>('[aria-label="NFLX · Umsatz entfernen"]')!.click());
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Reihen");
   } finally {
     await act(async () => root.unmount());
     cache.clear();
@@ -96,7 +105,7 @@ it("loads a database template onto another company and displays the missing name
     });
     const button = Array.from(controls.querySelectorAll("button")).find(item => item.textContent?.includes("Auf Firma anwenden"))!;
     await act(async () => button.click());
-    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Reihen");
+    expect(container.querySelector('[role="img"]')).toBeNull();
     expect(container.textContent).toContain("AAPL · Streaming · UCAN");
   } finally {
     await act(async () => root.unmount());

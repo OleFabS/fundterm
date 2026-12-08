@@ -84,6 +84,8 @@ export type ChartPoint = ChartValue & {
   namespace?: string;
   derivation?: FinancialValue["derivation"];
   inputs?: RatioInput[];
+  basis_start?: string | null;
+  basis_end?: string | null;
   axis?: string;
   member?: string;
   fixed_axis?: string;
@@ -95,6 +97,7 @@ export type ChartSeries = {
   name: string;
   unit: string;
   group?: string;
+  group_key?: string;
   statement?: Statement;
   section?: string;
   formula?: string;
@@ -105,9 +108,11 @@ export type ChartSeries = {
 };
 export type ChartCatalog = {
   ticker: string;
+  name?: string | null;
   fiscal_year_end: string | null;
   series: ChartSeries[];
   warnings?: string[];
+  financial_notes?: Partial<Pick<Financials, "stale" | "fetched_at" | "quarterly_note" | "quarterly_stale" | "hint">>;
 };
 export type RatioInput = {
   key?: string;

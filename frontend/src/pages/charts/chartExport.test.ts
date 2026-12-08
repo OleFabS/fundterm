@@ -5,7 +5,7 @@ import { exportPng, exportSvg } from "./chartExport";
 
 const setup: ChartSetup = {
   tickers: ["UBER"], cadence: "quarter", start: "", end: "", title: "UBER Trips",
-  selections: [{ id: "trips", style: "line", stack: false, transform: "value" }],
+  selections: [{ id: "trips", style: "bar", stack: false, transform: "value" }],
 };
 const value: ChartPoint = {
   end: "2025-03-31", calendar_quarter: "2025-Q1", value: 100, source: "SEC",

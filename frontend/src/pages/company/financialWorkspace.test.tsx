@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { api, type ChartCatalog, type ChartPoint, type ChartSeries, type Financials } from "../../api/client";
+import { api, type ChartCatalog, type ChartPoint, type ChartSeries } from "../../api/client";
 import { FinancialsTab } from "./FinancialsTab";
 
 const setOption = vi.hoisted(() => vi.fn());
@@ -71,7 +71,7 @@ async function withFinancials(run: (container: HTMLDivElement) => Promise<void>)
   const root = createRoot(container);
   try {
     await act(async () => root.render(<QueryClientProvider client={client}>
-      <FinancialsTab data={{ values: [] } as unknown as Financials} ticker="META" />
+      <FinancialsTab ticker="META" />
     </QueryClientProvider>));
     await run(container);
   } finally {
