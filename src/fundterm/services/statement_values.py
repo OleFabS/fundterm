@@ -64,6 +64,13 @@ def derive_statement_values(values: Inputs) -> Inputs:
         lambda a, b: a - b,
         "Umsatz minus Umsatzkosten",
     )
+    combine(
+        values,
+        "net_fee_income",
+        ("fee_income", "fee_expense"),
+        lambda a, b: a - b,
+        "Provisionserträge minus Provisionsaufwand",
+    )
     capex = values.get("capital_expenditure", {})
     yahoo_capex = capex.get("source") == "Yahoo"
     combine(
@@ -205,7 +212,7 @@ def complete_statement_rows(
         values = derive_statement_values(dict(group))
         for template in templates.values():
             reconcile_statement(values, template)
-        for key in values.keys() - group.keys() - {"revenue"}:
+        for key in values.keys() - group.keys():
             if key not in statements:
                 continue
             value = values[key]

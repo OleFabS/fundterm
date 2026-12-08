@@ -2,15 +2,21 @@ from fundterm.services.charts import build_catalog
 from fundterm.services.financials import financials
 
 
-def statements(tags, namespace="us-gaap", currency="USD"):
+def statements(tags, namespace="us-gaap", currency="USD", sic=None):
     facts = {}
     for tag, value in tags.items():
-        instant = tag in {"Assets", "AssetsCurrent", "CashAndCashEquivalentsAtCarryingValue"}
+        instant = tag in {
+            "Assets",
+            "AssetsCurrent",
+            "CashAndCashEquivalentsAtCarryingValue",
+            "LoansAndLeasesReceivableNetReportedAmount",
+            "Deposits",
+        }
         fact = {"end": "2025-12-31", "val": value, "filed": "2026-02-01", "accn": "annual"}
         if not instant:
             fact["start"] = "2025-01-01"
         facts[tag] = {"units": {currency: [fact]}}
-    return financials({"facts": {namespace: facts}}, False, "1231")
+    return financials({"facts": {namespace: facts}}, False, "1231", sic=sic)
 
 
 def test_statement_formulas_and_chart_order():
@@ -76,3 +82,30 @@ def test_current_assets_remainder_and_reported_gross_profit():
     assert not rows["gross_profit"]["derived"]
     assert rows["other_current_assets"]["value"] == 75
     assert rows["other_current_assets"]["derived"]
+
+
+def test_bank_template_shows_bank_rows_and_omits_gross_profit():
+    result = statements(
+        {
+            "Revenues": 150,
+            "GrossProfit": 120,
+            "InterestIncomeExpenseNet": 90,
+            "FeesAndCommissionsIncome": 30,
+            "FeesAndCommissionsExpense": 4,
+            "ProvisionForLoanLeaseAndOtherLosses": 12,
+            "LoansAndLeasesReceivableNetReportedAmount": 270,
+            "Deposits": 400,
+        },
+        sic="6021",
+    )
+    catalog = build_catalog({"ticker": "TEST", "sic": "6021"}, result, {}, [], {})
+    rows = {item["metric"]: item["points"] for item in catalog["series"]}
+    assert "gross_profit" not in rows
+    for metric, value in {
+        "net_interest_income": 90,
+        "net_fee_income": 26,
+        "credit_loss_provision": 12,
+        "loans": 270,
+        "deposits": 400,
+    }.items():
+        assert rows[metric]["annual"][-1]["value"] == value

@@ -1,8 +1,8 @@
 from datetime import date, timedelta
 
-from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS
+from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.providers.sec.normalize import duration, fiscal_period, normalize
-from fundterm.services.statement_templates import STATEMENTS
+from fundterm.services.statement_templates import bank_issuer, statement_templates
 from fundterm.services.statement_values import complete_statement_rows
 
 FLOW_METRICS = {concept.metric for concept in CONCEPTS if concept.kind == "flow"}
@@ -84,10 +84,16 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
     return {"end": end, "values": values}
 
 
-def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
-    rows = normalize(
-        payload, fiscal_year_end, concepts=(*CONCEPTS, *SUPPORT_CONCEPTS), include_ytd=True
+def financials(
+    payload: dict, foreign: bool, fiscal_year_end: str = "", *, sic: str | None = None
+) -> dict:
+    templates = statement_templates(sic)
+    concepts = (
+        (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS)
+        if bank_issuer(sic)
+        else (*CONCEPTS, *SUPPORT_CONCEPTS)
     )
+    rows = normalize(payload, fiscal_year_end, concepts=concepts, include_ytd=True)
     ltm = trailing_twelve_months(rows)
     rows = [row for row in rows if row["period"] not in {"half", "nine_months"}]
     if foreign:
@@ -98,12 +104,12 @@ def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
             if row["period"] == "annual"
             or (row["period"] == "instant" and row["end"] in annual_ends)
         ]
-    visible = {row.metric for template in STATEMENTS.values() for row in template}
-    rows = [row for row in complete_statement_rows(rows, STATEMENTS) if row["metric"] in visible]
+    visible = {row.metric for template in templates.values() for row in template}
+    rows = [row for row in complete_statement_rows(rows, templates) if row["metric"] in visible]
     if ltm:
         ltm["values"] = [
             row
-            for row in complete_statement_rows(ltm["values"], STATEMENTS)
+            for row in complete_statement_rows(ltm["values"], templates)
             if row["metric"] in visible
         ]
     return {
@@ -118,7 +124,9 @@ def financials(payload: dict, foreign: bool, fiscal_year_end: str = "") -> dict:
     }
 
 
-def with_quarterly(sec: dict, yahoo: dict, fiscal_year_end: str = "") -> dict:
+def with_quarterly(
+    sec: dict, yahoo: dict, fiscal_year_end: str = "", *, sic: str | None = None
+) -> dict:
     anchors = sorted(
         {
             (row["start"], row["end"])
@@ -137,7 +145,7 @@ def with_quarterly(sec: dict, yahoo: dict, fiscal_year_end: str = "") -> dict:
                 "fiscal_year_end": year_end,
             }
         )
-    quarterly = complete_statement_rows(quarterly, STATEMENTS)
+    quarterly = complete_statement_rows(quarterly, statement_templates(sic))
     return {
         **sec,
         "values": sorted(

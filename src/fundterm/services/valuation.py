@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecError
-from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS, Concept
+from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS, Concept
 from fundterm.providers.sec.filings import archive_dir
 from fundterm.providers.sec.instances import merge_instance
 from fundterm.providers.sec.normalize import normalize
@@ -26,7 +26,6 @@ from fundterm.services.ratios import (
     NotApplicable,
     Ratio,
     RatioPeriods,
-    bank_issuer,
     calculate,
     combine,
     derived,
@@ -35,6 +34,7 @@ from fundterm.services.ratios import (
     quotient,
     report_currency,
 )
+from fundterm.services.statement_templates import bank_issuer
 
 if TYPE_CHECKING:
     from fundterm.services.company import CompanyService
@@ -46,7 +46,7 @@ SHARES = Concept(
     ("CommonStockSharesOutstanding",),
     ("NumberOfSharesOutstanding", "NumberOfOrdinarySharesOutstanding"),
 )
-FUNDAMENTAL_CONCEPTS = (*CONCEPTS, *SUPPORT_CONCEPTS, SHARES)
+FUNDAMENTAL_CONCEPTS = (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS, SHARES)
 METRIC_NAMES.update(
     {
         "share_price": "Kurs je Stammaktie in Berichtswährung",

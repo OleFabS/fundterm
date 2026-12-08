@@ -501,8 +501,6 @@ SUPPORT_CONCEPTS = (
         ("ShortTermBorrowings", "OtherShortTermBorrowings", "CommercialPaper"),
         ("ShorttermBorrowings",),
     ),
-    Concept("net_interest_income", "income", "flow", ("InterestIncomeExpenseNet",), ()),
-    Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
     Concept(
         "cash_and_investments",
         "balance",
@@ -533,5 +531,63 @@ SUPPORT_CONCEPTS = (
         "instant",
         (),
         ("NoncurrentPortionOfNoncurrentBondsIssued",),
+    ),
+)
+
+
+BANK_CONCEPTS = (
+    Concept(
+        "net_interest_income",
+        "income",
+        "flow",
+        ("InterestIncomeExpenseNet",),
+        ("NetInterestIncome",),
+    ),
+    Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
+    Concept(
+        "net_fee_income",
+        "income",
+        "flow",
+        ("FeesAndCommissionsNet",),
+        ("FeeAndCommissionIncomeExpense",),
+    ),
+    Concept(
+        "fee_income",
+        "income",
+        "flow",
+        ("FeesAndCommissions", "FeesAndCommissionsIncome"),
+        ("FeeAndCommissionIncome",),
+    ),
+    Concept(
+        "fee_expense",
+        "income",
+        "flow",
+        ("FeesAndCommissionsExpense",),
+        ("FeeAndCommissionExpense",),
+    ),
+    Concept(
+        "credit_loss_provision",
+        "income",
+        "flow",
+        (
+            "ProvisionForLoanLeaseAndOtherLosses",
+            "ProvisionForLoanAndLeaseLosses",
+            "ProvisionForCreditLosses",
+        ),
+        ("ImpairmentLossesOnFinancialAssets",),
+    ),
+    Concept(
+        "loans",
+        "balance",
+        "instant",
+        ("LoansAndLeasesReceivableNetReportedAmount", "LoansReceivableNet"),
+        ("LoansAndReceivables", "LoansAndAdvancesToCustomers"),
+    ),
+    Concept(
+        "deposits",
+        "balance",
+        "instant",
+        ("Deposits",),
+        ("DepositsFromCustomers",),
     ),
 )

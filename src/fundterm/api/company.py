@@ -74,7 +74,9 @@ async def financial_data(provider: CompanyService, result: dict) -> dict:
             "quarterly_note": "Yahoo-Quartalswerte nicht verfügbar.",
         }
     return {
-        **with_quarterly(sec, quarterly, result.get("fiscal_year_end") or ""),
+        **with_quarterly(
+            sec, quarterly, result.get("fiscal_year_end") or "", sic=result.get("sic")
+        ),
         **freshness(result),
     }
 

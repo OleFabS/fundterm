@@ -11,7 +11,7 @@ from math import isfinite
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.segments import counts_toward_total
-from fundterm.services.statement_templates import STATEMENTS
+from fundterm.services.statement_templates import statement_templates
 from fundterm.services.valuation import VALUATIONS
 
 CADENCES = ("annual", "quarter", "ltm")
@@ -99,9 +99,10 @@ def build_catalog(
         )
 
     financial_rows = financials["values"]
+    templates = statement_templates(issuer.get("sic"))
     template_rows = {
         row.metric: (statement, order, row)
-        for statement, template in STATEMENTS.items()
+        for statement, template in templates.items()
         for order, row in enumerate(template)
     }
     fiscal: dict[str, str] = {}
@@ -299,7 +300,7 @@ def build_catalog(
             for cadence, cells in row["points"].items()
         }
     warnings.extend(add_conversions(list(catalog.values()), basis or {}))
-    statement_order = {key: i for i, key in enumerate(STATEMENTS)}
+    statement_order = {key: i for i, key in enumerate(templates)}
     ordered = sorted(
         catalog.values(),
         key=lambda row: (

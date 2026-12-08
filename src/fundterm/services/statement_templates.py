@@ -115,7 +115,39 @@ CASHFLOW = (
     StatementRow("fcf", "Free Cashflow", total=True),
 )
 
+BANK_INCOME = (
+    INCOME[0],
+    StatementRow("net_interest_income", "Zinsüberschuss", total=True),
+    StatementRow("interest_income", "Zinsertrag", "net_interest_income"),
+    StatementRow("interest_expense", "Zinsaufwand", "net_interest_income", sign=-1),
+    StatementRow("noninterest_income", "Zinsunabhängiger Ertrag", total=True),
+    StatementRow("net_fee_income", "Provisionsergebnis", "noninterest_income", True),
+    StatementRow("fee_income", "Provisionserträge", "net_fee_income"),
+    StatementRow("fee_expense", "Provisionsaufwand", "net_fee_income", sign=-1),
+    StatementRow("credit_loss_provision", "Risikovorsorge", sign=-1),
+    *INCOME[3:11],
+    *INCOME[13:23],
+)
+
+BANK_BALANCE = (
+    StatementRow("cash", "Zahlungsmittel", "assets"),
+    StatementRow("loans", "Kredite", "assets"),
+    *BALANCE[1:14],
+    StatementRow("deposits", "Einlagen", "liabilities"),
+    *BALANCE[14:-1],
+)
+
 STATEMENTS = {"income": INCOME, "balance": BALANCE, "cashflow": CASHFLOW}
+BANK_STATEMENTS = {"income": BANK_INCOME, "balance": BANK_BALANCE, "cashflow": CASHFLOW}
+
+
+def bank_issuer(sic: str | None) -> bool:
+    return bool(sic and (sic.startswith("60") or sic == "6712"))
+
+
+def statement_templates(sic: str | None) -> dict[str, tuple[StatementRow, ...]]:
+    return BANK_STATEMENTS if bank_issuer(sic) else STATEMENTS
+
 
 # A reported "other" stays visible. A separate adjustment reconciles it when
 # the published breakdown still leaves a difference.

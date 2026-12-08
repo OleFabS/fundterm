@@ -6,7 +6,7 @@ from datetime import date
 from math import isfinite
 from typing import Any
 
-from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS
+from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.services.statement_values import Fact as Fact
 from fundterm.services.statement_values import Inputs as Inputs
 from fundterm.services.statement_values import NotApplicable as NotApplicable
@@ -54,7 +54,9 @@ METRIC_NAMES = {
     "tax_rate": "Effektiver Steuersatz",
 }
 FLOW_KINDS = {
-    item.metric: item.kind for item in (*CONCEPTS, *SUPPORT_CONCEPTS) if item.kind != "instant"
+    item.metric: item.kind
+    for item in (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS)
+    if item.kind != "instant"
 }
 
 
@@ -388,10 +390,6 @@ def report_currency(rows: list[Fact]) -> str:
         if annual
         else ""
     )
-
-
-def bank_issuer(sic: str | None) -> bool:
-    return bool(sic and (sic.startswith("60") or sic == "6712"))
 
 
 class RatioPeriods:

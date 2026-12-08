@@ -1,6 +1,6 @@
 from typing import Any
 
-from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS
+from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.providers.yahoo.analysts import yahoo_number
 from fundterm.providers.yahoo.prices import number
 
@@ -52,7 +52,7 @@ def quarterly(stock: Any, *, for_ratios: bool = False) -> list[dict]:
         "cashflow": stock.quarterly_cashflow,
     }
     values = []
-    concepts = (*CONCEPTS, *SUPPORT_CONCEPTS) if for_ratios else CONCEPTS
+    concepts = (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS) if for_ratios else CONCEPTS
     for concept in concepts:
         frame = frames.get(concept.statement)
         label = LABELS.get(concept.metric)
