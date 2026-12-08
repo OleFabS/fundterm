@@ -48,77 +48,100 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   </details>;
 }
 
-export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, rowDetail, reorder }: TableProps & {
-  title: string; rows: TableRow[]; reorder?: (from: string, to: string) => void;
+export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, rowDetail, reorder, statement = false }: TableProps & {
+  title: string; rows: TableRow[]; statement?: boolean; reorder?: (from: string, to: string) => void;
 }) {
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expansion, setExpansion] = useState({ all: statement, exceptions: new Set<string>() });
   const parents = new Map(rows.map(row => [row.series.id, row.parent]));
-  const expandable = new Set(rows.flatMap(row => row.parent ?? []));
+  const expandable = new Set(rows.flatMap(row => row.parent && parents.has(row.parent) ? [row.parent] : []));
+  const isExpanded = (id: string) => expansion.all !== expansion.exceptions.has(id);
+  const allExpanded = [...expandable].every(isExpanded);
+  function toggleRow(id: string) {
+    setExpansion(current => {
+      const exceptions = new Set(current.exceptions);
+      if (exceptions.has(id)) exceptions.delete(id);
+      else exceptions.add(id);
+      return { ...current, exceptions };
+    });
+  }
   function rowDepth(id: string) {
     const seen = new Set<string>();
     for (let parent = parents.get(id); parent && parents.has(parent) && !seen.has(parent); parent = parents.get(parent)) {
-      if (!expanded.includes(parent)) return null;
+      if (!isExpanded(parent)) return null;
       seen.add(parent);
     }
     return seen.size;
   }
-  return <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
-    <table>
-      <thead><tr><th scope="col">{title}</th>{columns.map(column =>
-        <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
-      )}</tr></thead>
-      <tbody>{rows.map(({ series }) => {
-        const depth = rowDepth(series.id);
-        if (depth == null) return null;
-        const cells = periodPoints(series, columns, filters);
-        const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
-        return <Fragment key={series.id}>
-          <tr className={isTotal(series) ? "financial-total" : undefined}
-            onDragOver={reorder ? event => event.preventDefault() : undefined}
-            onDrop={reorder ? event => {
-              event.preventDefault();
-              reorder(event.dataTransfer.getData("text/plain"), series.id);
-            } : undefined}>
-            <th scope="row" data-child={depth > 0} style={{ "--row-depth": depth } as CSSProperties}>
-              {reorder && <button type="button" className="control chart-row-grip" draggable
-                aria-label={`${series.name} verschieben (Pfeil nach oben oder unten)`}
-                onDragStart={event => {
-                  event.dataTransfer.setData("text/plain", series.id);
-                  event.dataTransfer.effectAllowed = "move";
-                }}
-                onKeyDown={event => {
-                  if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
-                  event.preventDefault();
-                  const index = rows.findIndex(row => row.series.id === series.id);
-                  const target = rows[index + (event.key === "ArrowUp" ? -1 : 1)];
-                  if (target) reorder(series.id, target.series.id);
-                }}>⠿</button>}
-              <label className="financial-row-label">
-                <input type="checkbox" checked={selected.includes(series.id)} style={{ accentColor: colors.get(series.id) }} onChange={() => toggle(series.id)} aria-label={series.name} />
-                <span>{series.name} <small>{[cells[0]?.scale, unit].filter(Boolean).join(" ")}</small></span>
-              </label>
-              {expandable.has(series.id) && <button type="button" className="control financial-expand"
-                aria-expanded={expanded.includes(series.id)} aria-label={`Unterposten von ${series.name}`}
-                onClick={() => setExpanded(current => current.includes(series.id) ? current.filter(id => id !== series.id) : [...current, series.id])}>
-                {expanded.includes(series.id) ? "⌄" : "›"}
-              </button>}
-              {rowDetail?.(series)}
-            </th>
-            {cells.map((cell, index) => <td key={columns[index].id}>
-              <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} formula={series.formula} />
-            </td>)}
-          </tr>
-          {filters.growth && <tr className="financial-growth">
-            <th scope="row">{series.name} · % Veränderung</th>
-            {cells.map((cell, index) => <td key={columns[index].id}>
-              <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
-                name={series.name} decimals={financialDecimals("%", filters.decimals)} cik={cik} />
-            </td>)}
-          </tr>}
-        </Fragment>;
-      })}</tbody>
-    </table>
-  </div>;
+  return <>
+    {statement && expandable.size > 0 && <div className="financial-table-actions">
+      <button type="button" className="control"
+        onClick={() => setExpansion({ all: !allExpanded, exceptions: new Set() })}>
+        {allExpanded ? "Alle einklappen" : "Alle ausklappen"}
+      </button>
+    </div>}
+    <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
+      <table>
+        <thead><tr><th scope="col">{title}</th>{columns.map(column =>
+          <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
+        )}</tr></thead>
+        <tbody>{rows.map(({ series }) => {
+          const depth = rowDepth(series.id);
+          if (depth == null) return null;
+          const cells = periodPoints(series, columns, filters);
+          const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
+          return <Fragment key={series.id}>
+            <tr className={isTotal(series) ? "financial-total" : undefined}
+              onDragOver={reorder ? event => event.preventDefault() : undefined}
+              onDrop={reorder ? event => {
+                event.preventDefault();
+                reorder(event.dataTransfer.getData("text/plain"), series.id);
+              } : undefined}>
+              <th scope="row" style={{ "--row-depth": depth } as CSSProperties}>
+                <div className="financial-row-heading">
+                  <span className="financial-row-action">
+                    {expandable.has(series.id) && <button type="button" className="control financial-expand"
+                      aria-expanded={isExpanded(series.id)} aria-label={`Unterposten von ${series.name}`}
+                      title={isExpanded(series.id) ? "Unterposten einklappen" : "Unterposten ausklappen"}
+                      onClick={() => toggleRow(series.id)}>
+                      <span aria-hidden="true" />
+                    </button>}
+                    {reorder && <button type="button" className="control chart-row-grip" draggable
+                      aria-label={`${series.name} verschieben (Pfeil nach oben oder unten)`}
+                      onDragStart={event => {
+                        event.dataTransfer.setData("text/plain", series.id);
+                        event.dataTransfer.effectAllowed = "move";
+                      }}
+                      onKeyDown={event => {
+                        if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+                        event.preventDefault();
+                        const index = rows.findIndex(row => row.series.id === series.id);
+                        const target = rows[index + (event.key === "ArrowUp" ? -1 : 1)];
+                        if (target) reorder(series.id, target.series.id);
+                      }}>⠿</button>}
+                  </span>
+                  <label className="financial-row-label">
+                    <input type="checkbox" checked={selected.includes(series.id)} style={{ accentColor: colors.get(series.id) }} onChange={() => toggle(series.id)} aria-label={series.name} />
+                    <span>{series.name} <small>{[cells[0]?.scale, unit].filter(Boolean).join(" ")}</small></span>
+                  </label>
+                </div>
+                {rowDetail?.(series)}
+              </th>
+              {cells.map((cell, index) => <td key={columns[index].id}>
+                <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} formula={series.formula} />
+              </td>)}
+            </tr>
+            {filters.growth && <tr className="financial-growth">
+              <th scope="row" style={{ "--row-depth": depth } as CSSProperties}>{series.name} · % Veränderung</th>
+              {cells.map((cell, index) => <td key={columns[index].id}>
+                <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
+                  name={series.name} decimals={financialDecimals("%", filters.decimals)} cik={cik} />
+              </td>)}
+            </tr>}
+          </Fragment>;
+        })}</tbody>
+      </table>
+    </div>
+  </>;
 }
 
 export function downloadTable(ticker: string, rows: ChartSeries[], columns: TablePeriod[], filters: Filters) {

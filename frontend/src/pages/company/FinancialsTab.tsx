@@ -136,7 +136,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
           return kpis.length ? <FinancialTable {...tableProps} openSource={openSource} title="KPIs"
             rows={kpis.map(series => ({ series }))} /> : null;
         }} />
-      </> : rows.length ? <FinancialTable key={section} {...tableProps} title={sections[section]}
+      </> : rows.length ? <FinancialTable key={section} {...tableProps} statement title={sections[section]}
         rows={rows.map(series => ({ series, parent: statementParent(series) }))} /> : catalog.isSuccess && <p className="notice">
         {notes?.hint ?? "Keine Werte für diesen Zeitraum verfügbar."}
       </p>}

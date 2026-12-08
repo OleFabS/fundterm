@@ -180,7 +180,7 @@ it("orders the chart and its legend when selected rows are dragged", async () =>
   });
 });
 
-it("orders statement rows, expands populated children and charts a new item", async () => {
+it("opens statement rows expanded and supports all-row and per-row toggles", async () => {
   const rd = { ...currencyRow("financial:research_and_development:USD", "Forschung und Entwicklung", [8, 9]),
     order: 2, parent: "financial:operating_expenses:USD" };
   const costs = { ...row("financial:operating_expenses:USD", "Betriebliche Aufwendungen gesamt", [16, 20]),
@@ -191,10 +191,21 @@ it("orders statement rows, expands populated children and charts a new item", as
   await withFinancials(async container => {
     const labels = () => [...container.querySelectorAll('[role="tabpanel"] tbody input')]
       .map(input => input.getAttribute("aria-label"));
-    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
+    const collapseAll = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')]
+      .find(button => /^Alle (ein|aus)klappen$/.test(button.textContent ?? ""))!;
+    const expected = ["Umsatz", rd.name, costs.name, history.name];
+    expect(labels()).toEqual(expected);
+    expect(collapseAll().textContent).toBe("Alle einklappen");
     expect(Array.from(container.querySelectorAll(".financial-total")).map(item => item.textContent).join(" ")).toContain(costs.name);
+    await act(async () => collapseAll().click());
+    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
+    expect(collapseAll().textContent).toBe("Alle ausklappen");
+    await act(async () => collapseAll().click());
+    expect(labels()).toEqual(expected);
     await click(container, `button[aria-label="Unterposten von ${costs.name}"]`);
-    expect(labels()).toEqual(["Umsatz", rd.name, costs.name, history.name]);
+    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
+    await click(container, `button[aria-label="Unterposten von ${costs.name}"]`);
+    expect(labels()).toEqual(expected);
     await click(container, `[role="tabpanel"] input[aria-label="${rd.name}"]`);
     expect(chartOption().series[0].data.map(point => point.value).filter(value => value != null)).toEqual([8, 9]);
     const range = container.querySelector<HTMLInputElement>('input[aria-label="Zeitraum Start"]')!;

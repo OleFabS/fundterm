@@ -9,7 +9,7 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
 }) {
   const [search, setSearch] = useState("");
   const currencies = [...new Set(rows.flatMap(row => currencyOf(row.unit) ?? []))].sort();
-  const dates = [...new Set(periods.map(period => period.end))];
+  const dates = [...new Set(periods.map(period => period.end))].sort();
   const last = Math.max(0, dates.length - 1);
   const from = filters.start || dates[0] || "";
   const to = filters.end || dates[last] || "";
@@ -56,7 +56,7 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
       </select></label>
       <label><input type="checkbox" aria-label="Common Size" checked={filters.common}
         onChange={event => update({ common: event.target.checked })} /> Common Size</label>
-      <div className="segmented" role="group" aria-label="Nachkommastellen">
+      <div className="financial-control-group" role="group" aria-label="Nachkommastellen">
         <button type="button" className="control" aria-label="Weniger Nachkommastellen" disabled={filters.decimals === -1}
           onClick={() => update({ decimals: filters.decimals - 1 })}>−</button>
         <output aria-label="Nachkommastellen">{filters.decimals > 0 ? `+${filters.decimals}` : filters.decimals}</output>
@@ -73,10 +73,12 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
         onChange={event => update({ cadence: event.target.value as Filters["cadence"], start: "", end: "" })}>
         {(["annual", "quarter", "ltm"] as const).map(cadence => <option key={cadence} value={cadence}>{cadences[cadence]}</option>)}
       </select></label>
-      <button type="button" className="control" aria-label="Spaltenreihenfolge umkehren" aria-pressed={filters.reverse}
-        onClick={() => update({ reverse: !filters.reverse })}>⇄</button>
-      <button type="button" className="control" onClick={download}>CSV</button>
-      <button type="button" className="control" onClick={() => { setSearch(""); reset(); }}>Zurücksetzen</button>
+      <div className="financial-control-group">
+        <button type="button" className="control" title="Spaltenreihenfolge umkehren" aria-label="Spaltenreihenfolge umkehren" aria-pressed={filters.reverse}
+          onClick={() => update({ reverse: !filters.reverse })}>⇄</button>
+        <button type="button" className="control" onClick={download}>CSV</button>
+        <button type="button" className="control" onClick={() => { setSearch(""); reset(); }}>Zurücksetzen</button>
+      </div>
     </div>
   </div>;
 }
