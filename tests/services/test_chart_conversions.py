@@ -197,3 +197,47 @@ def test_conversion_setup_failure_keeps_raw_points_and_other_series(monkeypatch)
     assert revenue["points"]["quarter"][0]["conversions"] == {}
     assert profit["points"]["quarter"][0]["conversions"]["growth"]["value"] is None
     assert len(catalog["warnings"]) == 1
+
+
+def test_ltm_per_share_series_require_four_contiguous_quarters_and_use_current_share_count():
+    periods = [
+        ("2025-10-01", "2025-12-31"),
+        ("2026-01-01", "2026-03-31"),
+        ("2026-04-01", "2026-06-30"),
+        ("2026-07-01", "2026-09-30"),
+    ]
+    rows = []
+    for metric, unit, values in [
+        ("eps_basic", "USD/shares", [1.25, 2.5, 3.75, 4]),
+        ("eps_diluted", "USD/shares", [1, None, 3, 4]),
+        ("dividend_per_share", "USD/shares", [0.25, 0.25, 0, 0.5]),
+        ("basic_shares", "shares", [100, 110, 120, 130]),
+        ("diluted_shares", "shares", [101, 111, 121, None]),
+    ]:
+        rows.extend(
+            {
+                **financial(metric, end, value, unit=unit),
+                "start": start,
+                "accessions": [f"accession-{i}"],
+            }
+            for i, ((start, end), value) in enumerate(zip(periods, values, strict=True))
+            if value is not None
+        )
+    catalog = build_catalog(
+        {"ticker": "META"},
+        {"values": rows, "ltm": {"end": periods[-1][1], "values": []}},
+        {"blocks": []},
+        [],
+        {},
+    )
+    ltm = {row["metric"]: row["points"]["ltm"][0] for row in catalog["series"]}
+    assert ltm["eps_basic"]["value"] == 11.5
+    assert ltm["eps_basic"]["derived"]
+    assert ltm["eps_basic"]["derivation"]["periods"] == [list(period) for period in periods]
+    assert len(ltm["eps_basic"]["accessions"]) == 4
+    assert ltm["dividend_per_share"]["value"] == 1
+    assert ltm["basic_shares"]["value"] == 130
+    assert ltm["basic_shares"]["accessions"] == ["accession-3"]
+    for metric in ("eps_diluted", "diluted_shares"):
+        assert ltm[metric]["value"] is None
+        assert ltm[metric]["reason"]

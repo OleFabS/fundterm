@@ -84,6 +84,70 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
     return {"end": end, "values": values}
 
 
+LTM_PER_SHARE = {"eps_basic", "eps_diluted", "dividend_per_share"}
+LTM_SHARE_COUNTS = {"basic_shares", "diluted_shares"}
+
+
+def ltm_share_rows(rows: list[dict], end: str) -> list[dict]:
+    """Build share metrics at the statement LTM date using discrete reported quarters."""
+    series: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        metric = row["metric"]
+        if metric in LTM_PER_SHARE | LTM_SHARE_COUNTS and row["end"] <= end:
+            series.setdefault((metric, row["unit"]), []).append(row)
+    result = []
+    for (metric, _), history in series.items():
+        by_end: dict[str, dict] = {}
+        for quarter in sorted(
+            history, key=lambda row: (not row.get("derived"), row.get("filed") or "")
+        ):
+            if quarter["period"] == "quarter" and quarter["value"] is not None:
+                by_end[quarter["end"]] = quarter
+        inputs = [by_end[day] for day in sorted(by_end)[-4:]]
+        count = metric in LTM_SHARE_COUNTS
+        if count:
+            inputs = inputs[-1:]
+        valid = len(inputs) == (1 if count else 4) and inputs[-1]["end"] == end
+        valid = valid and all(
+            70 <= (date.fromisoformat(right["end"]) - date.fromisoformat(left["end"])).days <= 110
+            for left, right in zip(inputs, inputs[1:], strict=False)
+        )
+        template = inputs[-1] if inputs else max(history, key=lambda row: row["end"])
+        reason = (
+            "Aktienzahl für das letzte Quartal fehlt."
+            if count
+            else "Vier aufeinanderfolgende Quartalswerte fehlen."
+        )
+        result.append(
+            {
+                **template,
+                "end": end,
+                "period": "ltm",
+                "start": inputs[0].get("start") if valid else None,
+                "fiscal_quarter": None,
+                "value": sum(row["value"] for row in inputs) if valid else None,
+                "reason": None if valid else reason,
+                "derived": valid,
+                "accessions": list(
+                    dict.fromkeys(acc for row in inputs for acc in row.get("accessions", []))
+                )
+                if valid
+                else [],
+                "derivation": {
+                    "operation": "ltm",
+                    "formula": "Aktienzahl des letzten Quartals"
+                    if count
+                    else "Summe der letzten vier Quartale",
+                    "periods": [[row.get("start") or row["end"], row["end"]] for row in inputs],
+                    "tags": [row["tag"] for row in inputs if row.get("tag")],
+                }
+                if valid
+                else None,
+            }
+        )
+    return result
+
+
 def financials(
     payload: dict, foreign: bool, fiscal_year_end: str = "", *, sic: str | None = None
 ) -> dict:

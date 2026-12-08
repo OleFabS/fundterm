@@ -10,6 +10,7 @@ from math import isfinite
 
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
+from fundterm.services.financials import ltm_share_rows
 from fundterm.services.segments import counts_toward_total
 from fundterm.services.statement_templates import statement_templates
 from fundterm.services.valuation import VALUATIONS
@@ -107,7 +108,29 @@ def build_catalog(
     }
     fiscal: dict[str, str] = {}
     known: dict[str, str] = {}
-    for value in [*financial_rows, *(financials.get("ltm") or {}).get("values", [])]:
+    ltm = financials.get("ltm") or {}
+    ltm_values = ltm.get("values", [])
+    ltm_end = ltm.get("end")
+    if not ltm_end:
+        annual_end = max(
+            (row["end"] for row in financial_rows if row["period"] == "annual"), default=""
+        )
+        quarter_end = max(
+            (row["end"] for row in financial_rows if row["period"] == "quarter"), default=""
+        )
+        if annual_end and quarter_end > annual_end:
+            ltm_end = quarter_end
+    if ltm_end:
+        existing = {(row["metric"], row["unit"], row["end"]) for row in ltm_values}
+        ltm_values = [
+            *ltm_values,
+            *(
+                row
+                for row in ltm_share_rows(financial_rows, ltm_end)
+                if (row["metric"], row["unit"], row["end"]) not in existing
+            ),
+        ]
+    for value in [*financial_rows, *ltm_values]:
         metric, unit, period = value["metric"], value["unit"], value["period"]
         if period == "quarter":
             known[quarter_end_of(value["end"])] = value["end"]
