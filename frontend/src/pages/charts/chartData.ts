@@ -103,10 +103,13 @@ export type ChartLine = {
   selectionId?: string;
   ticker?: string;
   scale?: string;
+  decimals?: number;
 };
 
 export type ChartData = {
   categories: string[];
+  periodEnds?: string[];
+  latestPeriodIndex?: number;
   units: string[];
   missing: string[];
   skipped: string[];

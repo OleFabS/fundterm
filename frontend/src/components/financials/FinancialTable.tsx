@@ -2,7 +2,7 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
 import { ratioProvenance } from "../../pages/company/RatiosTab";
 import { STATUS_LABEL } from "../../pages/company/kpiData";
-import { isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
+import { financialDecimals, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
 export type TableRow = { series: ChartSeries; parent?: string };
 type Cell = ReturnType<typeof periodPoints>[number];
@@ -105,14 +105,14 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
               {rowDetail?.(series)}
             </th>
             {cells.map((cell, index) => <td key={columns[index].id}>
-              <CellValue cell={cell} name={series.name} decimals={filters.decimals} cik={cik} openSource={openSource} formula={series.formula} />
+              <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} formula={series.formula} />
             </td>)}
           </tr>
           {filters.growth && <tr className="financial-growth">
             <th scope="row">{series.name} · % Veränderung</th>
             {cells.map((cell, index) => <td key={columns[index].id}>
               <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
-                name={series.name} decimals={filters.decimals} cik={cik} />
+                name={series.name} decimals={financialDecimals("%", filters.decimals)} cik={cik} />
             </td>)}
           </tr>}
         </Fragment>;

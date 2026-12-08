@@ -9,7 +9,7 @@ export type TablePeriod = { id: string; end: string; label: string; cadence: Rat
 export type Scale = "1" | "1000" | "1000000" | "1000000000";
 export const scales: Record<Scale, string> = { "1": "Einheiten", "1000": "Tsd.", "1000000": "Mio.", "1000000000": "Mrd." };
 export const defaultFilters = {
-  cadence: "annual" as RatioCadence, start: "", end: "", currency: "", scale: "1" as Scale,
+  cadence: "annual" as RatioCadence, start: "", end: "", currency: "", scale: "1000000" as Scale,
   decimals: 0, reverse: false, common: false, growth: "" as "" | "growth" | "quarter_growth",
 };
 export type Filters = typeof defaultFilters;
@@ -40,27 +40,31 @@ export function tableRows(rows: ChartSeries[], section: FinancialSection) {
       : (a.order ?? orderedMetrics.indexOf(metric(a))) - (b.order ?? orderedMetrics.indexOf(metric(b))));
 }
 
+const periodMonth = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
+export function periodLabel(end: string, cadence: RatioCadence) {
+  const monthYear = `${periodMonth.format(new Date(end))} '${end.slice(2, 4)}`;
+  return cadence === "ltm" ? `LTM · ${monthYear}` : monthYear;
+}
+
 export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): TablePeriod[] {
-  const anchors = new Map<string, string>();
-  for (const row of rows) {
-    if (row.observation) continue;
-    for (const point of row.points[cadence]) {
-      const current = anchors.get(point.calendar_quarter);
-      if (!current || (row.kind === "financial" && point.end > current)) anchors.set(point.calendar_quarter, point.end);
-    }
-  }
-  const dates = new Set(rows.flatMap(row => row.points[cadence].flatMap(point => point.value == null ? [] : [
-    row.observation ? anchors.get(point.calendar_quarter) ?? point.end : point.end,
-  ])));
-  const periods = [...dates].sort().map(end => ({
-    id: end, end, cadence, label: cadence === "ltm" ? `LTM · ${end}` : end,
+  const statements = rows.filter(row => row.kind === "financial");
+  const dates = (period: RatioCadence) => [...new Set(statements.flatMap(row =>
+    row.points[period].filter(point => point.value != null).map(point => point.end),
+  ))].sort();
+  const periods = dates(cadence).map(end => ({
+    id: end, end, cadence, label: periodLabel(end, cadence),
   }));
   if (cadence === "annual") {
-    const financialEnds = rows.filter(row => row.kind === "financial").flatMap(row => row.points.ltm.map(point => point.end));
-    const latest = (financialEnds.length ? financialEnds : rows.flatMap(row => row.points.ltm.map(point => point.end))).sort().at(-1);
+    const latest = dates("ltm").at(-1);
     if (latest) periods.push({ id: "LTM", end: latest, cadence: "ltm", label: "LTM" });
   }
-  return periods.sort((a, b) => a.end.localeCompare(b.end) || Number(a.id === "LTM") - Number(b.id === "LTM"));
+  return periods;
+}
+
+export function financialDecimals(unit: string, adjustment: number) {
+  if (unit.endsWith("/shares")) return 2;
+  const base = ["%", "×", "bps", "pure"].includes(unit) ? 1 : 0;
+  return Math.max(0, Math.min(8, base + adjustment));
 }
 
 export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: Filters) {
@@ -79,11 +83,10 @@ export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: 
     const common = filters.common && row.kind === "financial";
     const conversion = common ? point?.conversions[section === "balance" ? "asset_share" : "margin"] : undefined;
     const unit = common ? "%" : row.unit;
-    const scalable = currencyOf(unit) || (row.kind === "kpi" && !["", "%", "bps", "×", "pure"].includes(unit));
-    const scaled = !common && Boolean(scalable) && !unit.includes("/") && filters.scale !== "1";
+    const scaled = /^[A-Z]{3}$/.test(unit) && filters.scale !== "1";
     const value = common ? conversion?.value ?? null : point?.value ?? null;
     return {
-      point, unit, value: value == null ? null : value / (scaled ? Number(filters.scale) : 1),
+      point, unit, decimals: financialDecimals(unit, filters.decimals), value: value == null ? null : value / (scaled ? Number(filters.scale) : 1),
       growth: filters.growth ? point?.conversions[filters.growth] : undefined,
       provenance: conversion ?? point,
       scale: scaled ? scales[filters.scale] : "",

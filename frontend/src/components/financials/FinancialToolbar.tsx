@@ -57,9 +57,9 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
       <label><input type="checkbox" aria-label="Common Size" checked={filters.common}
         onChange={event => update({ common: event.target.checked })} /> Common Size</label>
       <div className="segmented" role="group" aria-label="Nachkommastellen">
-        <button type="button" className="control" aria-label="Weniger Nachkommastellen" disabled={filters.decimals === 0}
+        <button type="button" className="control" aria-label="Weniger Nachkommastellen" disabled={filters.decimals === -1}
           onClick={() => update({ decimals: filters.decimals - 1 })}>−</button>
-        <output aria-label="Nachkommastellen">{filters.decimals}</output>
+        <output aria-label="Nachkommastellen">{filters.decimals > 0 ? `+${filters.decimals}` : filters.decimals}</output>
         <button type="button" className="control" aria-label="Mehr Nachkommastellen" disabled={filters.decimals === 8}
           onClick={() => update({ decimals: filters.decimals + 1 })}>+</button>
       </div>

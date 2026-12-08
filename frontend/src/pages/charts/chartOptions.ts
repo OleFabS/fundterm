@@ -82,20 +82,27 @@ export function chartOptions(data: ChartData, title: string, {
   theme: themeName = "dark", width = 900, image,
 }: { theme?: ChartTheme; width?: number; image?: ExportSettings } = {}): EChartsCoreOption {
   const theme = themes[themeName];
-  const formatted = new Intl.NumberFormat("de-DE", {
-    minimumFractionDigits: data.display?.decimals ?? 0, maximumFractionDigits: data.display?.decimals ?? 4,
+  const numberFormat = (decimals: number | undefined) => new Intl.NumberFormat("de-DE", {
+    minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 4,
   });
+  const formats = new Map(data.lines.map(line => [line, numberFormat(line.decimals ?? data.display?.decimals)]));
   const active = data.lines.filter(line => !line.display?.hidden);
-  const axes: { key: string; unit: string; inverse: boolean; color?: string }[] = [];
+  const axes: { key: string; unit: string; inverse: boolean; color?: string; format: Intl.NumberFormat }[] = [];
   const lines = active.map(line => {
     const color = line.display?.color ?? seriesColor(data.lines.indexOf(line));
+    const formatted = formats.get(line)!;
     const inverse = line.display?.inverse ?? false;
-    const axisKey = line.display?.ownAxis ? line.id : JSON.stringify([line.unit, inverse]);
+    const axisKey = line.display?.ownAxis ? line.id : JSON.stringify([line.unit, line.scale, inverse]);
     let axis = axes.findIndex(item => item.key === axisKey);
     if (axis < 0) {
       axis = axes.length;
-      axes.push({ key: axisKey, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
-        color: line.display?.ownAxis ? color : undefined });
+      axes.push({
+        key: axisKey, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
+        color: line.display?.ownAxis ? color : undefined,
+        format: line.decimals == null ? axisNumber : new Intl.NumberFormat("de-DE", {
+          maximumFractionDigits: Math.max(1, line.decimals),
+        }),
+      });
     }
     const guides = line.display?.guides.flatMap(guide => {
       const value = guideValue(guide, line);
@@ -138,14 +145,16 @@ export function chartOptions(data: ChartData, title: string, {
       type: "value", name: axis.unit, inverse: axis.inverse, position: "right", offset: index * gap,
       splitLine: { show: index === 0, lineStyle: { color: theme.grid } },
       nameTextStyle: { color: axis.color ?? theme.muted },
-      axisLabel: { color: axis.color ?? theme.muted, formatter: (value: number) => axisNumber.format(value) },
+      axisLabel: { color: axis.color ?? theme.muted, formatter: (value: number) => axis.format.format(value) },
     })),
     tooltip: {
       trigger: "axis", renderMode: "richText", confine: true,
       formatter: (params: { dataIndex: number }[]) => {
         const index = params[0]?.dataIndex;
         if (index === undefined) return "";
-        return [data.categories[index], ...active.map(line => {
+        return [
+          [data.categories[index], data.periodEnds?.[index]].filter(Boolean).join(" · "),
+          ...active.map(line => {
           const point = line.points[index];
           const status = [
             point?.derived && "abgeleitet",
@@ -153,7 +162,7 @@ export function chartOptions(data: ChartData, title: string, {
             point?.confirmed === true && "bestätigt",
           ].filter(Boolean).join(", ");
           const value = point?.value == null ? point?.reason ?? "kein Wert"
-            : `${formatted.format(point.value)} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
+            : `${formats.get(line)!.format(point.value)} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
           return tooltip([
             `${line.name} · ${value}`, status, point?.end,
             point?.estimated_end && "Periodenende geschätzt", point?.source, point?.document,

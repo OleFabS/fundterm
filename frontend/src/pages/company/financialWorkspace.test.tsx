@@ -45,12 +45,18 @@ function row(id: string, name: string, values: number[], unit = "USD", kind: Cha
   return { id, kind, name, unit, points: { annual, quarter: [], ltm: [] } };
 }
 
+function currencyRow(id: string, name: string, millions: number[]) {
+  const series = row(id, name, millions);
+  for (const point of series.points.annual) point.value! *= 1_000_000;
+  return series;
+}
+
 const catalog: ChartCatalog = {
   ticker: "META", fiscal_year_end: "1231",
   series: [
-    row("financial:revenue:USD", "Umsatz", [1000, 2000, 4000]),
-    row("financial:gross_profit:USD", "Bruttoergebnis", [600, 1400, 2400]),
-    row("financial:operating_income:USD", "Operatives Ergebnis", [300, 800, 1400]),
+    currencyRow("financial:revenue:USD", "Umsatz", [1000, 2000, 4000]),
+    currencyRow("financial:gross_profit:USD", "Bruttoergebnis", [600, 1400, 2400]),
+    currencyRow("financial:operating_income:USD", "Operatives Ergebnis", [300, 800, 1400]),
     row("ratio:pe", "KGV", [12, 14, 16], "×", "ratio"),
   ],
 };
@@ -88,11 +94,11 @@ it("shows same-period common size values and lets the user reverse the table col
     const common = container.querySelector<HTMLInputElement>('input[aria-label="Common Size"]');
     expect(common).not.toBeNull();
     await act(async () => common!.click());
-    expect(value()).toBe("60 %");
+    expect(value()).toBe("60,0 %");
     const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Spaltenreihenfolge umkehren"]')!;
     await act(async () => reverse.click());
-    expect(value()).toBe("60 %");
-    expect(container.querySelector("thead th:nth-child(2)")?.textContent).toContain("2021");
+    expect(value()).toBe("60,0 %");
+    expect(container.querySelector("thead th:nth-child(2)")?.textContent).toBe("Dec '21");
   });
 });
 
@@ -175,7 +181,7 @@ it("orders the chart and its legend when selected rows are dragged", async () =>
 });
 
 it("orders statement rows, expands populated children and charts a new item", async () => {
-  const rd = { ...row("financial:research_and_development:USD", "Forschung und Entwicklung", [8, 9]),
+  const rd = { ...currencyRow("financial:research_and_development:USD", "Forschung und Entwicklung", [8, 9]),
     order: 2, parent: "financial:operating_expenses:USD" };
   const costs = { ...row("financial:operating_expenses:USD", "Betriebliche Aufwendungen gesamt", [16, 20]),
     order: 3, total: true };

@@ -28,7 +28,7 @@ export function financialChart(
       id: selection.id,
       name: row.name,
       unit,
-      scale: cells[0]?.scale,
+      scale: cells[0]?.scale, decimals: cells[0]?.decimals,
       style: selection.style === "line" ? "line" : "bar",
       stack: selection.style === "stack" ? JSON.stringify([row.kind === "segment" && !row.total ? row.group_key ?? row.group : "", unit]) : undefined,
       display: selection,
@@ -37,6 +37,8 @@ export function financialChart(
   });
   return {
     categories: columns.map(column => column.label),
+    periodEnds: columns.map(column => column.end),
+    latestPeriodIndex: columns.findIndex(column => column.id === "LTM"),
     lines, units: [...new Set(lines.map(line => line.unit))],
     missing: [], skipped: [], unavailable: [], fiscalMismatch: false,
     display: { cadence: filters.cadence, decimals: filters.decimals },
