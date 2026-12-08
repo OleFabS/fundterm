@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 header { min-height: 88px; border-bottom: 1px solid #2a322c; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px 5vw; }
-header a { font-family: ui-monospace, monospace; font-size: 24px; font-weight: 700; text-decoration: none; color: inherit; }
+header > a { font-family: ui-monospace, monospace; font-size: 24px; font-weight: 700; text-decoration: none; color: inherit; }
 header a span { color: #bce88e; }
 .local, .eyebrow, footer { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: .12em; color: #a7b2a8; }
 main { padding: 72px 24px; min-height: calc(100dvh - 150px); }
