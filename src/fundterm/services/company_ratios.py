@@ -13,7 +13,7 @@ from fundterm.services.forward_ratios import (
     forward_cells,
     forward_series,
 )
-from fundterm.services.ratios import CATALOG, Ratio, RatioPeriods, calculate
+from fundterm.services.ratios import CATALOG, Inputs, Ratio, RatioPeriods, calculate
 from fundterm.services.valuation import VALUATION_CATALOG, Valuation, company_valuation
 
 Cadence = Literal["annual", "quarter", "ltm"]
@@ -75,9 +75,15 @@ def ratio_rows(
     valuation: Valuation,
     cadence: Cadence,
     columns: Iterable[str],
+    *,
+    period_inputs: dict[str, Inputs] | None = None,
 ) -> list[dict]:
     columns = list(columns)
-    inputs = {day: periods.inputs(cadence, day) for day in columns}
+    inputs = (
+        period_inputs
+        if period_inputs is not None
+        else {day: periods.inputs(cadence, day) for day in columns}
+    )
     quotes = {day: valuation.inputs(day) for day in columns}
     rows = []
     for ratio in CATALOG:
@@ -173,9 +179,15 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
         forward = forward_series(valuation, snapshots)
         cadences: tuple[Cadence, ...] = ("annual", "quarter", "ltm")
         columns = {cadence: period_columns(periods, cadence, today) for cadence in cadences}
+        inputs = {
+            cadence: {end: periods.inputs(cadence, end) for end in columns[cadence]}
+            for cadence in cadences
+        }
         rows = {
             cadence: [
-                *ratio_rows(periods, valuation, cadence, columns[cadence]),
+                *ratio_rows(
+                    periods, valuation, cadence, columns[cadence], period_inputs=inputs[cadence]
+                ),
                 *(
                     {**definition(ratio), "cells": forward[ratio.key], "observation": True}
                     for ratio in FORWARD_CATALOG
@@ -183,11 +195,15 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
             ]
             for cadence in cadences
         }
+        for cadence in cadences:
+            for end in set(periods.ends(cadence)) - inputs[cadence].keys():
+                inputs[cadence][end] = (
+                    periods.ltm(end) if cadence == "ltm" else periods.at(cadence, end)
+                )
         basis = {
             cadence: {
                 end: {key: facts[key] for key in ("revenue", "diluted_shares") if key in facts}
-                for end in sorted(set(periods.ends(cadence)) | set(columns[cadence]))
-                for facts in [periods.ltm(end) if cadence == "ltm" else periods.at(cadence, end)]
+                for end, facts in inputs[cadence].items()
             }
             for cadence in cadences
         }

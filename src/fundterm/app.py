@@ -42,6 +42,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     async def health() -> dict:
         return {"version": __version__, "status": "ok"}
 
+    from fundterm.api.chart_templates import router as chart_templates_router
     from fundterm.api.charts import router as charts_router
     from fundterm.api.company import router as company_router
     from fundterm.api.kpi import router as kpi_router
@@ -50,6 +51,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
 
     app.include_router(company_router)
     app.include_router(charts_router)
+    app.include_router(chart_templates_router)
     app.include_router(kpi_router)
     app.include_router(llm_router)
     app.include_router(watchlist_router)

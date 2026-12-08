@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from fundterm.app import create_app
+from fundterm.providers.sec.client import SecError
 
 
 def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
@@ -93,3 +94,92 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     assert trips["confirmed"] is False
     assert trips["document"] == "filing.htm"
     assert rows["KGV"]["points"]["quarter"][0]["source"] == "Yahoo"
+
+    async def segment_outage(*args):
+        raise SecError("Test-Ausfall", 503)
+
+    monkeypatch.setattr("fundterm.api.charts.company_segments", segment_outage)
+    with TestClient(app, base_url="http://localhost") as client:
+        partial = client.get("/api/company/NVDA/chart-series")
+    assert partial.status_code == 200
+    assert partial.json()["warnings"] == ["Segmente vorübergehend nicht verfügbar."]
+    assert {row["kind"] for row in partial.json()["series"]} == {"financial", "kpi", "ratio"}
+
+
+def test_templates_survive_restart_and_validate_limits(tmp_path, monkeypatch):
+    from fundterm.db.repo import Repository
+    from fundterm.providers.sec.client import SecClient
+    from fundterm.services.company import CompanyService
+
+    document = {
+        "name": "Wachstum",
+        "setup": {
+            "tickers": ["NFLX"],
+            "cadence": "quarter",
+            "start": "2024-01-01",
+            "end": "",
+            "title": "Quartale",
+            "selections": [
+                {
+                    "id": "financial:revenue:USD",
+                    "label": "Umsatz",
+                    "transform": "growth",
+                    "style": "bar",
+                    "stack": False,
+                }
+            ],
+        },
+    }
+
+    def configured_app():
+        app = create_app(tmp_path)
+        monkeypatch.setattr(app.state.config, "read", lambda: object())
+        app.state.company_service = CompanyService(
+            Repository(tmp_path / "test.duckdb"), SecClient(lambda: None)
+        )
+        return app
+
+    with TestClient(configured_app(), base_url="http://localhost") as client:
+        assert client.get("/api/chart-templates").json() == []
+        assert client.post("/api/chart-templates", json=document).status_code == 200
+        duplicate = {**document, "setup": {**document["setup"], "tickers": ["NFLX"] * 6}}
+        assert client.post("/api/chart-templates", json=duplicate).status_code == 422
+    with TestClient(configured_app(), base_url="http://localhost") as client:
+        assert client.get("/api/chart-templates").json() == [document]
+
+
+def test_stored_kpi_evidence_includes_document_url_and_extraction_period(tmp_path):
+    from fundterm.db.repo import Repository
+    from fundterm.kpi.extract import JOB_PROMPT_VERSION
+
+    repo = Repository(tmp_path / "test.duckdb")
+    try:
+        repo.put(
+            "kpi_document",
+            "123:abc",
+            {
+                "url": "https://www.sec.gov/example.htm",
+                "period": "2025-Q1",
+                "period_end": "2025-03-29",
+            },
+            "SEC",
+        )
+        repo.save_kpi(
+            "123",
+            "Take Rate",
+            "2025-Q1",
+            0.1,
+            "%",
+            "bestaetigt",
+            "abc",
+            "10%",
+            0,
+            3,
+            "fixture",
+            JOB_PROMPT_VERSION,
+        )
+        [value] = repo.kpi_values("123")
+        assert value["document_url"] == "https://www.sec.gov/example.htm"
+        assert value["period_end"] == "2025-03-29"
+    finally:
+        repo.close()

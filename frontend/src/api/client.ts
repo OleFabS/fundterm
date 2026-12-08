@@ -1,3 +1,5 @@
+import type { ChartTemplate } from "../pages/charts/chartTemplates";
+
 export type Settings = { configured: boolean; name?: string };
 export type SearchResult = { ticker: string; name: string; cik: string; exchange: string | null };
 type Freshness = { stale: boolean; fetched_at: number };
@@ -72,6 +74,7 @@ export type ChartPoint = ChartValue & {
   calendar_quarter: string;
   status?: string;
   document?: string;
+  document_url?: string | null;
   quote?: string;
   estimated_end?: boolean;
   stack_component?: boolean;
@@ -92,6 +95,7 @@ export type ChartCatalog = {
   ticker: string;
   fiscal_year_end: string | null;
   series: ChartSeries[];
+  warnings?: string[];
 };
 export type RatioInput = {
   key?: string;
@@ -233,6 +237,9 @@ export const api = {
     request<Financials>(`/company/${encodeURIComponent(ticker)}/financials`, signal),
   segments: (ticker: string, signal?: AbortSignal) =>
     request<Segments>(`/company/${encodeURIComponent(ticker)}/segments`, signal),
+  chartTemplates: (signal?: AbortSignal) => request<ChartTemplate[]>("/chart-templates", signal),
+  saveChartTemplate: (template: ChartTemplate) =>
+    request<ChartTemplate>("/chart-templates", undefined, "POST", template),
   chartDaily: (ticker: string, key: string, signal?: AbortSignal) =>
     request<{ points: ChartPoint[] }>(`/company/${encodeURIComponent(ticker)}/chart-series/daily?key=${encodeURIComponent(key)}`, signal),
   chartSeries: (ticker: string, signal?: AbortSignal) =>

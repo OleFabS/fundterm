@@ -2,6 +2,8 @@ import type { ChartCatalog, ChartPoint, ChartSeries, ChartTransform, ChartValue,
 
 export const MAX_LINES = 8;
 export const MAX_COMPANIES = 5;
+export const tickerInput = (ticker: string) => ticker.trim().toUpperCase().replaceAll(".", "-");
+export const validTicker = (ticker: string) => /^[A-Z0-9][A-Z0-9-]{0,15}$/.test(ticker);
 export const transforms: Record<ChartTransform, string> = {
   value: "Wert", growth: "Wachstum zum Vorjahr", margin: "Anteil am Umsatz", per_share: "Je Aktie",
 };
@@ -13,7 +15,7 @@ export const kinds: Record<ChartSeries["kind"], string> = {
   financial: "Financials", segment: "Segmente", kpi: "KPIs", ratio: "Kennzahlen",
 };
 
-export type Selection = { id: string; style: "line" | "bar"; transform: ChartTransform; stack: boolean };
+export type Selection = { id: string; label?: string; style: "line" | "bar"; transform: ChartTransform; stack: boolean };
 export type ChartSetup = {
   tickers: string[];
   selections: Selection[];
@@ -41,16 +43,23 @@ export function label(row: ChartSeries): string {
   return row.group ? `${row.group} · ${row.name}` : row.name;
 }
 
+function seriesParts(id: string): string[] {
+  try {
+    const parts: unknown = JSON.parse(id);
+    return Array.isArray(parts) && parts.every(part => typeof part === "string") ? parts : [];
+  } catch {
+    return [];
+  }
+}
+
+export function selectionName(id: string): string {
+  return seriesParts(id).slice(1, id.startsWith('["segment",') ? 3 : 2).join(" · ") || id;
+}
+
 function identity(id: string): string {
   if (id.startsWith("financial:")) return id.split(":").slice(0, -1).join(":");
-  if (id.startsWith("[")) {
-    try {
-      const parts: unknown = JSON.parse(id);
-      if (Array.isArray(parts)) return JSON.stringify(parts.filter((_, index) => index !== (parts[0] === "segment" ? 3 : 2)));
-    } catch {
-      return id;
-    }
-  }
+  const parts = seriesParts(id);
+  if (parts.length) return JSON.stringify(parts.filter((_, index) => index !== (parts[0] === "segment" ? 3 : 2)));
   return id;
 }
 
@@ -99,6 +108,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
   const units: string[] = [];
   const missing: string[] = [];
   const skipped: string[] = [];
+  const unavailable: string[] = [];
   const dates = new Set<string>();
   const compare = setup.tickers.length > 1;
   const fiscalEnds = catalogs.map(catalog => catalog.fiscal_year_end).filter(Boolean);
@@ -111,7 +121,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
     for (const catalog of catalogs) {
       const row = matchingSeries(catalog, selection.id);
       if (!row) {
-        missing.push(`${catalog.ticker} · ${original ? label(original) : selection.id}`);
+        missing.push(`${catalog.ticker} · ${original ? label(original) : selection.label || selectionName(selection.id)}`);
         continue;
       }
       const unit = selection.transform === "value" ? row.unit
@@ -140,6 +150,10 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
         skipped.push(`${name} (keine Werte im Zeitraum)`);
         continue;
       }
+      if ([...byDate.values()].every(point => point.value === null)) {
+        const reasons = [...new Set([...byDate.values()].map(point => point.reason).filter(Boolean))];
+        unavailable.push(`${name} (${reasons.join(" · ") || "keine Werte im Zeitraum"})`);
+      }
       if (!units.includes(unit)) {
         if (units.length === 2) {
           skipped.push(`${name} (mehr als zwei Einheiten ausgewählt)`);
@@ -157,7 +171,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
   const categories = setup.cadence === "daily" || (compare && setup.cadence === "annual")
     ? sorted : timeline(sorted[0], sorted.at(-1) ?? "");
   return {
-    categories, units, missing, skipped, fiscalMismatch,
+    categories, units, missing, skipped, unavailable, fiscalMismatch,
     lines: pending.map(({ byDate, ...line }): Line => ({
       ...line, points: categories.map(date => byDate.get(date)),
     })),

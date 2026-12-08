@@ -5,8 +5,10 @@ from fastapi import APIRouter, HTTPException, Request
 
 from fundterm.api.company import financial_data, service
 from fundterm.api.kpi import stored_kpi_values
+from fundterm.providers.sec.client import SecError
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.charts import build_catalog, point
+from fundterm.services.company import CompanyService
 from fundterm.services.company_ratios import chart_ratio_rows, daily_ratios
 from fundterm.services.segments import company_segments
 from fundterm.services.valuation import VALUATIONS
@@ -16,15 +18,28 @@ router = APIRouter(prefix="/api")
 
 @router.get("/company/{ticker}/chart-series")
 async def chart_series(ticker: str, request: Request) -> dict:
-    provider = service(request)
+    return await load_catalog(service(request), ticker)
+
+
+async def load_catalog(provider: CompanyService, ticker: str) -> dict:
     issuer = await provider.company(ticker)
+    warnings = []
+
+    async def segment_data() -> dict:
+        try:
+            return await company_segments(provider, issuer["ticker"])
+        except SecError:
+            warnings.append("Segmente vorübergehend nicht verfügbar.")
+            return {"blocks": []}
+
     financials, segments, kpis, (ratios, basis) = await asyncio.gather(
         financial_data(provider, issuer),
-        company_segments(provider, issuer["ticker"]),
+        segment_data(),
         stored_kpi_values(provider, issuer["cik"]),
         chart_ratio_rows(provider, issuer),
     )
-    return build_catalog(issuer, financials, segments, kpis, ratios, basis=basis)
+    catalog = build_catalog(issuer, financials, segments, kpis, ratios, basis=basis)
+    return {**catalog, "warnings": warnings}
 
 
 @router.get("/company/{ticker}/chart-series/daily")

@@ -83,3 +83,24 @@ def test_conversion_requires_same_period_and_propagates_kpi_and_denominator_stat
     assert conversions["per_share"]["unit"] == "USD/shares"
     trips = next(row for row in catalog["series"] if row["name"] == "Trips")
     assert trips["points"]["quarter"][0]["conversions"]["margin"]["value"] is None
+
+
+def test_kpi_percentages_use_percentage_points_and_keep_the_original_status():
+    kpis = [
+        {
+            "name": "Take Rate",
+            "period": "2025-Q1",
+            "period_end": "2025-03-29",
+            "unit": "%",
+            "value": 0.215,
+            "status": "unbestaetigt",
+            "document": "accession",
+        }
+    ]
+    chart = build_catalog({"ticker": "UBER"}, {"values": []}, {"blocks": []}, kpis, {})
+    row = chart["series"][0]
+    assert row["points"]["annual"] == row["points"]["ltm"] == []
+    sample = row["points"]["quarter"][0]
+    assert sample["end"] == "2025-03-29"
+    assert sample["value"] == 21.5
+    assert sample["confirmed"] is False

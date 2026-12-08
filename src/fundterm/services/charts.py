@@ -2,6 +2,7 @@
 
 import json
 from calendar import monthrange
+from collections import defaultdict
 from datetime import date
 
 from fundterm.kpi.documents import quarter_end_of
@@ -63,8 +64,10 @@ def _kpi_end(
     period = row["period"]
     if "-Q" not in period:
         return period, False
-    if end := fiscal.get(period) or filings.get(row["document"]) or known.get(period):
+    if end := row.get("period_end") or filings.get(row["document"]) or fiscal.get(period):
         return end, False
+    if end := known.get(period):
+        return end, True
     year, quarter = period.split("-Q")
     month = int(quarter) * 3
     return date(int(year), month, monthrange(int(year), month)[1]).isoformat(), True
@@ -148,20 +151,30 @@ def build_catalog(
         if filing.get("reportDate")
         and filing.get("form", "").removesuffix("/A") in {"10-K", "10-Q", "20-F", "40-F"}
     }
+    units_by_kpi: dict[str, set[str]] = defaultdict(set)
+    for value in kpis:
+        if value["unit"]:
+            units_by_kpi[value["name"]].add(value["unit"])
     for value in kpis:
         name, unit = value["name"], value["unit"]
+        if not unit and len(units_by_kpi[name]) == 1:
+            unit = next(iter(units_by_kpi[name]))
         end, estimated = _kpi_end(value, fiscal, filings, known)
         row = series(_identity("kpi", name, unit), "kpi", name, unit)
         status = value["status"]
+        amount = value["value"]
+        if unit == "%" and amount is not None:
+            amount *= 100
         _add(
             row,
             "quarter",
             {"end": end},
             point(
-                {**value, "end": end},
+                {**value, "end": end, "value": amount},
                 confirmed={"bestaetigt": True, "unbestaetigt": False}.get(status),
                 status=status,
                 document=value["document"],
+                document_url=value.get("document_url"),
                 quote=value.get("quote"),
                 estimated_end=estimated,
             ),
@@ -179,10 +192,23 @@ def build_catalog(
                 daily=item["key"] in VALUATIONS,
             )
             for value in item["cells"]:
-                sources = dict.fromkeys(
-                    part["source"] for part in value.get("inputs", []) if part.get("source")
+                inputs = value.get("inputs", [])
+                sources = dict.fromkeys(part["source"] for part in inputs if part.get("source"))
+                accessions = list(
+                    dict.fromkeys(
+                        acc for part in inputs for acc in part.get("accessions", []) if acc
+                    )
                 )
-                _add(row, cadence, value, point(value, source=" + ".join(sources)))
+                _add(
+                    row,
+                    cadence,
+                    value,
+                    point(
+                        value,
+                        source=" + ".join(sources),
+                        accessions=accessions,
+                    ),
+                )
 
     for row in catalog.values():
         row["points"] = {

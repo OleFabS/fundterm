@@ -4,18 +4,18 @@ import { useSearchParams } from "react-router-dom";
 import { api, type ChartCatalog, type ChartSeries, type ChartTransform } from "../../api/client";
 import {
   addSelection, cadences, chartData, dailyKey, kinds, label, MAX_COMPANIES, MAX_LINES,
-  matchingSeries, searchSeries, transforms, type ChartCadence, type ChartSetup, type Selection,
+  matchingSeries, searchSeries, selectionName, tickerInput, transforms, validTicker, type ChartCadence, type ChartSetup, type Selection,
 } from "./chartData";
+import { ChartActions } from "./ChartActions";
+import { TemplateControls } from "./TemplateControls";
 import { ChartPreview } from "./ChartPreview";
 
-const isTicker = (ticker: string) => /^[A-Z0-9][A-Z0-9.-]{0,15}$/.test(ticker);
-
 function initial(params: URLSearchParams): ChartSetup {
-  const ticker = params.get("ticker")?.toUpperCase() ?? "";
+  const ticker = tickerInput(params.get("ticker") ?? "");
   const cadence = params.get("cadence");
   const id = params.get("series");
   return {
-    tickers: isTicker(ticker) ? [ticker] : [],
+    tickers: validTicker(ticker) ? [ticker] : [],
     selections: id ? addSelection([], id) : [],
     cadence: cadence === "annual" || cadence === "ltm" ? cadence : "quarter",
     start: "", end: "", title: "",
@@ -36,6 +36,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   const [ticker, setTicker] = useState("");
   const [search, setSearch] = useState("");
   const [picker, setPicker] = useState("");
+  const [stackNotice, setStackNotice] = useState("");
   const { results: queries, catalogs } = useQueries({
     combine: catalogResults,
     queries: setup.tickers.map(symbol => ({
@@ -63,12 +64,20 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   const chart = setup.cadence === "daily" ? chartData(setup, catalogs, Object.fromEntries(
     dailyRows.map(({ ticker, row }, index) => [dailyKey(ticker, row), dailyQueries[index].data?.points ?? []]),
   )) : plotted;
-  const chartTitle = setup.title.trim() || "Chart";
+  const singleLine = setup.selections.length === 1 ? chart.lines[0] : undefined;
+  const chartTitle = setup.title.trim() || singleLine?.name.split(" · ").slice(1).join(" · ") || "Chart";
+  const namedSetup = {
+    ...setup,
+    selections: setup.selections.map(item => {
+      const row = catalogs.map(catalog => matchingSeries(catalog, item.id)).find(Boolean);
+      return { ...item, label: row ? label(row) : item.label ?? selectionName(item.id) };
+    }),
+  };
 
   function addCompany(event: FormEvent) {
     event.preventDefault();
-    const symbol = ticker.trim().toUpperCase();
-    if (!isTicker(symbol) || setup.tickers.length >= MAX_COMPANIES || setup.tickers.includes(symbol)) return;
+    const symbol = tickerInput(ticker);
+    if (!validTicker(symbol) || setup.tickers.length >= MAX_COMPANIES || setup.tickers.includes(symbol)) return;
     setSetup(previous => ({ ...previous, tickers: [...previous.tickers, symbol] }));
     setTicker("");
   }
@@ -78,9 +87,15 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   }
 
   function addStack(group: string, unit: string) {
-    if (!selectedCatalog) return;
+    if (!selectedCatalog || setup.cadence === "daily") return;
+    const cadence = setup.cadence;
     const rows = selectedCatalog.series.filter(row => row.group === group && row.unit === unit &&
-      setup.cadence !== "daily" && row.points[setup.cadence].some(point => point.stack_component && point.value != null));
+      row.points[cadence].some(point => point.stack_component && point.value != null));
+    const additions = rows.filter(row => !setup.selections.some(selection => selection.id === row.id));
+    const remaining = MAX_LINES - setup.selections.length;
+    setStackNotice(additions.length > remaining
+      ? `Reihenlimit erreicht. Im Stapel fehlen ${additions.slice(remaining).map(row => row.name).join(", ")}.`
+      : "");
     setSetup(previous => {
       const selections = rows.reduce((items, row) => addSelection(items, row.id), previous.selections);
       const ids = new Set(rows.map(row => row.id));
@@ -107,7 +122,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     <div className="builder-controls">
       <form className="builder-fields" onSubmit={addCompany}>
         <label>Ticker <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder="z. B. NFLX" maxLength={16} /></label>
-        <button className="control" disabled={!isTicker(ticker.trim().toUpperCase()) || setup.tickers.length >= MAX_COMPANIES}>Firma hinzufügen</button>
+        <button className="control" disabled={!validTicker(tickerInput(ticker)) || setup.tickers.length >= MAX_COMPANIES}>Firma hinzufügen</button>
       </form>
       {setup.tickers.length > 0 && <ul className="builder-companies" aria-label="Firmen">
         {setup.tickers.map((symbol, index) => <li key={symbol}>
@@ -146,12 +161,13 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
           disabled={setup.selections.length >= MAX_LINES || setup.selections.some(item => item.id === row.id)}
           onClick={() => addSeries(row)}>{label(row)} <small>{row.unit} · {kinds[row.kind]}</small></button></li>)}
       </ul>
+      {stackNotice && <p role="status" className="notice">{stackNotice}</p>}
       {matches.length === 0 && <p className="notice">Keine passenden Reihen.</p>}
     </div>}
     {setup.selections.length > 0 && <ul className="builder-selected" aria-label="Ausgewählte Reihen">
       {setup.selections.map(item => {
         const row = catalogs.map(catalog => matchingSeries(catalog, item.id)).find(Boolean);
-        const name = row ? label(row) : item.id;
+        const name = row ? label(row) : item.label ?? selectionName(item.id);
         return <li key={item.id} className="builder-fields">
           <span>{name}</span>
           <label>Darstellung <select aria-label={`Darstellung für ${name}`} value={item.style} onChange={event => update(item.id, { style: event.target.value as Selection["style"] })}>
@@ -170,9 +186,16 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       })}
     </ul>}
     {chart.fiscalMismatch && setup.cadence !== "daily" && <p role="status" className="notice">Abweichende Geschäftsjahre. Der Vergleich richtet die Werte nach Kalenderquartal aus.</p>}
+    {catalogs.flatMap(catalog => (catalog.warnings ?? []).map(warning =>
+      <p role="status" className="notice" key={`${catalog.ticker}:${warning}`}>{catalog.ticker} · {warning}</p>,
+    ))}
     {dailyQueries.some(query => query.isPending) && <p role="status">Tageswerte werden geladen …</p>}
     {dailyQueries.map((query, index) => query.isError && <p role="alert" key={dailyKey(dailyRows[index].ticker, dailyRows[index].row)}>{query.error.message}</p>)}
-    {[...chart.missing, ...chart.skipped].map((message, index) => <p role="status" className="notice" key={index}>{message}</p>)}
-    {chart.lines.length > 0 && <ChartPreview data={chart} title={chartTitle} tickers={setup.tickers} />}
+    {[...chart.missing, ...chart.skipped, ...chart.unavailable].map((message, index) => <p role="status" className="notice" key={index}>{message}</p>)}
+    {chart.lines.length > 0 && <>
+      <ChartActions data={chart} title={chartTitle} tickers={setup.tickers} />
+      <ChartPreview data={chart} title={chartTitle} tickers={setup.tickers} />
+    </>}
+    <TemplateControls setup={namedSetup} apply={template => { setSetup(template); setStackNotice(""); }} />
   </section>;
 }

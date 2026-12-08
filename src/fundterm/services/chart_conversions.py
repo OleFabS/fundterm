@@ -68,7 +68,7 @@ def add_conversions(series: list[dict], basis: dict) -> None:
         for cadence, points in row["points"].items():
             values = {date.fromisoformat(point["end"]): point for point in points}
             days = sorted(values)
-            for point in points:
+            for day_date, point in values.items():
                 day = point["end"]
                 denominators = basis.get(cadence, {}).get(day, {})
                 sales = revenue.get((cadence, day, unit))
@@ -78,7 +78,7 @@ def add_conversions(series: list[dict], basis: dict) -> None:
                 point["conversions"] = {
                     "growth": _conversion(
                         point,
-                        values.get(_prior(days, date.fromisoformat(day)) or date.min),
+                        values.get(_prior(days, day_date) or date.min),
                         "%",
                         growth,
                         "Kein Vorjahreswert",

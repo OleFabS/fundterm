@@ -69,3 +69,22 @@ it("retains actual observation dates in the daily valuation view", () => {
   expect(result.categories).toEqual(["2025-01-26", "2025-02-26"]);
   expect(result.lines[0].points.map(cell => cell?.value)).toEqual([20, 25]);
 });
+
+it("applies a template to a second company and names an unavailable series", async () => {
+  const { applyTemplate } = await import("./chartTemplates");
+  const selections = [
+    { ...addSelection([], revenue)[0], transform: "growth" as const, label: "Umsatz" },
+    { ...addSelection([], "segment-only")[0], label: "Streaming · UCAN" },
+  ];
+  const transferred = applyTemplate({
+    name: "Quartale", setup: { ...setup, start: "2024-01-01", selections },
+  }, "NVDA");
+  expect(transferred.tickers).toEqual(["NVDA"]);
+  expect(transferred.start).toBe("2024-01-01");
+  expect(transferred.selections[0].transform).toBe("growth");
+  const result = chartData(transferred, [
+    catalog("NVDA", "0126", [series(revenue, "Umsatz", [{ ...point("2025-01-26", 10), conversions: { growth: { ...point("2025-01-26", 10), unit: "%" } } }])]),
+  ]);
+  expect(result.lines.map(line => line.name)).toEqual(["NVDA · Umsatz · Wachstum zum Vorjahr"]);
+  expect(result.missing).toEqual(["NVDA · Streaming · UCAN"]);
+});

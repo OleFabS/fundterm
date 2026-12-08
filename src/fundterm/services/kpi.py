@@ -274,7 +274,7 @@ class KpiService:
             self.repo.put,
             "kpi_document",
             f"{job.cik}:{source.accession}",
-            {"text": document.text, "url": source.url},
+            {"text": document.text, "url": source.url, "period": period, "period_end": end},
             "SEC",
         )
         job.filing = source

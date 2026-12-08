@@ -1,11 +1,11 @@
 import { BarChart, LineChart } from "echarts/charts";
 import { GraphicComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { getInstanceByDom, init, use, type EChartsCoreOption } from "echarts/core";
+import { init, use, type EChartsCoreOption } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import type { chartData, PlottedPoint } from "./chartData";
 
 use([BarChart, LineChart, GraphicComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
-export { init, getInstanceByDom };
+export { init };
 
 const colors = ["#205bc3", "#9d3e2d", "#007565", "#7640a8", "#9a6500", "#aa3568", "#326278", "#515966"];
 const fmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
@@ -36,11 +36,14 @@ function tooltip(text: string): string {
   })[character] ?? character);
 }
 
-export function chartOptions(data: ReturnType<typeof chartData>, title: string, tickers: string[], created: Date): EChartsCoreOption {
+export function chartOptions(data: ReturnType<typeof chartData>, title: string, tickers: string[], created: Date, exporting = false): EChartsCoreOption {
   const range = data.categories.length ? `${data.categories[0]} bis ${data.categories.at(-1)}` : "Kein Zeitraum";
   const subtitle = [tickers.join(" · "), data.units.join(" / "), range].filter(Boolean).join("   |   ");
+  const palette = data.lines.length <= colors.length ? colors : data.lines.map((_, index) =>
+    `hsl(${Math.round(index * 137.508) % 360}, 64%, ${34 + Math.floor(index / 8) * 4}%)`,
+  );
   const lines = data.lines.map((line, index) => {
-    const color = colors[index % colors.length];
+    const color = palette[index];
     const common = {
       name: line.name, id: line.id, type: line.style, yAxisIndex: data.units.indexOf(line.unit),
       itemStyle: { color },
@@ -49,7 +52,7 @@ export function chartOptions(data: ReturnType<typeof chartData>, title: string, 
     return line.style === "bar" ? {
       ...common, stack: line.stack, stackStrategy: "all", barMaxWidth: 42,
     } : {
-      ...common, symbol: "circle", showSymbol: true, connectNulls: false,
+      ...common, symbol: "circle", showSymbol: true, showAllSymbol: true, connectNulls: false,
       lineStyle: { color, width: line.observation ? 0 : 2 },
     };
   });
@@ -59,13 +62,24 @@ export function chartOptions(data: ReturnType<typeof chartData>, title: string, 
     backgroundColor: "#ffffff",
     textStyle: { color: "#182238", fontFamily: "system-ui, sans-serif" },
     graphic: [
+      ...(exporting ? data.lines.map((line, index) => {
+        const col = index % 4;
+        const row = Math.floor(index / 4);
+        return {
+          type: "text", left: 18 + col * 295, top: 72 + row * 16,
+          style: {
+            text: `● ${line.name}`, font: "11px system-ui", fill: palette[index],
+            width: 281, overflow: "truncate",
+          },
+        };
+      }) : []),
       { type: "text", left: 18, top: 14, style: { text: title, font: "600 21px system-ui", fill: "#182238" } },
       { type: "text", left: 18, top: 47, style: { text: subtitle, font: "13px system-ui", fill: "#38465d" } },
       { type: "text", left: 18, bottom: 38, style: { text: provenanceLegend, font: "13px system-ui", fill: "#38465d" } },
       { type: "text", left: 18, bottom: 16, style: { text: sourceLine(created), font: "12px system-ui", fill: "#38465d" } },
     ],
-    legend: { type: "scroll", top: 70, left: 18, right: 18 },
-    grid: { top: 132, bottom: 91, left: 98, right: 98 },
+    legend: { type: "scroll", top: 70, left: 18, right: 18, show: !exporting },
+    grid: { top: exporting ? Math.max(100, 91 + Math.ceil(lines.length / 4) * 16) : 132, bottom: 91, left: 98, right: 98 },
     xAxis: { type: "category", data: data.categories, axisLabel: { hideOverlap: true } },
     yAxis: data.units.map((unit, index) => ({ type: "value", name: unit, position: index ? "right" : "left", alignTicks: true, axisLabel: { formatter: (value: number) =>
       new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 }).format(value),

@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
-import type { ChartCatalog } from "../../api/client";
+import { api, type ChartCatalog } from "../../api/client";
 import ChartsPage from "./ChartsPage";
 
 vi.mock("./ChartPreview", () => ({
@@ -15,6 +15,8 @@ vi.mock("./ChartPreview", () => ({
 it("selects a series from the catalog and compares a second fiscal calendar", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const cache = new QueryClient();
+  cache.setQueryData(["chart-templates"], []);
+  const templates = vi.spyOn(api, "chartTemplates").mockResolvedValue([]);
   for (const [ticker, end, fiscal_year_end] of [
     ["NFLX", "2025-03-31", "1231"], ["NVDA", "2025-01-26", "0126"],
   ]) {
@@ -47,6 +49,59 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
   } finally {
     await act(async () => root.unmount());
     cache.clear();
+    templates.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("loads a database template onto another company and displays the missing name", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const cache = new QueryClient();
+  const id = "financial:revenue:USD";
+  const template = {
+    name: "Umsatz und Streaming",
+    setup: {
+      tickers: ["NFLX"], cadence: "quarter" as const, start: "", end: "", title: "",
+      selections: [
+        { id, label: "Umsatz", style: "bar" as const, transform: "value" as const, stack: false },
+        { id: "region", label: "Streaming · UCAN", style: "bar" as const, transform: "value" as const, stack: true },
+      ],
+    },
+  };
+  cache.setQueryData(["chart-templates"], [template]);
+  const templates = vi.spyOn(api, "chartTemplates").mockResolvedValue([template]);
+  cache.setQueryData<ChartCatalog>(["chart-series", "AAPL"], {
+    ticker: "AAPL", fiscal_year_end: "0926", series: [{
+      id, kind: "financial", name: "Umsatz", unit: "USD",
+      points: { annual: [], ltm: [], quarter: [{
+        end: "2025-03-29", calendar_quarter: "2025-Q1", value: 10, source: "SEC",
+        derived: false, confirmed: null, reason: null, accessions: [], conversions: {},
+      }] },
+    }],
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={cache}>
+      <MemoryRouter><ChartsPage /></MemoryRouter>
+    </QueryClientProvider>));
+    const controls = container.querySelector('[aria-labelledby="builder-templates"]')!;
+    const select = controls.querySelector("select")!;
+    const target = controls.querySelectorAll("input")[1];
+    await act(async () => {
+      select.value = template.name;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(target, "AAPL");
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const button = Array.from(controls.querySelectorAll("button")).find(item => item.textContent?.includes("Auf Firma anwenden"))!;
+    await act(async () => button.click());
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Reihen");
+    expect(container.textContent).toContain("AAPL · Streaming · UCAN");
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    templates.mockRestore();
     vi.unstubAllGlobals();
   }
 });

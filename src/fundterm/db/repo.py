@@ -59,6 +59,13 @@ class Repository:
                 [kind, key, json.dumps(value), source, time.time() if now is None else now],
             )
 
+    def chart_templates(self) -> list[dict]:
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT payload FROM records WHERE kind = 'chart_template' ORDER BY key"
+            ).fetchall()
+        return [json.loads(payload) for (payload,) in rows]
+
     def set_watchlist(self, ticker: str, present: bool) -> None:
         with self._lock:
             if present:
@@ -173,17 +180,20 @@ class Repository:
             )
 
     def kpi_values(self, cik: str) -> list[dict]:
-        columns = (
-            "cik, name, period, value, unit, status, document, quote, "
-            "start_offset, end_offset, model, prompt_version"
-        )
         with self._lock:
-            rows = self._connection.execute(
-                f"SELECT {columns} FROM kpi_values WHERE cik = ? ORDER BY name, period",
+            cursor = self._connection.execute(
+                "SELECT k.cik, name, period, value, unit, status, document, quote, "
+                "start_offset, end_offset, model, prompt_version, "
+                "json_extract_string(doc.payload, '$.url') AS document_url, "
+                "CASE WHEN json_extract_string(doc.payload, '$.period') = k.period "
+                "THEN json_extract_string(doc.payload, '$.period_end') END AS period_end "
+                "FROM kpi_values k LEFT JOIN records doc "
+                "ON doc.kind = 'kpi_document' AND doc.key = k.cik || ':' || k.document "
+                "WHERE k.cik = ? ORDER BY name, period",
                 [cik],
-            ).fetchall()
-        names = [item.strip() for item in columns.split(",")]
-        return [dict(zip(names, row, strict=True)) for row in rows]
+            )
+            columns = [column[0] for column in cursor.description]
+            return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
     def kpi_documents(self, cik: str) -> dict[str, dict]:
         """Every stored extraction document for an issuer, keyed by accession."""
