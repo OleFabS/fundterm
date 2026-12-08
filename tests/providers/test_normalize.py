@@ -161,11 +161,12 @@ def test_52_53_week_fiscal_year_matches_annual_filing():
     assert fiscal_year_end_period("2026-01-02", "1231", annual_dates) == "2025-Q4"
 
 
-
 def test_january_and_august_closes_keep_their_calendar_fiscal_years():
     # WMT, NVDA and COST actual annual reporting dates.
     for finish, nominal_close in (
-        ("2026-01-31", "0131"), ("2026-01-25", "0129"), ("2025-08-31", "0830")
+        ("2026-01-31", "0131"),
+        ("2026-01-25", "0129"),
+        ("2025-08-31", "0830"),
     ):
         start = (date.fromisoformat(finish) - timedelta(weeks=52) + timedelta(days=1)).isoformat()
         data = payload({"Revenues": [fact(start, finish, 100)]})
@@ -193,3 +194,43 @@ def test_historical_quarters_survive_a_fiscal_year_end_change():
     ] == [(2024, quarter) for quarter in range(1, 5)]
     assert fiscal_year_end_period("2024-06-30", "1231", {"2024-06-30"}) == "2024-Q4"
     assert fiscal_year_end_period("2024-06-30", "0230", {"2024-06-30"}) == ""
+
+
+def test_statement_standard_tags_preserve_signs_and_ignore_extensions():
+    annual = fact("2023-01-01", "2023-12-31", 13)
+    rows = normalize(
+        {
+            "facts": {
+                **payload({"ResearchAndDevelopmentExpense": [annual]})["facts"],
+                **payload({"Inventories": [fact(None, "2023-12-31", 40)]}, "ifrs-full", "EUR")[
+                    "facts"
+                ],
+                **payload({"MarketingExpense": [annual]}, "example")["facts"],
+            }
+        }
+    )
+    assert {(row["metric"], row["unit"], row["value"]) for row in rows} == {
+        ("research_and_development", "USD", 13),
+        ("inventory", "EUR", 40),
+    }
+
+
+def test_statement_weighted_shares_do_not_derive_q4():
+    rows = normalize(
+        payload(
+            {
+                "WeightedAverageNumberOfSharesOutstandingBasic": [
+                    fact("2023-01-01", "2023-09-30", 100),
+                    fact("2023-01-01", "2023-12-31", 101),
+                ],
+                "PaymentsToAcquireBusinessesNetOfCashAcquired": [
+                    fact("2023-01-01", "2023-09-30", 8),
+                    fact("2023-01-01", "2023-12-31", 13),
+                ],
+            }
+        )
+    )
+    assert [(row["metric"], row["value"]) for row in rows if row["period"] == "quarter"] == [
+        ("acquisitions", 5)
+    ]
+    assert any(row["metric"] == "basic_shares" and row["period"] == "annual" for row in rows)

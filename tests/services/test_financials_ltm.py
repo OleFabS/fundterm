@@ -158,5 +158,28 @@ def test_nflx_quarterly_ltm_and_missing_comparative():
     ],
 )
 def test_existing_financial_rows_are_unchanged(ticker, foreign, digest):
-    rows = financials(fixture(ticker), foreign)["values"]
+    original_metrics = {
+        "assets",
+        "investing_cash_flow",
+        "financing_cash_flow",
+        "cash",
+        "eps_basic",
+        "operating_income",
+        "net_income",
+        "current_liabilities",
+        "capital_expenditure",
+        "eps_diluted",
+        "current_assets",
+        "gross_profit",
+        "liabilities",
+        "operating_cash_flow",
+        "cost_of_revenue",
+        "equity",
+        "revenue",
+    }
+    rows = [
+        row
+        for row in financials(fixture(ticker), foreign)["values"]
+        if row["metric"] in original_metrics
+    ]
     assert sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest() == digest
