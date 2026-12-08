@@ -1,0 +1,121 @@
+import { Fragment, useState, type ReactNode } from "react";
+import type { ChartSeries } from "../../api/client";
+import { ratioProvenance } from "../../pages/company/RatiosTab";
+import { isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
+
+export type TableRow = { series: ChartSeries; parent?: string };
+type Cell = ReturnType<typeof periodPoints>[number];
+type Source = (name: string, period: string, document?: string) => void;
+export type TableProps = {
+  columns: TablePeriod[]; filters: Filters; selected: string[]; toggle: (id: string) => void;
+  cik: string; openSource?: Source; rowDetail?: (series: ChartSeries) => ReactNode;
+};
+
+export function financialNumber(value: number, decimals: number, unit: string) {
+  return `${new Intl.NumberFormat("de-DE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)}${unit === "%" ? " %" : ""}`;
+}
+
+function CellValue({ cell, name, decimals, formula, cik, openSource }: {
+  cell: Cell; name: string; decimals: number; formula?: string; cik: string; openSource?: Source;
+}) {
+  const info = cell.provenance;
+  const point = cell.point;
+  const display = cell.value == null ? "–" : financialNumber(cell.value, decimals, cell.unit);
+  const marker = `${info?.derived ? " †" : ""}${info?.confirmed === false ? " ?" : ""}`;
+  if (!info) return <span className="missing" aria-label="Kein Wert vorhanden">{display}</span>;
+  const facts = [
+    info.source, [point?.namespace, point?.tag].filter(Boolean).join(":"), point?.axis, point?.member,
+    [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
+    info.derived && "Abgeleitet", info.confirmed === false && "Unbestätigt", info.reason,
+    point?.estimated_end && "Periodenende geschätzt", point?.derivation?.formula, formula,
+    ...(point?.inputs ?? []).flatMap(ratioProvenance),
+  ].filter(Boolean).join("\n");
+  return <details className="provenance">
+    <summary className={info.confirmed === false ? "unconfirmed-financial" : undefined} title={facts}>{display}{marker}</summary>
+    <div className="source-detail">
+      {facts}
+      {info.accessions.filter(Boolean).map(accession => <div key={accession}>
+        {cik ? <a target="_blank" rel="noreferrer" href={
+          `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll("-", "")}/${accession}-index.html`
+        }>SEC-Filing {accession}</a> : accession}
+      </div>)}
+      {point?.quote && openSource && <button className="control" type="button"
+        onClick={() => openSource(name, point.reported_period ?? point.end, point.document)}>Fundstelle öffnen</button>}
+    </div>
+  </details>;
+}
+
+export function FinancialTable({ title, rows, columns, filters, selected, toggle, cik, openSource, rowDetail }: TableProps & {
+  title: string; rows: TableRow[];
+}) {
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const parents = new Map(rows.map(row => [row.series.id, row.parent]));
+  const expandable = new Set(rows.flatMap(row => row.parent ?? []));
+  function visible(id: string) {
+    const seen = new Set<string>();
+    for (let parent = parents.get(id); parent && parents.has(parent) && !seen.has(parent); parent = parents.get(parent)) {
+      if (!expanded.includes(parent)) return false;
+      seen.add(parent);
+    }
+    return true;
+  }
+  return <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
+    <table>
+      <thead><tr><th scope="col">{title}</th>{columns.map(column =>
+        <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
+      )}</tr></thead>
+      <tbody>{rows.filter(row => visible(row.series.id)).map(({ series, parent }) => {
+        const cells = periodPoints(series, columns, filters);
+        const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
+        return <Fragment key={series.id}>
+          <tr className={isTotal(series) ? "financial-total" : undefined}>
+            <th scope="row" data-child={Boolean(parent)}>
+              <label className="financial-row-label">
+                <input type="checkbox" checked={selected.includes(series.id)} onChange={() => toggle(series.id)} aria-label={series.name} />
+                <span>{series.name} <small>{[cells[0]?.scale, unit].filter(Boolean).join(" ")}</small></span>
+              </label>
+              {expandable.has(series.id) && <button type="button" className="control financial-expand"
+                aria-expanded={expanded.includes(series.id)} aria-label={`Unterposten von ${series.name}`}
+                onClick={() => setExpanded(current => current.includes(series.id) ? current.filter(id => id !== series.id) : [...current, series.id])}>
+                {expanded.includes(series.id) ? "⌄" : "›"}
+              </button>}
+              {rowDetail?.(series)}
+            </th>
+            {cells.map((cell, index) => <td key={columns[index].id}>
+              <CellValue cell={cell} name={series.name} decimals={filters.decimals} cik={cik} openSource={openSource} formula={series.formula} />
+            </td>)}
+          </tr>
+          {filters.growth && <tr className="financial-growth">
+            <th scope="row">{series.name} · % Veränderung</th>
+            {cells.map((cell, index) => <td key={columns[index].id}>
+              <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
+                name={series.name} decimals={filters.decimals} cik={cik} />
+            </td>)}
+          </tr>}
+        </Fragment>;
+      })}</tbody>
+    </table>
+  </div>;
+}
+
+export function downloadTable(ticker: string, rows: ChartSeries[], columns: TablePeriod[], filters: Filters) {
+  const records = rows.flatMap(row => {
+    const cells = periodPoints(row, columns, filters);
+    return [
+      [row.name, cells[0]?.unit ?? row.unit, ...cells.map(cell => cell.value ?? "")],
+      ...(filters.growth ? [[`${row.name} · % Veränderung`, "%", ...cells.map(cell => cell.growth?.value ?? "")]] : []),
+    ];
+  });
+  const escape = (field: string | number) => {
+    const safe = typeof field === "string" && /^[\s]*[=+@-]/.test(field) ? `'${field}` : field;
+    return `"${String(safe).replaceAll('"', '""')}"`;
+  };
+  const csv = [["Kennzahl", "Einheit", ...columns.map(column => column.label)], ...records]
+    .map(record => record.map(escape).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${ticker}-financials.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

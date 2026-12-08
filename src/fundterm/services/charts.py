@@ -112,13 +112,44 @@ def build_catalog(
             FINANCIAL_NAMES.get(metric, metric),
             unit,
             metric=metric,
+            statement=value.get("statement"),
         )
         if period == "instant":
-            _add(row, "quarter", value, point(value))
+            _add(
+                row,
+                "quarter",
+                value,
+                point(
+                    value,
+                    tag=value.get("tag"),
+                    namespace=value.get("namespace"),
+                    derivation=value.get("derivation"),
+                ),
+            )
             if value["end"] == value.get("fiscal_year_end"):
-                _add(row, "annual", value, point(value))
+                _add(
+                    row,
+                    "annual",
+                    value,
+                    point(
+                        value,
+                        tag=value.get("tag"),
+                        namespace=value.get("namespace"),
+                        derivation=value.get("derivation"),
+                    ),
+                )
         elif period in CADENCES:
-            _add(row, period, value, point(value))
+            _add(
+                row,
+                period,
+                value,
+                point(
+                    value,
+                    tag=value.get("tag"),
+                    namespace=value.get("namespace"),
+                    derivation=value.get("derivation"),
+                ),
+            )
 
     for block in segments["blocks"]:
         group = block["title"]
@@ -141,6 +172,10 @@ def build_catalog(
                     value,
                     point(
                         value,
+                        axis=value.get("axis"),
+                        member=value.get("member"),
+                        fixed_axis=value.get("fixed_axis"),
+                        fixed_member=value.get("fixed_member"),
                         stack_component=not total and counts_toward_total(item, value),
                     ),
                 )
@@ -177,6 +212,7 @@ def build_catalog(
                 document_url=value.get("document_url"),
                 quote=value.get("quote"),
                 estimated_end=estimated,
+                reported_period=value["period"],
             ),
         )
 
@@ -188,6 +224,8 @@ def build_catalog(
                 item["name"],
                 item["unit"],
                 metric=item["key"],
+                section=item.get("group"),
+                formula=item.get("formula"),
                 observation=item.get("observation", False),
                 daily=item["key"] in VALUATIONS,
             )
@@ -206,6 +244,7 @@ def build_catalog(
                     point(
                         value,
                         source=" + ".join(sources),
+                        inputs=inputs,
                         accessions=accessions,
                     ),
                 )

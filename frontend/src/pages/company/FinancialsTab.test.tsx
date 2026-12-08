@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -15,7 +16,11 @@ it("opens all five sections inside Financials and keeps segment and KPI tools to
   const container = document.createElement("div");
   const root = createRoot(container);
   try {
-    await act(async () => root.render(<FinancialsTab data={data} ticker="META" />));
+    const client = new QueryClient();
+    client.setQueryData(["chart-series", "META"], { ticker: "META", series: [] });
+    await act(async () => root.render(<QueryClientProvider client={client}>
+      <FinancialsTab data={data} ticker="META" />
+    </QueryClientProvider>));
     const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     expect(tabs.map(tab => tab.textContent)).toEqual(["GuV", "Bilanz", "Cashflow", "Kennzahlen", "Segmente & KPIs"]);
     await act(async () => tabs[3].click());

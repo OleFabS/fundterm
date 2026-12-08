@@ -1,6 +1,6 @@
 import { ChartLink } from "../charts/ChartLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, type KpiEntry, type KpiJob, type KpiValue } from "../../api/client";
 import { SourceViewer } from "../../components/kpi/SourceViewer";
@@ -10,7 +10,10 @@ const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
 const MAX_KPI_ENTRIES = 150;
 const DEFAULT_ENTRIES: KpiEntry[] = [{ name: "Revenue", unit: "USD" }];
 
-export function KpiTab({ ticker }: { ticker: string }) {
+export function KpiTab({ ticker, renderTable }: {
+  ticker: string;
+  renderTable?: (openSource: (name: string, period: string, document?: string) => void) => ReactNode;
+}) {
   const cache = useQueryClient();
   const view = useQuery({
     queryKey: ["kpis", ticker],
@@ -25,7 +28,8 @@ export function KpiTab({ ticker }: { ticker: string }) {
   useEffect(() => {
     if (!job || job.state !== "laeuft") return;
     const timer = setInterval(() => {
-      cache.invalidateQueries({ queryKey: ["kpis", ticker] });
+      void cache.invalidateQueries({ queryKey: ["kpis", ticker] });
+      void cache.invalidateQueries({ queryKey: ["chart-series", ticker] });
     }, 2000);
     return () => clearInterval(timer);
   }, [cache, job, ticker]);
@@ -40,7 +44,10 @@ export function KpiTab({ ticker }: { ticker: string }) {
       propose.reset();
       setDraft(null);
       if (!view.data?.entries.length) extract.mutate({ quarters: 8 });
-      await cache.invalidateQueries({ queryKey: ["kpis", ticker] });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["kpis", ticker] }),
+        cache.invalidateQueries({ queryKey: ["chart-series", ticker] }),
+      ]);
     },
   });
   const extract = useMutation({
@@ -60,15 +67,21 @@ export function KpiTab({ ticker }: { ticker: string }) {
     ? grid.periods.map(period => ({ date: period, value: cellValue(active.cells.get(period)) }))
     : [];
 
+  const workspaceTable = renderTable?.((name, period, document) => {
+    const value = data.values.find(item => item.name === name && item.period === period && item.document === document);
+    if (value?.quote) setSource(value);
+  });
+  const sourcePanel = source && <SourcePanel ticker={ticker} value={source} onClose={() => setSource(null)} />;
+
   if (!data.llm_configured) {
-    return <section className="kpi-setup">
+    return <>{workspaceTable}{sourcePanel}<section className="kpi-setup">
       <h2>{data.llm_unavailable_reason
         ? "Sprachmodell eingerichtet, aber nicht verfügbar"
         : "Kein Sprachmodell eingerichtet"}</h2>
       <p className="description">{data.llm_unavailable_reason ??
         "Richte für die KPI-Extraktion ein Modell über einen OpenAI-kompatiblen Endpunkt ein."}</p>
       <Link className="control" to="/settings">Sprachmodell-Einstellungen</Link>
-    </section>;
+    </section></>;
   }
 
   return <section className="kpis" aria-label="KPIs">
@@ -123,7 +136,8 @@ export function KpiTab({ ticker }: { ticker: string }) {
 
     {confirmed && <JobStatus job={job ?? null} onRetry={() => extract.mutate({ quarters: 8 })} />}
 
-    {confirmed && <div className="kpi-table table-scroll" tabIndex={0}>
+    {workspaceTable}
+    {confirmed && !renderTable && <div className="kpi-table table-scroll" tabIndex={0}>
       <table>
         <thead><tr><th scope="col">Kennzahl</th>
           {grid.periods.map(period => <th key={period} scope="col">{period}</th>)}
@@ -154,7 +168,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
       </table>
     </div>}
 
-    {confirmed && active && points.some(point => point.value !== null) &&
+    {confirmed && !renderTable && active && points.some(point => point.value !== null) &&
       <section className="chart-panel" aria-labelledby="kpi-chart-title">
         <h2 id="kpi-chart-title">{active.entry.name} <small>{active.entry.unit}</small></h2>
         <Suspense fallback={<p role="status">Graph wird geladen …</p>}>
@@ -171,7 +185,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
       {extract.isError && <p role="alert">{extract.error.message}</p>}
     </div>}
 
-    {source && <SourcePanel ticker={ticker} value={source} onClose={() => setSource(null)} />}
+    {sourcePanel}
   </section>;
 }
 

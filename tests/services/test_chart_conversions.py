@@ -104,3 +104,19 @@ def test_kpi_percentages_use_percentage_points_and_keep_the_original_status():
     assert sample["end"] == "2025-03-29"
     assert sample["value"] == 21.5
     assert sample["confirmed"] is False
+
+
+def test_common_size_balance_and_adjacent_quarter_use_the_same_catalog():
+    end = "2025-03-31"
+    rows = [
+        financial("current_assets", "2024-12-31", 100),
+        financial("current_assets", end, 150),
+        financial("assets", end, 500, derived=True),
+    ]
+    for row in rows:
+        row["statement"] = "balance"
+    catalog = build_catalog({"ticker": "META"}, {"values": rows}, {"blocks": []}, [], {})
+    current = catalog["series"][0]["points"]["quarter"][1]["conversions"]
+    assert current["asset_share"]["value"] == 30
+    assert current["asset_share"]["derived"]
+    assert current["quarter_growth"]["value"] == 50

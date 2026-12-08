@@ -1,5 +1,5 @@
 import { ChartLink } from "../charts/ChartLink";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type SegmentValue, type SegmentBlock } from "../../api/client";
 import { FinancialCell } from "./FinancialCell";
@@ -7,7 +7,10 @@ import { periodLabel } from "./financialData";
 
 type Cadence = "annual" | "quarter";
 
-export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) {
+export function SegmentTables({ ticker, cik, renderBlocks }: {
+  ticker: string; cik: string;
+  renderBlocks?: (blocks: SegmentBlock[]) => ReactNode;
+}) {
   const [cadence, setCadence] = useState<Cadence>("annual");
   const result = useQuery({
     queryKey: ["segments", ticker], queryFn: ({ signal }) => api.segments(ticker, signal),
@@ -21,6 +24,7 @@ export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) 
     .reduce((end, value) => value.end > end ? value.end : end, "");
   return <section className="financials segment-tables" aria-label="SEC-Segmente">
     {result.data.stale && <p className="notice" role="status">SEC-Segmente aus dem Cache.</p>}
+    {renderBlocks ? renderBlocks(result.data.blocks) : <>
     <div className="financial-toolbar">
       <div className="segmented" role="group" aria-label="Zeitraum der Segmente">
         <button type="button" className="control" aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>Jährlich</button>
@@ -31,6 +35,7 @@ export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) 
       key={JSON.stringify([block.tag, block.axis, block.fixed_axis, block.fixed_member, block.title])}
       block={block} cadence={cadence} cik={cik} latest={latest} ticker={ticker}
     />)}
+    </>}
   </section>;
 }
 

@@ -78,7 +78,16 @@ export type ChartPoint = ChartValue & {
   quote?: string;
   estimated_end?: boolean;
   stack_component?: boolean;
-  conversions: Partial<Record<Exclude<ChartTransform, "value">, ChartValue & { unit: string }>>;
+  conversions: Partial<Record<Exclude<ChartTransform, "value"> | "asset_share" | "quarter_growth", ChartValue & { unit: string }>>;
+  reported_period?: string;
+  tag?: string;
+  namespace?: string;
+  derivation?: FinancialValue["derivation"];
+  inputs?: RatioInput[];
+  axis?: string;
+  member?: string;
+  fixed_axis?: string;
+  fixed_member?: string;
 };
 export type ChartSeries = {
   id: string;
@@ -86,6 +95,9 @@ export type ChartSeries = {
   name: string;
   unit: string;
   group?: string;
+  statement?: Statement;
+  section?: string;
+  formula?: string;
   total?: boolean;
   observation?: boolean;
   daily?: boolean;

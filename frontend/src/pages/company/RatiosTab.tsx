@@ -1,6 +1,6 @@
 import { ChartLink } from "../charts/ChartLink";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { api, type RatioCadence, type RatioCellData, type RatioDefinition, type RatioInput, type RatioPoint, type RatioTable } from "../../api/client";
 import { formatValue } from "./financialData";
 
@@ -10,7 +10,7 @@ const overviewKeys = ["pe", "forward_pe", "ev_ebitda", "fcf_yield"] as const;
 const ratioNumber = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 2 });
 
-function provenance(input: RatioInput): string[] {
+export function ratioProvenance(input: RatioInput): string[] {
   return [
     `${input.name ?? input.metric ?? input.tag ?? input.formula ?? input.source} · ${formatValue(input.value)} ${input.unit}`,
     [
@@ -31,7 +31,7 @@ function provenance(input: RatioInput): string[] {
       ...input.derivation.periods.map(([start, end], index) =>
         `${input.derivation?.tags[index]} · ${[start, end].filter(Boolean).join(" bis ")}`),
     ] : []),
-    ...(input.components ?? []).flatMap(provenance),
+    ...(input.components ?? []).flatMap(ratioProvenance),
   ];
 }
 
@@ -52,7 +52,7 @@ function RatioCell({ cell, ratio }: { cell?: RatioCellData; ratio: RatioDefiniti
     ratio.formula,
     cell?.reason ?? (!available ? "Kein Wert vorhanden" : ""),
     available && cell?.derived ? "Abgeleitet" : "",
-    ...(cell?.inputs ?? []).flatMap(provenance),
+    ...(cell?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
   return <details className="provenance">
     <summary className={available ? undefined : "missing"} title={detail}
@@ -122,8 +122,11 @@ export function DailyRatioChart({ ticker, row }: { ticker: string; row: RatioDef
   </>;
 }
 
-export function RatiosTab({ ticker }: { ticker: string }) {
-  const [cadence, setCadence] = useState<RatioCadence>("annual");
+export function RatiosTab({ ticker, workspace }: {
+  ticker: string; workspace?: { cadence: RatioCadence; render: (data?: RatioTable) => ReactNode };
+}) {
+  const [localCadence, setCadence] = useState<RatioCadence>("annual");
+  const cadence = workspace?.cadence ?? localCadence;
   const [selected, setSelected] = useState("");
   const [daily, setDaily] = useState(false);
   const result = useQuery({
@@ -137,6 +140,9 @@ export function RatiosTab({ ticker }: { ticker: string }) {
     setSelected(key);
     setDaily(false);
   };
+  if (workspace) return <>{workspace.render(result.data)}
+    {result.data?.stale && <p className="notice" role="status">SEC-Daten aus dem Cache.</p>}
+  </>;
   return <section className="financials" aria-label="Kennzahlen">
     <div className="financial-toolbar">
       <div className="segmented" role="group" aria-label="Zeitraum">
