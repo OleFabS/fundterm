@@ -488,3 +488,50 @@ CONCEPTS = (
         ("PaymentsToAcquireOrRedeemEntitysShares",),
     ),
 )
+
+
+# Supporting inputs for statement formulas and valuation.
+SUPPORT_CONCEPTS = (
+    Concept("debt", "balance", "instant", ("DebtCurrentAndNoncurrent",), ("Borrowings",)),
+    Concept("term_debt", "balance", "instant", ("LongTermDebt",), ()),
+    Concept(
+        "short_borrowings",
+        "balance",
+        "instant",
+        ("ShortTermBorrowings", "OtherShortTermBorrowings", "CommercialPaper"),
+        ("ShorttermBorrowings",),
+    ),
+    Concept("net_interest_income", "income", "flow", ("InterestIncomeExpenseNet",), ()),
+    Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
+    Concept(
+        "cash_and_investments",
+        "balance",
+        "instant",
+        ("CashCashEquivalentsAndShortTermInvestments",),
+        (),
+    ),
+    Concept(
+        "ifrs_cash_assets_pnl",
+        "balance",
+        "instant",
+        (),
+        ("CurrentFinancialAssetsAtFairValueThroughProfitOrLoss",),
+    ),
+    Concept(
+        "ifrs_cash_assets_oci",
+        "balance",
+        "instant",
+        (),
+        ("CurrentFinancialAssetsAtFairValueThroughOtherComprehensiveIncome",),
+    ),
+    Concept(
+        "ifrs_cash_assets_ac", "balance", "instant", (), ("CurrentFinancialAssetsAtAmortisedCost",)
+    ),
+    Concept(
+        "ifrs_noncurrent_bonds",
+        "balance",
+        "instant",
+        (),
+        ("NoncurrentPortionOfNoncurrentBondsIssued",),
+    ),
+)

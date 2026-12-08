@@ -1,179 +1,21 @@
 """Financial ratios and their auditable inputs."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 from math import isfinite
 from typing import Any
 
-from fundterm.providers.sec.concepts import CONCEPTS, Concept
+from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS
+from fundterm.services.statement_values import Fact as Fact
+from fundterm.services.statement_values import Inputs as Inputs
+from fundterm.services.statement_values import NotApplicable as NotApplicable
+from fundterm.services.statement_values import combine as combine
+from fundterm.services.statement_values import derive_statement_values
+from fundterm.services.statement_values import derived as derived
 
-Fact = dict[str, Any]
-Inputs = dict[str, Fact]
 BANK_REASON = "für Banken nicht anwendbar"
 
-# Keep the additional tags local to ratios so the Financials tab keeps its existing rows.
-RATIO_CONCEPTS = (
-    Concept(
-        "depreciation",
-        "cashflow",
-        "flow",
-        (
-            "DepreciationDepletionAndAmortization",
-            "DepreciationAndAmortization",
-            "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment",
-            "Depreciation",
-        ),
-        (
-            "DepreciationAndAmortisationExpense",
-            "AdjustmentsForDepreciationExpense",
-            "DepreciationExpense",
-        ),
-    ),
-    Concept(
-        "interest_expense",
-        "income",
-        "flow",
-        ("InterestExpense", "InterestAndDebtExpense", "InterestExpenseDebt"),
-        ("InterestExpense", "InterestExpenseOnBorrowings"),
-    ),
-    Concept(
-        "pretax_income",
-        "income",
-        "flow",
-        (
-            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
-            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
-        ),
-        ("ProfitLossBeforeTax",),
-    ),
-    Concept(
-        "income_tax",
-        "income",
-        "flow",
-        ("IncomeTaxExpenseBenefit",),
-        ("IncomeTaxExpenseContinuingOperations",),
-    ),
-    Concept("debt", "balance", "instant", ("DebtCurrentAndNoncurrent",), ("Borrowings",)),
-    Concept(
-        "current_debt",
-        "balance",
-        "instant",
-        (
-            "DebtCurrent",
-            "LongTermDebtCurrent",
-            "OtherLongTermDebtCurrent",
-            "LongTermDebtAndCapitalLeaseObligationsCurrent",
-        ),
-        ("CurrentBorrowings", "CurrentPortionOfLongtermBorrowings"),
-    ),
-    Concept(
-        "noncurrent_debt",
-        "balance",
-        "instant",
-        ("LongTermDebtNoncurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent"),
-        ("NoncurrentBorrowings", "LongtermBorrowings"),
-    ),
-    Concept("term_debt", "balance", "instant", ("LongTermDebt",), ()),
-    Concept(
-        "short_borrowings",
-        "balance",
-        "instant",
-        ("ShortTermBorrowings", "OtherShortTermBorrowings", "CommercialPaper"),
-        ("ShorttermBorrowings",),
-    ),
-    Concept("net_interest_income", "income", "flow", ("InterestIncomeExpenseNet",), ()),
-    Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
-    Concept(
-        "short_investments",
-        "balance",
-        "instant",
-        (
-            "ShortTermInvestments",
-            "MarketableSecuritiesCurrent",
-            "AvailableForSaleSecuritiesCurrent",
-            "DebtSecuritiesCurrent",
-        ),
-        ("ShorttermInvestments",),
-    ),
-    Concept(
-        "cash_and_investments",
-        "balance",
-        "instant",
-        ("CashCashEquivalentsAndShortTermInvestments",),
-        (),
-    ),
-    Concept(
-        "ifrs_cash_assets_pnl",
-        "balance",
-        "instant",
-        (),
-        ("CurrentFinancialAssetsAtFairValueThroughProfitOrLoss",),
-    ),
-    Concept(
-        "ifrs_cash_assets_oci",
-        "balance",
-        "instant",
-        (),
-        ("CurrentFinancialAssetsAtFairValueThroughOtherComprehensiveIncome",),
-    ),
-    Concept(
-        "ifrs_cash_assets_ac", "balance", "instant", (), ("CurrentFinancialAssetsAtAmortisedCost",)
-    ),
-    Concept(
-        "ifrs_noncurrent_bonds",
-        "balance",
-        "instant",
-        (),
-        ("NoncurrentPortionOfNoncurrentBondsIssued",),
-    ),
-    Concept(
-        "receivables",
-        "balance",
-        "instant",
-        ("AccountsReceivableNetCurrent",),
-        ("CurrentTradeReceivables", "TradeAndOtherCurrentReceivables"),
-    ),
-    Concept("inventory", "balance", "instant", ("InventoryNet",), ("Inventories",)),
-    Concept(
-        "payables",
-        "balance",
-        "instant",
-        ("AccountsPayableCurrent",),
-        ("CurrentTradePayables", "TradeAndOtherCurrentPayables"),
-    ),
-    Concept(
-        "diluted_shares",
-        "income",
-        "average",
-        ("WeightedAverageNumberOfDilutedSharesOutstanding",),
-        ("DilutedWeightedAverageShares", "WeightedAverageNumberOfOrdinarySharesOutstandingDiluted"),
-    ),
-    Concept(
-        "dividends_paid",
-        "cashflow",
-        "flow",
-        ("PaymentsOfDividendsCommonStock", "PaymentsOfDividends"),
-        ("DividendsPaid",),
-    ),
-    Concept(
-        "repurchases",
-        "cashflow",
-        "flow",
-        ("PaymentsForRepurchaseOfCommonStock",),
-        ("PaymentsToAcquireOrRedeemEntitysShares",),
-    ),
-)
-RATIO_BASE_CONCEPTS = tuple(
-    replace(
-        concept,
-        gaap=(*concept.gaap, "PaymentsToAcquireProductiveAssets"),
-        ifrs=(*concept.ifrs, "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"),
-    )
-    if concept.metric == "capital_expenditure"
-    else concept
-    for concept in CONCEPTS
-)
 METRIC_NAMES = {
     "revenue": "Umsatz",
     "cost_of_revenue": "Umsatzkosten",
@@ -212,12 +54,8 @@ METRIC_NAMES = {
     "tax_rate": "Effektiver Steuersatz",
 }
 FLOW_KINDS = {
-    item.metric: item.kind for item in (*CONCEPTS, *RATIO_CONCEPTS) if item.kind != "instant"
+    item.metric: item.kind for item in (*CONCEPTS, *SUPPORT_CONCEPTS) if item.kind != "instant"
 }
-
-
-class NotApplicable(ValueError):
-    pass
 
 
 def quotient(numerator: float, denominator: float) -> float:
@@ -519,139 +357,8 @@ def calculate(ratio: Ratio, inputs: Inputs, bank: bool = False) -> dict[str, Any
     }
 
 
-def derived(value: float, components: list[Fact], formula: str, unit: str | None = None) -> Fact:
-    return {
-        "value": value,
-        "unit": unit or components[0]["unit"],
-        "derived": True,
-        "formula": formula,
-        "components": components,
-        "source": " + ".join(
-            dict.fromkeys(
-                source
-                for fact in components
-                for source in (
-                    label.partition(" · ")[0] for label in fact.get("source", "SEC").split(" + ")
-                )
-            )
-        ),
-        "end": max((fact.get("end") or "" for fact in components), default="") or None,
-        "filed": max((fact.get("filed") or "" for fact in components), default="") or None,
-    }
-
-
-def combine(
-    values: Inputs,
-    key: str,
-    keys: tuple[str, ...],
-    operation: Callable[..., float],
-    formula: str,
-    unit: str | None = None,
-) -> None:
-    if key in values or not all(item in values for item in keys):
-        return
-    components = [values[item] for item in keys]
-    if len({item["unit"] for item in components}) != 1:
-        return
-    try:
-        values[key] = derived(
-            operation(*(item["value"] for item in components)), components, formula, unit
-        )
-    except NotApplicable:
-        pass
-
-
 def enrich(values: Inputs) -> Inputs:
-    combine(
-        values,
-        "gross_profit",
-        ("revenue", "cost_of_revenue"),
-        lambda a, b: a - b,
-        "Umsatz minus Umsatzkosten",
-    )
-    combine(
-        values,
-        "fcf",
-        ("operating_cash_flow", "capital_expenditure"),
-        lambda a, b: a - b,
-        "Operativer Cashflow minus Investitionsausgaben",
-    )
-    combine(
-        values,
-        "ebitda",
-        ("operating_income", "depreciation"),
-        lambda a, b: a + b,
-        "Operatives Ergebnis plus Abschreibungen",
-    )
-    combine(
-        values,
-        "revenue",
-        ("net_interest_income", "noninterest_income"),
-        lambda a, b: a + b,
-        "Nettozinsertrag plus zinsunabhängiger Ertrag",
-    )
-    if "debt" not in values:
-        long_term = values.get("noncurrent_debt")
-        if long_term and "ifrs_noncurrent_bonds" in values:
-            bond = values["ifrs_noncurrent_bonds"]
-            values["noncurrent_debt"] = derived(
-                long_term["value"] + bond["value"],
-                [long_term, bond],
-                "Langfristige Kredite plus langfristige Anleihen",
-            )
-        if "term_debt" in values:
-            if "short_borrowings" in values:
-                combine(
-                    values,
-                    "debt",
-                    ("term_debt", "short_borrowings"),
-                    lambda a, b: a + b,
-                    "Langfristige Finanzschulden plus kurzfristige Kreditaufnahme",
-                )
-            else:
-                values["debt"] = values["term_debt"]
-        else:
-            current = values.get("current_debt")
-            if current and current.get("tag") != "DebtCurrent" and "short_borrowings" in values:
-                combine(
-                    values,
-                    "total_current_debt",
-                    ("current_debt", "short_borrowings"),
-                    lambda a, b: a + b,
-                    "Laufende Anteile plus kurzfristige Kreditaufnahme",
-                )
-            else:
-                total_current = current or values.get("short_borrowings")
-                if total_current:
-                    values["total_current_debt"] = total_current
-            combine(
-                values,
-                "debt",
-                ("total_current_debt", "noncurrent_debt"),
-                lambda a, b: a + b,
-                "Kurzfristige plus langfristige Finanzschulden",
-            )
-    combine(
-        values,
-        "short_investments",
-        ("ifrs_cash_assets_pnl", "ifrs_cash_assets_oci", "ifrs_cash_assets_ac"),
-        lambda a, b, c: a + b + c,
-        "Kurzfristige Finanzanlagen nach IFRS-Bewertungskategorien",
-    )
-    combine(
-        values,
-        "cash_and_investments",
-        ("cash", "short_investments"),
-        lambda a, b: a + b,
-        "Zahlungsmittel plus kurzfristige Anlagen",
-    )
-    combine(
-        values,
-        "net_debt",
-        ("debt", "cash_and_investments"),
-        lambda a, b: a - b,
-        "Finanzschulden minus Zahlungsmittel und kurzfristige Anlagen",
-    )
+    derive_statement_values(values)
     combine(
         values,
         "invested_capital",

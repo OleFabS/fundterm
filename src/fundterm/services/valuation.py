@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecError
-from fundterm.providers.sec.concepts import Concept
+from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS, Concept
 from fundterm.providers.sec.filings import archive_dir
 from fundterm.providers.sec.instances import merge_instance
 from fundterm.providers.sec.normalize import normalize
@@ -21,8 +21,6 @@ from fundterm.services.market import PRICE_TTL
 from fundterm.services.ratios import (
     BANK_REASON,
     METRIC_NAMES,
-    RATIO_BASE_CONCEPTS,
-    RATIO_CONCEPTS,
     Fact,
     Inputs,
     NotApplicable,
@@ -48,7 +46,7 @@ SHARES = Concept(
     ("CommonStockSharesOutstanding",),
     ("NumberOfSharesOutstanding", "NumberOfOrdinarySharesOutstanding"),
 )
-FUNDAMENTAL_CONCEPTS = (*RATIO_BASE_CONCEPTS, *RATIO_CONCEPTS, SHARES)
+FUNDAMENTAL_CONCEPTS = (*CONCEPTS, *SUPPORT_CONCEPTS, SHARES)
 METRIC_NAMES.update(
     {
         "share_price": "Kurs je Stammaktie in Berichtswährung",

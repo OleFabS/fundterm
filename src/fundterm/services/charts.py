@@ -11,28 +11,10 @@ from math import isfinite
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.segments import counts_toward_total
+from fundterm.services.statement_templates import STATEMENTS
 from fundterm.services.valuation import VALUATIONS
 
 CADENCES = ("annual", "quarter", "ltm")
-FINANCIAL_NAMES = {
-    "revenue": "Umsatz",
-    "cost_of_revenue": "Umsatzkosten",
-    "gross_profit": "Bruttoergebnis",
-    "operating_income": "Betriebsergebnis",
-    "net_income": "Nettoergebnis",
-    "eps_basic": "Ergebnis je Aktie (unverwässert)",
-    "eps_diluted": "Ergebnis je Aktie (verwässert)",
-    "assets": "Vermögen",
-    "current_assets": "Kurzfristiges Vermögen",
-    "liabilities": "Verbindlichkeiten",
-    "current_liabilities": "Kurzfristige Verbindlichkeiten",
-    "equity": "Eigenkapital",
-    "cash": "Zahlungsmittel",
-    "operating_cash_flow": "Operativer Cashflow",
-    "investing_cash_flow": "Cashflow aus Investitionen",
-    "financing_cash_flow": "Cashflow aus Finanzierung",
-    "capital_expenditure": "Investitionsausgaben",
-}
 
 
 def point(row: dict, *, source: str = "SEC", **details: object) -> dict:
@@ -117,6 +99,11 @@ def build_catalog(
         )
 
     financial_rows = financials["values"]
+    template_rows = {
+        row.metric: (statement, order, row)
+        for statement, template in STATEMENTS.items()
+        for order, row in enumerate(template)
+    }
     fiscal: dict[str, str] = {}
     known: dict[str, str] = {}
     for value in [*financial_rows, *(financials.get("ltm") or {}).get("values", [])]:
@@ -125,13 +112,19 @@ def build_catalog(
             known[quarter_end_of(value["end"])] = value["end"]
             if value.get("fiscal_year") and value.get("fiscal_quarter"):
                 fiscal[f"{value['fiscal_year']}-Q{value['fiscal_quarter']}"] = value["end"]
+        statement, order, template_row = template_rows.get(metric, (None, None, None))
         row = series(
             f"financial:{metric}:{unit}",
             "financial",
-            FINANCIAL_NAMES.get(metric, metric),
+            template_row.name if template_row else metric,
             unit,
             metric=metric,
-            statement=value.get("statement"),
+            statement=value.get("statement") or statement,
+            order=order,
+            total=template_row.total if template_row else False,
+            parent=f"financial:{template_row.parent}:{unit}"
+            if template_row and template_row.parent
+            else None,
         )
         if period == "instant":
             _add(
@@ -306,11 +299,20 @@ def build_catalog(
             for cadence, cells in row["points"].items()
         }
     warnings.extend(add_conversions(list(catalog.values()), basis or {}))
+    statement_order = {key: i for i, key in enumerate(STATEMENTS)}
+    ordered = sorted(
+        catalog.values(),
+        key=lambda row: (
+            0 if row["kind"] == "financial" else 1,
+            statement_order.get(row.get("statement") or "", len(statement_order)),
+            row.get("order") if row.get("order") is not None else -1,
+        ),
+    )
     return {
         "ticker": issuer["ticker"],
         "name": issuer.get("name"),
         "fiscal_year_end": issuer.get("fiscal_year_end"),
-        "series": list(catalog.values()),
+        "series": ordered,
         "warnings": list(dict.fromkeys(warnings)),
         "financial_notes": {
             key: financials[key]

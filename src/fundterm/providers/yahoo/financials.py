@@ -1,9 +1,8 @@
 from typing import Any
 
-from fundterm.providers.sec.concepts import CONCEPTS
+from fundterm.providers.sec.concepts import CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.providers.yahoo.analysts import yahoo_number
 from fundterm.providers.yahoo.prices import number
-from fundterm.services.ratios import RATIO_CONCEPTS
 
 LABELS = {
     "revenue": "Total Revenue",
@@ -53,7 +52,7 @@ def quarterly(stock: Any, *, for_ratios: bool = False) -> list[dict]:
         "cashflow": stock.quarterly_cashflow,
     }
     values = []
-    concepts = (*CONCEPTS, *RATIO_CONCEPTS) if for_ratios else CONCEPTS
+    concepts = (*CONCEPTS, *SUPPORT_CONCEPTS) if for_ratios else CONCEPTS
     for concept in concepts:
         frame = frames.get(concept.statement)
         label = LABELS.get(concept.metric)
@@ -70,8 +69,8 @@ def quarterly(stock: Any, *, for_ratios: bool = False) -> list[dict]:
                     "dividends_paid",
                 }:
                     value = abs(value)
-                unit = "shares" if concept.kind == "average" else currency
-                if concept.kind == "eps":
+                unit = "shares" if concept.kind in {"average", "shares"} else currency
+                if concept.kind in {"eps", "per_share"}:
                     unit = f"{currency}/shares"
                 values.append(
                     {
