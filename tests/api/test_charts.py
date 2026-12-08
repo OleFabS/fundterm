@@ -59,7 +59,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
                     ],
                 }
             ]
-        }
+        }, {}
 
     class Company:
         async def company(self, ticker):

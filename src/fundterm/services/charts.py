@@ -5,6 +5,7 @@ from calendar import monthrange
 from datetime import date
 
 from fundterm.kpi.documents import quarter_end_of
+from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.segments import _counts_toward_total
 
 CADENCES = ("annual", "quarter", "ltm")
@@ -69,7 +70,13 @@ def _kpi_end(
 
 
 def build_catalog(
-    issuer: dict, financials: dict, segments: dict, kpis: list[dict], ratios: dict
+    issuer: dict,
+    financials: dict,
+    segments: dict,
+    kpis: list[dict],
+    ratios: dict,
+    *,
+    basis: dict | None = None,
 ) -> dict:
     catalog: dict[str, dict] = {}
 
@@ -180,6 +187,7 @@ def build_catalog(
             cadence: [item[1] for _, item in sorted(cells.items())]
             for cadence, cells in row["points"].items()
         }
+    add_conversions(list(catalog.values()), basis or {})
     return {
         "ticker": issuer["ticker"],
         "fiscal_year_end": issuer.get("fiscal_year_end"),

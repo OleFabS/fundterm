@@ -156,7 +156,7 @@ async def daily_ratios(service: CompanyService, ticker: str, key: str, start: da
     return {"points": await asyncio.to_thread(series)}
 
 
-async def chart_ratio_rows(service: CompanyService, company: dict) -> dict[str, list[dict]]:
+async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict, dict]:
     valuation, snapshots = await asyncio.gather(
         valuation_for(service, company),
         company_consensus(service, company["ticker"]),
@@ -164,12 +164,13 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> dict[str, 
     today = service.today().isoformat()
     periods = reporting_periods(valuation, today)
 
-    def build() -> dict[str, list[dict]]:
+    def build() -> tuple[dict, dict]:
         forward = forward_series(valuation, snapshots)
         cadences: tuple[Cadence, ...] = ("annual", "quarter", "ltm")
-        return {
+        columns = {cadence: period_columns(periods, cadence, today) for cadence in cadences}
+        rows = {
             cadence: [
-                *ratio_rows(periods, valuation, cadence, period_columns(periods, cadence, today)),
+                *ratio_rows(periods, valuation, cadence, columns[cadence]),
                 *(
                     {**definition(ratio), "cells": forward[ratio.key], "observation": True}
                     for ratio in FORWARD_CATALOG
@@ -177,5 +178,14 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> dict[str, 
             ]
             for cadence in cadences
         }
+        basis = {
+            cadence: {
+                end: {key: facts[key] for key in ("revenue", "diluted_shares") if key in facts}
+                for end in sorted(set(periods.ends(cadence)) | set(columns[cadence]))
+                for facts in [periods.ltm(end) if cadence == "ltm" else periods.at(cadence, end)]
+            }
+            for cadence in cadences
+        }
+        return rows, basis
 
     return await asyncio.to_thread(build)

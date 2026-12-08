@@ -15,10 +15,10 @@ router = APIRouter(prefix="/api")
 async def chart_series(ticker: str, request: Request) -> dict:
     provider = service(request)
     issuer = await provider.company(ticker)
-    financials, segments, kpis, ratios = await asyncio.gather(
+    financials, segments, kpis, (ratios, basis) = await asyncio.gather(
         financial_data(provider, issuer),
         company_segments(provider, issuer["ticker"]),
         stored_kpi_values(provider, issuer["cik"]),
         chart_ratio_rows(provider, issuer),
     )
-    return build_catalog(issuer, financials, segments, kpis, ratios)
+    return build_catalog(issuer, financials, segments, kpis, ratios, basis=basis)
