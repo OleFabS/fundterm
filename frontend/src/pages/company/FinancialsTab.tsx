@@ -1,3 +1,4 @@
+import { ChartLink } from "../charts/ChartLink";
 import { lazy, Suspense, useMemo, useState } from "react";
 import type { Financials, Statement } from "../../api/client";
 import { FinancialCell } from "./FinancialCell";
@@ -5,7 +6,7 @@ import { financialGrid, metricName, periodLabel, statements } from "./financialD
 
 const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
 
-export function FinancialsTab({ data }: { data: Financials }) {
+export function FinancialsTab({ data, ticker }: { data: Financials; ticker: string }) {
   const [statement, setStatement] = useState<Statement>("income");
   const [cadence, setCadence] = useState<"annual" | "quarter">("annual");
   const [selected, setSelected] = useState("");
@@ -46,6 +47,7 @@ export function FinancialsTab({ data }: { data: Financials }) {
                 <button type="button" className="metric-button" aria-pressed={key === active[0]} onClick={() => setSelected(key)}>
                   {metricName(row.metric)} <small>{row.unit}</small>
                 </button>
+                <ChartLink ticker={ticker} id={`financial:${key}`} cadence={cadence} />
               </th>
               {grid.columns.map(column => <td key={column.end}><FinancialCell value={row.cells.get(column.end)} /></td>)}
             </tr>)}</tbody>

@@ -58,6 +58,41 @@ export type Financials = Freshness & {
 };
 
 export type RatioCadence = "annual" | "quarter" | "ltm";
+export type ChartTransform = "value" | "growth" | "margin" | "per_share";
+export type ChartValue = {
+  value: number | null;
+  source: string;
+  derived: boolean;
+  confirmed: boolean | null;
+  reason: string | null;
+  accessions: string[];
+};
+export type ChartPoint = ChartValue & {
+  end: string;
+  calendar_quarter: string;
+  status?: string;
+  document?: string;
+  quote?: string;
+  estimated_end?: boolean;
+  stack_component?: boolean;
+  conversions: Partial<Record<Exclude<ChartTransform, "value">, ChartValue & { unit: string }>>;
+};
+export type ChartSeries = {
+  id: string;
+  kind: "financial" | "segment" | "kpi" | "ratio";
+  name: string;
+  unit: string;
+  group?: string;
+  total?: boolean;
+  observation?: boolean;
+  daily?: boolean;
+  points: Record<RatioCadence, ChartPoint[]>;
+};
+export type ChartCatalog = {
+  ticker: string;
+  fiscal_year_end: string | null;
+  series: ChartSeries[];
+};
 export type RatioInput = {
   key?: string;
   name?: string;
@@ -198,6 +233,10 @@ export const api = {
     request<Financials>(`/company/${encodeURIComponent(ticker)}/financials`, signal),
   segments: (ticker: string, signal?: AbortSignal) =>
     request<Segments>(`/company/${encodeURIComponent(ticker)}/segments`, signal),
+  chartDaily: (ticker: string, key: string, signal?: AbortSignal) =>
+    request<{ points: ChartPoint[] }>(`/company/${encodeURIComponent(ticker)}/chart-series/daily?key=${encodeURIComponent(key)}`, signal),
+  chartSeries: (ticker: string, signal?: AbortSignal) =>
+    request<ChartCatalog>(`/company/${encodeURIComponent(ticker)}/chart-series`, signal),
   ratios: (ticker: string, cadence: RatioCadence, signal?: AbortSignal) =>
     request<RatioTable>(`/company/${encodeURIComponent(ticker)}/ratios?cadence=${cadence}`, signal),
   ratioOverview: (ticker: string, signal?: AbortSignal) =>

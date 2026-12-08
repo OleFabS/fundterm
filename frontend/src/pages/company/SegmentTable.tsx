@@ -1,3 +1,4 @@
+import { ChartLink } from "../charts/ChartLink";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type SegmentValue, type SegmentBlock } from "../../api/client";
@@ -28,13 +29,13 @@ export function SegmentTables({ ticker, cik }: { ticker: string; cik: string }) 
     </div>
     {result.data.blocks.map(block => <SegmentTable
       key={JSON.stringify([block.tag, block.axis, block.fixed_axis, block.fixed_member, block.title])}
-      block={block} cadence={cadence} cik={cik} latest={latest}
+      block={block} cadence={cadence} cik={cik} latest={latest} ticker={ticker}
     />)}
   </section>;
 }
 
-function SegmentTable({ block, cadence, cik, latest }: {
-  block: SegmentBlock; cadence: Cadence; cik: string; latest: string;
+function SegmentTable({ block, cadence, cik, latest, ticker }: {
+  block: SegmentBlock; cadence: Cadence; cik: string; latest: string; ticker: string;
 }) {
   const allRows = block.total.values.length ? [...block.rows, block.total] : block.rows;
   const columns = new Map<string, SegmentValue>();
@@ -73,7 +74,11 @@ function SegmentTable({ block, cadence, cik, latest }: {
           <tbody>{rowUnits.map(({ row, unit, cells }) => <tr key={JSON.stringify([row.member, unit])}>
             <th scope="row" style={row.parent ? {
               paddingInlineStart: 14 + 18 * (depths.get(row.member ?? "") ?? 1),
-            } : undefined}>{row.label} <small>{unit}</small></th>
+            } : undefined}>{row.label} <small>{unit}</small>
+              <ChartLink ticker={ticker} cadence={cadence} id={JSON.stringify([
+                "segment", block.title, row.label, unit, row === block.total ? "total" : "row",
+              ])} />
+            </th>
             {ordered.map(([key]) => {
               const value = cells.get(key);
                     const parent = value?.parent === undefined ? row.parent : value.parent;

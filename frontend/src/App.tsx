@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -8,6 +9,8 @@ import { Watchlist } from "./components/watchlist/Watchlist";
 import { CompanyPage } from "./pages/company/CompanyPage";
 import { LlmSettings } from "./pages/settings/LlmSettings";
 import { Setup } from "./pages/setup/Setup";
+
+const ChartsPage = lazy(() => import("./pages/charts/ChartsPage"));
 
 export function App() {
   const cache = useQueryClient();
@@ -30,6 +33,7 @@ export function App() {
       <Link to="/" aria-label="fundterm Startseite">fundterm<span>_</span></Link>
       {settings.data?.configured && <CompanySearch />}
       <div className="theme-toggle">
+        {settings.data?.configured && <Link to="/charts" className="control">Charts</Link>}
         {settings.data?.configured && <Link to="/settings" className="control">Modell</Link>}
         <button type="button" className="control" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
           {theme === "light" ? "Dunkles Design" : "Helles Design"}
@@ -48,6 +52,7 @@ export function App() {
                 <p className="description">Suche nach einem Firmennamen oder Ticker, um SEC-Finanzdaten zu öffnen.</p>
               </section>} />
               <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
+              <Route path="/charts" element={<Suspense fallback={<p role="status">Charts werden geladen …</p>}><ChartsPage /></Suspense>} />
               <Route path="/settings" element={<LlmSettings />} />
               <Route path="*" element={<h1>Seite nicht gefunden</h1>} />
             </Routes>

@@ -155,7 +155,7 @@ def _close(value: float, total: float) -> bool:
     return abs(value - total) <= abs(total) * 0.005
 
 
-def _counts_toward_total(row: dict, value: dict) -> bool:
+def counts_toward_total(row: dict, value: dict) -> bool:
     return value.get("parent", row["parent"]) is None and not value.get(
         "excluded_from_total", row.get("excluded_from_total")
     )
@@ -188,7 +188,7 @@ def _without_unproven_quarters(
             if value["period"] == "quarter" and value["derived"]:
                 key = _cell(value)
                 derived_cells.add(key)
-                if _counts_toward_total(row, value):
+                if counts_toward_total(row, value):
                     sums[key] += value["value"]
     rejected = {
         key
@@ -284,7 +284,7 @@ def _period_subtotals(rows: dict[str, dict], total: list[dict], corporate: list[
     roots: dict[tuple, dict[str, dict]] = defaultdict(dict)
     for row in rows.values():
         for value in row["values"]:
-            if _counts_toward_total(row, value):
+            if counts_toward_total(row, value):
                 roots[_cell(value)][row["member"]] = value
     targets = {_cell(value): value["value"] for value in total}
     adjustments: dict[tuple, float] = defaultdict(float)
@@ -408,7 +408,7 @@ def _without_residuals(rows: dict[str, dict], total: list[dict]) -> dict[str, di
     cells: dict[tuple, dict[str, float]] = defaultdict(dict)
     for name, row in rows.items():
         for value in row["values"]:
-            if _counts_toward_total(row, value) and value["period"] != "ltm" and value["value"]:
+            if counts_toward_total(row, value) and value["period"] != "ltm" and value["value"]:
                 cells[_cell(value)][name] = value["value"]
     used: set[str] = set()
     for target in total:
@@ -668,7 +668,7 @@ def _reconcile(
         for value in row["values"]:
             key = _cell(value)
             covered[key].add(name)
-            if _counts_toward_total(row, value):
+            if counts_toward_total(row, value):
                 cells[key].append({**value, "row": name})
                 if row["parent"] in members:
                     covered[key].add(members[row["parent"]])
@@ -770,7 +770,7 @@ def _mark_subsets(
     by_period: dict[tuple, dict[str, dict]] = defaultdict(dict)
     for name, row in rows.items():
         for value in row["values"]:
-            if _counts_toward_total(row, value):
+            if counts_toward_total(row, value):
                 by_period[_cell(value)][name] = value
 
     for target in total:

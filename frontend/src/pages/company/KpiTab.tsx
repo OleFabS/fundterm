@@ -1,3 +1,4 @@
+import { ChartLink } from "../charts/ChartLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -133,6 +134,7 @@ export function KpiTab({ ticker }: { ticker: string }) {
               onClick={() => setSelected(entry.name)}>
               {entry.name} <small>{entry.unit}</small>
             </button>
+            <ChartLink ticker={ticker} cadence="quarter" id={JSON.stringify(["kpi", entry.name, entry.unit])} />
           </th>
           {grid.periods.map(period => {
             const value = cells.get(period);

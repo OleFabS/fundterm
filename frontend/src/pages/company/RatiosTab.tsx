@@ -1,3 +1,4 @@
+import { ChartLink } from "../charts/ChartLink";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { api, type RatioCadence, type RatioCellData, type RatioDefinition, type RatioInput, type RatioPoint, type RatioTable } from "../../api/client";
@@ -147,7 +148,7 @@ export function RatiosTab({ ticker }: { ticker: string }) {
       result.isError ? <p role="alert">{result.error.message}</p> :
       <>
         {result.data.stale && <p className="notice" role="status">SEC-Daten aus dem Cache.</p>}
-        <RatioTables data={result.data} active={active?.key} select={select} />
+        <RatioTables data={result.data} active={active?.key} select={select} ticker={ticker} cadence={cadence} />
         {active && <section className="chart-panel" aria-labelledby="ratio-chart-title">
           <h2 id="ratio-chart-title">{active.name} <small>{active.unit}</small></h2>
           {active.group === "Bewertung" && <div className="segmented" role="group" aria-label="Graphauflösung">
@@ -162,8 +163,8 @@ export function RatiosTab({ ticker }: { ticker: string }) {
   </section>;
 }
 
-function RatioTables({ data, active, select }: {
-  data: RatioTable; active?: string; select: (key: string) => void;
+function RatioTables({ data, active, select, ticker, cadence }: {
+  data: RatioTable; active?: string; select: (key: string) => void; ticker: string; cadence: RatioCadence;
 }) {
   const groups = new Map<string, RatioTable["rows"]>();
   for (const row of data.rows) {
@@ -183,7 +184,9 @@ function RatioTables({ data, active, select }: {
           </tr></thead>
           <tbody>{rows.map(row => <tr key={row.key} data-selected={active === row.key}>
             <th scope="row"><button type="button" className="metric-button" aria-pressed={active === row.key}
-              onClick={() => select(row.key)}>{row.name} <small>{row.unit}</small></button></th>
+              onClick={() => select(row.key)}>{row.name} <small>{row.unit}</small></button>
+              <ChartLink ticker={ticker} id={`ratio:${row.key}`} cadence={cadence} />
+            </th>
             {forward ? <td><RatioCell cell={data.current[row.key]} ratio={row} /></td> :
               row.cells.map(cell => <td key={cell.end}><RatioCell cell={cell} ratio={row} /></td>)}
           </tr>)}</tbody>

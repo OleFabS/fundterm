@@ -76,6 +76,6 @@ function CompanyFinancials({ ticker, overview }: { ticker: string; overview: boo
     {data.stale && <p className="notice" role="status">
       SEC-Daten aus dem Cache · Stand {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
     </p>}
-    {overview ? <OverviewTab data={data} /> : <FinancialsTab data={data} />}
+    {overview ? <OverviewTab data={data} /> : <FinancialsTab data={data} ticker={ticker} />}
   </>;
 }

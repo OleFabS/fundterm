@@ -149,7 +149,12 @@ async def daily_ratios(service: CompanyService, ticker: str, key: str, start: da
 
     def series() -> list[dict]:
         return [
-            {name: cell[name] for name in ("end", "value", "derived", "reason", "basis_end")}
+            {
+                **{name: cell[name] for name in ("end", "value", "derived", "reason", "basis_end")},
+                "source": " + ".join(
+                    dict.fromkeys(part["source"] for part in cell["inputs"] if part.get("source"))
+                ),
+            }
             for cell in valuation.series(key, first.isoformat())
         ]
 

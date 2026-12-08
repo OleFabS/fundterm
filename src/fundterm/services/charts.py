@@ -6,7 +6,8 @@ from datetime import date
 
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
-from fundterm.services.segments import _counts_toward_total
+from fundterm.services.segments import counts_toward_total
+from fundterm.services.valuation import VALUATIONS
 
 CADENCES = ("annual", "quarter", "ltm")
 FINANCIAL_NAMES = {
@@ -24,8 +25,8 @@ FINANCIAL_NAMES = {
     "equity": "Eigenkapital",
     "cash": "Zahlungsmittel",
     "operating_cash_flow": "Operativer Cashflow",
-    "investing_cash_flow": "Investitions-Cashflow",
-    "financing_cash_flow": "Finanzierungs-Cashflow",
+    "investing_cash_flow": "Cashflow aus Investitionen",
+    "financing_cash_flow": "Cashflow aus Finanzierung",
     "capital_expenditure": "Investitionsausgaben",
 }
 
@@ -137,7 +138,7 @@ def build_catalog(
                     value,
                     point(
                         value,
-                        stack_component=not total and _counts_toward_total(item, value),
+                        stack_component=not total and counts_toward_total(item, value),
                     ),
                 )
 
@@ -175,6 +176,7 @@ def build_catalog(
                 item["unit"],
                 metric=item["key"],
                 observation=item.get("observation", False),
+                daily=item["key"] in VALUATIONS,
             )
             for value in item["cells"]:
                 sources = dict.fromkeys(
