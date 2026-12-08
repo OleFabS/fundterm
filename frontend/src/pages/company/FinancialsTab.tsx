@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { api, type ChartSeries, type Financials, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
@@ -9,15 +9,19 @@ import {
 import { DailyRatioChart, RatiosTab } from "./RatiosTab";
 import { SegmentTables } from "./SegmentTable";
 import { KpiTab } from "./KpiTab";
+import { addFinancialSelection, financialChart, type FinancialSelection } from "../../components/financials/financialChart";
+import { moveRow } from "../../components/charts/seriesDisplay";
+
+const ChartWorkspace = lazy(() => import("../../components/charts/ChartWorkspace").then(module => ({ default: module.ChartWorkspace })));
 
 const emptyRows: ChartSeries[] = [];
 
-export function FinancialsTab({ data, ticker, cik = "", initial = "income" }: {
-  data?: Financials; ticker: string; cik?: string; initial?: FinancialSection;
+export function FinancialsTab({ data, ticker, companyName, cik = "", initial = "income" }: {
+  data?: Financials; ticker: string; companyName?: string; cik?: string; initial?: FinancialSection;
 }) {
   const [section, setSection] = useState(initial);
   const [filters, setFilters] = useState(defaultFilters);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selection, setSelection] = useState<FinancialSelection[]>([]);
   const catalog = useQuery({
     queryKey: ["chart-series", ticker], queryFn: ({ signal }) => api.chartSeries(ticker, signal),
     staleTime: 300_000,
@@ -26,6 +30,13 @@ export function FinancialsTab({ data, ticker, cik = "", initial = "income" }: {
   const currencyRows = allRows.filter(row => !filters.currency || !currencyOf(row.unit) || currencyOf(row.unit) === filters.currency);
   const periods = periodColumns(allRows, filters.cadence);
   const visible = periods.filter(period => (!filters.start || period.end >= filters.start) && (!filters.end || period.end <= filters.end));
+  const selected = selection.map(item => item.id);
+  const colors = new Map(selection.map(item => [item.id, item.color]));
+  const selectedRows = selection.flatMap(item => {
+    const series = currencyRows.find(row => row.id === item.id);
+    return series ? [{ series }] : [];
+  });
+  const chart = financialChart(selection, currencyRows, visible, filters);
   const ltm = visible.filter(period => period.id === "LTM");
   const regular = visible.filter(period => period.id !== "LTM");
   const columns = filters.reverse ? [...regular, ...ltm] : [...ltm, ...regular.reverse()];
@@ -36,15 +47,30 @@ export function FinancialsTab({ data, ticker, cik = "", initial = "income" }: {
   }
 
   function toggle(id: string) {
-    const currency = currencyOf(allRows.find(row => row.id === id)?.unit ?? "");
+    const row = allRows.find(item => item.id === id);
+    const currency = currencyOf(row?.unit ?? "");
     if (currency && filters.currency && currency !== filters.currency) update({ currency });
-    setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+    if (row && !selected.includes(id) && !selection.length && !row.points[filters.cadence].length) {
+      const cadence = (["quarter", "annual", "ltm"] as const).find(period => row.points[period].length);
+      if (cadence && !(filters.cadence === "annual" && cadence === "ltm")) update({ cadence, start: "", end: "" });
+    }
+    setSelection(current => current.some(item => item.id === id)
+      ? current.filter(item => item.id !== id) : addFinancialSelection(current, id));
   }
 
-  const tableProps: TableProps = { columns, filters, selected, toggle, cik };
+  const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik };
   return <section className="financial-workspace" aria-label="Financials">
+    {selection.length > 0 && <Suspense fallback={<p role="status">Chart wird geladen …</p>}>
+      <ChartWorkspace data={chart} title={companyName ? `${companyName} (${ticker})` : ticker} tickers={[ticker]}
+        change={(line, patch) => setSelection(current => current.map(item => item.id === line.id ? { ...item, ...patch } : item))}
+        remove={line => toggle(line.id)} clear={() => setSelection([])} />
+    </Suspense>}
+    {selectedRows.length > 0 && <div className="chart-selected-table">
+      <FinancialTable {...tableProps} title="Ausgewählte Kennzahlen" rows={selectedRows}
+        reorder={(from, to) => setSelection(current => moveRow(current, from, to))} />
+    </div>}
     <FinancialToolbar filters={filters} update={update} periods={periods} rows={allRows} selected={selected}
-      toggle={toggle} reset={() => { setSelected([]); setFilters(defaultFilters); }}
+      toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
       download={() => downloadTable(ticker, rows, columns, filters)} />
     <div className="financial-tabs segmented" role="tablist" aria-label="Financials-Bereiche">
       {(Object.keys(sections) as FinancialSection[]).map(item =>

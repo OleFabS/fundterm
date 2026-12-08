@@ -71,7 +71,18 @@ export function matchingSeries(catalog: ChartCatalog, id: string): ChartSeries |
 }
 
 export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end">;
-type Line = {
+export const guideNames = { mean: "Durchschnitt", median: "Median", low: "Tiefstwert", high: "Höchstwert" } as const;
+export type ChartGuide = keyof typeof guideNames;
+export type SeriesDisplay = {
+  color: string;
+  ownAxis: boolean;
+  inverse: boolean;
+  labels: boolean;
+  hidden: boolean;
+  guides: ChartGuide[];
+};
+
+export type ChartLine = {
   id: string;
   name: string;
   unit: string;
@@ -79,6 +90,20 @@ type Line = {
   style: Selection["style"];
   stack?: string;
   observation?: boolean;
+  display?: SeriesDisplay;
+  selectionId?: string;
+  scale?: string;
+};
+
+export type ChartData = {
+  categories: string[];
+  units: string[];
+  missing: string[];
+  skipped: string[];
+  unavailable: string[];
+  fiscalMismatch: boolean;
+  lines: ChartLine[];
+  display?: { cadence: ChartCadence; decimals: number };
 };
 
 function slot(point: ChartPoint, cadence: ChartCadence, compare: boolean): string {
@@ -104,7 +129,7 @@ export function dailyKey(ticker: string, row: ChartSeries): string {
   return `${ticker}:${row.id}`;
 }
 
-export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Record<string, ChartPoint[]> = {}) {
+export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Record<string, ChartPoint[]> = {}): ChartData {
   const units: string[] = [];
   const missing: string[] = [];
   const skipped: string[] = [];
@@ -114,7 +139,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
   const fiscalEnds = catalogs.map(catalog => catalog.fiscal_year_end).filter(Boolean);
   // 52/53-week companies may report different month days at the same fiscal anchor.
   const fiscalMismatch = new Set(fiscalEnds).size > 1;
-  const pending: (Omit<Line, "points"> & { byDate: Map<string, PlottedPoint> })[] = [];
+  const pending: (Omit<ChartLine, "points"> & { byDate: Map<string, PlottedPoint> })[] = [];
 
   for (const selection of setup.selections) {
     const original = catalogs.map(catalog => matchingSeries(catalog, selection.id)).find(Boolean);
@@ -172,7 +197,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
     ? sorted : timeline(sorted[0], sorted.at(-1) ?? "");
   return {
     categories, units, missing, skipped, unavailable, fiscalMismatch,
-    lines: pending.map(({ byDate, ...line }): Line => ({
+    lines: pending.map(({ byDate, ...line }): ChartLine => ({
       ...line, points: categories.map(date => byDate.get(date)),
     })),
   };

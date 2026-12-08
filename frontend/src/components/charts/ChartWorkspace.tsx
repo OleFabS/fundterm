@@ -1,0 +1,21 @@
+import type { ChartData, ChartLine } from "../../pages/charts/chartData";
+import { ChartActions } from "../../pages/charts/ChartActions";
+import { ChartPreview } from "../../pages/charts/ChartPreview";
+import { ChartLegend, type SeriesPatch } from "./ChartLegend";
+
+export function ChartWorkspace({ data, title, tickers, change, remove, clear }: {
+  data: ChartData; title: string; tickers: string[];
+  change: (line: ChartLine, patch: SeriesPatch) => void; remove: (line: ChartLine) => void; clear: () => void;
+}) {
+  if (!data.display) return null;
+  const visible = data.lines.filter(line => !line.display?.hidden);
+  return <section className="chart-workspace" aria-label="Chart-Builder">
+    <div className="chart-workspace-header">
+      <ChartActions data={data} title={title} tickers={tickers} />
+    </div>
+    {visible.some(line => line.points.some(point => point?.value != null))
+      ? <ChartPreview data={data} title={title} tickers={tickers} />
+      : <p className="notice" role="status">Keine sichtbaren Werte im gewählten Zeitraum.</p>}
+    <ChartLegend lines={data.lines} cadence={data.display.cadence} change={change} remove={remove} clear={clear} />
+  </section>;
+}

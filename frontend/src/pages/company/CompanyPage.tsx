@@ -51,7 +51,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
     </nav>
     {tab === "overview" && <><PricePanel ticker={ticker} /><RatioOverview ticker={ticker} /></>}
     {tab === "overview" && <><CompanyOverview ticker={ticker} /><NewsTab ticker={ticker} preview /></>}
-    {["financials", "ratios", "kpis"].includes(tab) && <CompanyFinancials key={tab} ticker={ticker} cik={data.cik}
+    {["financials", "ratios", "kpis"].includes(tab) && <CompanyFinancials key={tab} ticker={ticker} cik={data.cik} companyName={data.name}
       initial={tab === "ratios" || tab === "kpis" ? tab : "income"} />}
     {tab === "analysts" && <AnalystsTab ticker={ticker} />}
     {tab === "news" && <NewsTab ticker={ticker} />}
@@ -63,10 +63,10 @@ function CompanyOverview({ ticker }: { ticker: string }) {
   return <FinancialData ticker={ticker} render={data => <OverviewTab data={data} />} />;
 }
 
-function CompanyFinancials({ ticker, cik, initial }: {
-  ticker: string; cik: string; initial: "income" | "ratios" | "kpis";
+function CompanyFinancials({ ticker, cik, companyName, initial }: {
+  ticker: string; cik: string; companyName: string; initial: "income" | "ratios" | "kpis";
 }) {
-  return <FinancialData ticker={ticker} render={data => <FinancialsTab data={data} ticker={ticker} cik={cik} initial={initial} />} />;
+  return <FinancialData ticker={ticker} render={data => <FinancialsTab data={data} ticker={ticker} cik={cik} companyName={companyName} initial={initial} />} />;
 }
 
 function FinancialData({ ticker, render }: {

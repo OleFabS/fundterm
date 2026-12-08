@@ -7,7 +7,7 @@ export type TableRow = { series: ChartSeries; parent?: string };
 type Cell = ReturnType<typeof periodPoints>[number];
 type Source = (name: string, period: string, document?: string) => void;
 export type TableProps = {
-  columns: TablePeriod[]; filters: Filters; selected: string[]; toggle: (id: string) => void;
+  columns: TablePeriod[]; filters: Filters; selected: string[]; colors: Map<string, string>; toggle: (id: string) => void;
   cik: string; openSource?: Source; rowDetail?: (series: ChartSeries) => ReactNode;
 };
 
@@ -45,8 +45,8 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   </details>;
 }
 
-export function FinancialTable({ title, rows, columns, filters, selected, toggle, cik, openSource, rowDetail }: TableProps & {
-  title: string; rows: TableRow[];
+export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, rowDetail, reorder }: TableProps & {
+  title: string; rows: TableRow[]; reorder?: (from: string, to: string) => void;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const parents = new Map(rows.map(row => [row.series.id, row.parent]));
@@ -68,10 +68,28 @@ export function FinancialTable({ title, rows, columns, filters, selected, toggle
         const cells = periodPoints(series, columns, filters);
         const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
         return <Fragment key={series.id}>
-          <tr className={isTotal(series) ? "financial-total" : undefined}>
+          <tr className={isTotal(series) ? "financial-total" : undefined}
+            onDragOver={reorder ? event => event.preventDefault() : undefined}
+            onDrop={reorder ? event => {
+              event.preventDefault();
+              reorder(event.dataTransfer.getData("text/plain"), series.id);
+            } : undefined}>
             <th scope="row" data-child={Boolean(parent)}>
+              {reorder && <button type="button" className="control chart-row-grip" draggable
+                aria-label={`${series.name} verschieben (Pfeil nach oben oder unten)`}
+                onDragStart={event => {
+                  event.dataTransfer.setData("text/plain", series.id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onKeyDown={event => {
+                  if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+                  event.preventDefault();
+                  const index = rows.findIndex(row => row.series.id === series.id);
+                  const target = rows[index + (event.key === "ArrowUp" ? -1 : 1)];
+                  if (target) reorder(series.id, target.series.id);
+                }}>⠿</button>}
               <label className="financial-row-label">
-                <input type="checkbox" checked={selected.includes(series.id)} onChange={() => toggle(series.id)} aria-label={series.name} />
+                <input type="checkbox" checked={selected.includes(series.id)} style={{ accentColor: colors.get(series.id) }} onChange={() => toggle(series.id)} aria-label={series.name} />
                 <span>{series.name} <small>{[cells[0]?.scale, unit].filter(Boolean).join(" ")}</small></span>
               </label>
               {expandable.has(series.id) && <button type="button" className="control financial-expand"
