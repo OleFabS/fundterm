@@ -4,7 +4,7 @@ import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
-  currencyOf, defaultFilters, periodColumns, sections, tableRows, type FinancialSection, type Filters,
+  currencyOf, defaultFilters, periodColumns, periodPoints, sections, tableRows, type FinancialSection, type Filters,
 } from "../../components/financials/workspaceData";
 import { DailyRatioChart, RatiosTab } from "./RatiosTab";
 import { SegmentTables } from "./SegmentTable";
@@ -43,7 +43,19 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const ltm = visible.filter(period => period.id === "LTM");
   const regular = visible.filter(period => period.id !== "LTM");
   const columns = filters.reverse ? [...regular, ...ltm] : [...ltm, ...regular.reverse()];
-  const rows = tableRows(currencyRows, section);
+  const sectionRows = tableRows(currencyRows, section);
+  const statement = section !== "ratios" && section !== "kpis";
+  const rows = statement ? sectionRows.filter(row =>
+    periodPoints(row, columns, filters).some(cell => cell.point?.value != null),
+  ) : sectionRows;
+  const byId = new Map(sectionRows.map(row => [row.id, row]));
+  const visibleIds = new Set(rows.map(row => row.id));
+
+  function statementParent(row: ChartSeries) {
+    for (let parent = row.parent; parent; parent = byId.get(parent)?.parent) {
+      if (visibleIds.has(parent)) return parent;
+    }
+  }
 
   function update(patch: Partial<Filters>) {
     setFilters(current => ({ ...current, ...patch }));
@@ -125,7 +137,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
             rows={kpis.map(series => ({ series }))} /> : null;
         }} />
       </> : rows.length ? <FinancialTable key={section} {...tableProps} title={sections[section]}
-        rows={rows.map(series => ({ series }))} /> : catalog.isSuccess && <p className="notice">
+        rows={rows.map(series => ({ series, parent: statementParent(series) }))} /> : catalog.isSuccess && <p className="notice">
         {notes?.hint ?? "Keine Werte für diesen Zeitraum verfügbar."}
       </p>}
     </div>

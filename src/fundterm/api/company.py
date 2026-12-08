@@ -65,7 +65,7 @@ async def financial_data(provider: CompanyService, result: dict) -> dict:
 
     try:
         quarterly = await provider.market.load(
-            "quarterly", result["ticker"], "Yahoo", ANALYST_TTL, fetch
+            "quarterly_statements_v1", result["ticker"], "Yahoo", ANALYST_TTL, fetch
         )
     except ProviderError:
         return {

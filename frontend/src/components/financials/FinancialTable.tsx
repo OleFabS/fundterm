@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
 import { ratioProvenance } from "../../pages/company/RatiosTab";
 import { STATUS_LABEL } from "../../pages/company/kpiData";
@@ -54,20 +54,22 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
   const [expanded, setExpanded] = useState<string[]>([]);
   const parents = new Map(rows.map(row => [row.series.id, row.parent]));
   const expandable = new Set(rows.flatMap(row => row.parent ?? []));
-  function visible(id: string) {
+  function rowDepth(id: string) {
     const seen = new Set<string>();
     for (let parent = parents.get(id); parent && parents.has(parent) && !seen.has(parent); parent = parents.get(parent)) {
-      if (!expanded.includes(parent)) return false;
+      if (!expanded.includes(parent)) return null;
       seen.add(parent);
     }
-    return true;
+    return seen.size;
   }
   return <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
     <table>
       <thead><tr><th scope="col">{title}</th>{columns.map(column =>
         <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
       )}</tr></thead>
-      <tbody>{rows.filter(row => visible(row.series.id)).map(({ series, parent }) => {
+      <tbody>{rows.map(({ series }) => {
+        const depth = rowDepth(series.id);
+        if (depth == null) return null;
         const cells = periodPoints(series, columns, filters);
         const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
         return <Fragment key={series.id}>
@@ -77,7 +79,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
               event.preventDefault();
               reorder(event.dataTransfer.getData("text/plain"), series.id);
             } : undefined}>
-            <th scope="row" data-child={Boolean(parent)}>
+            <th scope="row" data-child={depth > 0} style={{ "--row-depth": depth } as CSSProperties}>
               {reorder && <button type="button" className="control chart-row-grip" draggable
                 aria-label={`${series.name} verschieben (Pfeil nach oben oder unten)`}
                 onDragStart={event => {

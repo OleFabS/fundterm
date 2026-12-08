@@ -25,6 +25,57 @@ LABELS = {
 }
 
 
+STATEMENT_LABELS = {
+    "revenue": ("Operating Revenue",),
+    "cost_of_revenue": ("Cost Of Revenue", "Cost Revenue"),
+    "research_and_development": ("Research And Development",),
+    "sales_and_marketing": ("Selling Marketing Expense",),
+    "general_and_administrative": ("General And Administrative Expense",),
+    "selling_general_and_administrative": ("Selling General Administration",),
+    "other_operating_expenses": ("Other Operating Expenses",),
+    "operating_expenses": ("Operating Expense",),
+    "interest_income": ("Interest Income Non Operating",),
+    "interest_expense": ("Interest Expense Non Operating", "Interest Expense"),
+    "other_income": ("Other Non Operating Income Expenses",),
+    "pretax_income": ("Pretax Income",),
+    "income_tax": ("Tax Provision",),
+    "shareholder_net_income": ("Net Income Common Stockholders",),
+    "basic_shares": ("Basic Average Shares",),
+    "diluted_shares": ("Diluted Average Shares",),
+    "short_investments": ("Other Short Term Investments",),
+    "receivables": ("Receivables", "Accounts Receivable"),
+    "inventory": ("Inventory",),
+    "other_current_assets": ("Other Current Assets",),
+    "property_plant_equipment": ("Net PPE",),
+    "goodwill": ("Goodwill",),
+    "intangible_assets": ("Other Intangible Assets",),
+    "long_term_investments": ("Investments And Advances",),
+    "other_noncurrent_assets": ("Other Non Current Assets",),
+    "payables": ("Accounts Payable",),
+    "current_debt": ("Current Debt",),
+    "deferred_revenue": ("Current Deferred Revenue",),
+    "other_current_liabilities": ("Other Current Liabilities",),
+    "noncurrent_debt": ("Long Term Debt",),
+    "other_noncurrent_liabilities": ("Other Non Current Liabilities",),
+    "noncontrolling_interest": ("Minority Interest",),
+    "liabilities_and_equity": ("Total Assets",),
+    "cashflow_net_income": ("Net Income From Continuing Operations",),
+    "depreciation": ("Depreciation Amortization Depletion", "Depreciation And Amortization"),
+    "stock_based_compensation": ("Stock Based Compensation",),
+    "deferred_taxes": ("Deferred Tax",),
+    "working_capital": ("Change In Working Capital",),
+    "acquisitions": ("Purchase Of Business",),
+    "securities_purchases": ("Purchase Of Investment",),
+    "securities_sales": ("Sale Of Investment",),
+    "debt_issuance": ("Issuance Debt",),
+    "debt_repayment": ("Repayment Debt",),
+    "repurchases": ("Common Stock Payments",),
+    "dividends_paid": ("Cash Dividends Paid",),
+    "foreign_exchange_effect": ("Effect Exchange Rate Changes",),
+    "cash_change": ("Changes In Cash",),
+}
+
+
 RATIO_LABELS = {
     "cost_of_revenue": "Cost Revenue",
     "depreciation": "Depreciation And Amortization",
@@ -55,10 +106,18 @@ def quarterly(stock: Any, *, for_ratios: bool = False) -> list[dict]:
     concepts = (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS) if for_ratios else CONCEPTS
     for concept in concepts:
         frame = frames.get(concept.statement)
+        if frame is None:
+            continue
         label = LABELS.get(concept.metric)
-        if for_ratios and frame is not None and label not in frame.index:
-            label = RATIO_LABELS.get(concept.metric)
-        if frame is None or label not in frame.index:
+        alternatives = (
+            (RATIO_LABELS.get(concept.metric),)
+            if for_ratios
+            else STATEMENT_LABELS.get(concept.metric, ())
+        )
+        label = next(
+            (name for name in (label, *alternatives) if name and name in frame.index), None
+        )
+        if label is None:
             continue
         for end, raw in frame.loc[label].items():
             value = number(raw)

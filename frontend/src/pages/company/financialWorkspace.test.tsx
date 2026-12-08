@@ -59,10 +59,10 @@ catalog.series[1].points.annual[2].conversions.margin!.value = 60;
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function withFinancials(run: (container: HTMLDivElement) => Promise<void>) {
+async function withFinancials(run: (container: HTMLDivElement) => Promise<void>, fixture = catalog) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(["chart-series", "META"], catalog);
-  vi.spyOn(api, "chartSeries").mockResolvedValue(catalog);
+  client.setQueryData(["chart-series", "META"], fixture);
+  vi.spyOn(api, "chartSeries").mockResolvedValue(fixture);
   const container = document.createElement("div");
   document.body.append(container);
   vi.spyOn(api, "ratios").mockResolvedValue({
@@ -172,4 +172,56 @@ it("orders the chart and its legend when selected rows are dragged", async () =>
     expect(chartOption().series.map(series => series.name)).toEqual(["Bruttoergebnis", "Umsatz"]);
     expect([...container.querySelectorAll(".chart-series-name")].map(node => node.textContent)).toEqual(["Bruttoergebnis", "Umsatz"]);
   });
+});
+
+it("orders statement rows, expands populated children and charts a new item", async () => {
+  const rd = { ...row("financial:research_and_development:USD", "Forschung und Entwicklung", [8, 9]),
+    order: 2, parent: "financial:operating_expenses:USD" };
+  const costs = { ...row("financial:operating_expenses:USD", "Betriebliche Aufwendungen gesamt", [16, 20]),
+    order: 3, total: true };
+  const revenue = { ...catalog.series[0], order: 1 };
+  const empty = { ...row("financial:dividend_per_share:USD", "Dividende je Aktie", []), order: 4 };
+  const history = { ...row("financial:other_income:USD", "Sonstiges Ergebnis", [5]), order: 5 };
+  await withFinancials(async container => {
+    const labels = () => [...container.querySelectorAll('[role="tabpanel"] tbody input')]
+      .map(input => input.getAttribute("aria-label"));
+    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
+    expect(Array.from(container.querySelectorAll(".financial-total")).map(item => item.textContent).join(" ")).toContain(costs.name);
+    await click(container, `button[aria-label="Unterposten von ${costs.name}"]`);
+    expect(labels()).toEqual(["Umsatz", rd.name, costs.name, history.name]);
+    await click(container, `[role="tabpanel"] input[aria-label="${rd.name}"]`);
+    expect(chartOption().series[0].data.map(point => point.value).filter(value => value != null)).toEqual([8, 9]);
+    const range = container.querySelector<HTMLInputElement>('input[aria-label="Zeitraum Start"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "1");
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(labels()).toEqual(["Umsatz", rd.name, costs.name]);
+    await click(container, '[role="tabpanel"] input[aria-label="Forschung und Entwicklung"]');
+    const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "Forschung");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(container, '[aria-label="Suchergebnisse"] button');
+    expect(chartOption().series[0].name).toContain(rd.name);
+
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:statement");
+    vi.stubGlobal("URL", class extends window.URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = vi.fn();
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await act(async () => {
+      [...container.querySelectorAll("button")].find(button => button.textContent === "CSV")!.click();
+    });
+    const blob = createObjectURL.mock.lastCall?.[0] as unknown as Blob;
+    const csv = await new Promise<string>(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(csv).toContain(rd.name);
+    expect(csv).not.toContain(history.name);
+  }, { ...catalog, series: [costs, history, empty, rd, revenue] });
 });

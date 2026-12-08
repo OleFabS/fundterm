@@ -71,6 +71,13 @@ def derive_statement_values(values: Inputs) -> Inputs:
         lambda a, b: a - b,
         "Provisionserträge minus Provisionsaufwand",
     )
+    combine(
+        values,
+        "operating_expenses",
+        ("gross_profit", "operating_income"),
+        lambda a, b: a - b,
+        "Bruttoergebnis minus Betriebsergebnis",
+    )
     capex = values.get("capital_expenditure", {})
     yahoo_capex = capex.get("source") == "Yahoo"
     combine(
@@ -168,22 +175,31 @@ def reconcile_statement(values: Inputs, template: tuple[StatementRow, ...]) -> N
         target = adjustment if other in values else other
         if target is None:
             continue
-        children = [
-            row
-            for row in template
-            if row.parent == total and row.metric in values and row.metric != target
-        ]
+        parents = {row.metric: row.parent for row in template}
+        children = []
+        for row in template:
+            if row.metric not in values or row.metric == target:
+                continue
+            parent = row.parent
+            while parent and parent not in values:
+                parent = parents[parent]
+            if parent == total:
+                children.append(row)
         if not children:
             continue
         parts = [values[row.metric] for row in children]
         balance = values[total]["value"]
-        subtotal = sum(
-            fact["value"] * (row.sign if fact.get("source") != "Yahoo" else 1)
+        signs = [
+            1
+            if fact.get("source") == "Yahoo" and row.sign == -1 and fact["value"] < 0
+            else row.sign
             for row, fact in zip(children, parts, strict=True)
-        )
+        ]
+        subtotal = sum(fact["value"] * sign for fact, sign in zip(parts, signs, strict=True))
         if not isclose(balance, subtotal, rel_tol=1e-12, abs_tol=0.01):
             labels = " − ".join(
-                f"({row.name})" if row.sign == 1 else f"(−{row.name})" for row in children
+                f"({row.name})" if sign == 1 else f"(−{row.name})"
+                for row, sign in zip(children, signs, strict=True)
             )
             name = next(row.name for row in template if row.metric == total)
             values[target] = derived(

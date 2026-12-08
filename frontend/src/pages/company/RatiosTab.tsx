@@ -28,8 +28,8 @@ export function ratioProvenance(input: RatioInput): string[] {
     ...(input.formula && input.name ? [input.formula] : []),
     ...(input.derivation ? [
       input.derivation.formula ?? "Differenz der berichteten Perioden",
-      ...input.derivation.periods.map(([start, end], index) =>
-        `${input.derivation?.tags[index]} · ${[start, end].filter(Boolean).join(" bis ")}`),
+      ...(input.derivation.periods ?? []).map(([start, end], index) =>
+        `${input.derivation?.tags?.[index] ?? ""} · ${[start, end].filter(Boolean).join(" bis ")}`),
     ] : []),
     ...(input.components ?? []).flatMap(ratioProvenance),
   ];

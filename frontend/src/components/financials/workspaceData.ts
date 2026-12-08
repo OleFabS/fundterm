@@ -37,7 +37,7 @@ export function sectionOf(row: ChartSeries): FinancialSection {
 export function tableRows(rows: ChartSeries[], section: FinancialSection) {
   return rows.filter(row => sectionOf(row) === section)
     .sort((a, b) => section === "kpis" || section === "ratios" ? 0
-      : orderedMetrics.indexOf(metric(a)) - orderedMetrics.indexOf(metric(b)));
+      : (a.order ?? orderedMetrics.indexOf(metric(a))) - (b.order ?? orderedMetrics.indexOf(metric(b))));
 }
 
 export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): TablePeriod[] {

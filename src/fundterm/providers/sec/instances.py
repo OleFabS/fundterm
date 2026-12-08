@@ -12,8 +12,9 @@ XBRL = "{http://www.xbrl.org/2003/instance}"
 def missing_filings(payload: dict, filings: list[dict]) -> list[dict]:
     accessions = {
         fact.get("accn")
-        for taxonomy in payload.get("facts", {}).values()
-        for concept in taxonomy.values()
+        for namespace, tags in payload.get("facts", {}).items()
+        if namespace in {"us-gaap", "ifrs-full"}
+        for concept in tags.values()
         for facts in concept.get("units", {}).values()
         for fact in facts
     }

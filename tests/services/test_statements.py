@@ -9,7 +9,7 @@ def statements(tags, namespace="us-gaap", currency="USD", sic=None):
             "Assets",
             "AssetsCurrent",
             "CashAndCashEquivalentsAtCarryingValue",
-            "LoansAndLeasesReceivableNetReportedAmount",
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
             "Deposits",
         }
         fact = {"end": "2025-12-31", "val": value, "filed": "2026-02-01", "accn": "annual"}
@@ -93,7 +93,7 @@ def test_bank_template_shows_bank_rows_and_omits_gross_profit():
             "FeesAndCommissionsIncome": 30,
             "FeesAndCommissionsExpense": 4,
             "ProvisionForLoanLeaseAndOtherLosses": 12,
-            "LoansAndLeasesReceivableNetReportedAmount": 270,
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss": 270,
             "Deposits": 400,
         },
         sic="6021",
@@ -109,3 +109,56 @@ def test_bank_template_shows_bank_rows_and_omits_gross_profit():
         "deposits": 400,
     }.items():
         assert rows[metric]["annual"][-1]["value"] == value
+
+
+def test_foreign_annual_with_only_cover_page_facts_needs_statement_recovery():
+    from fundterm.providers.sec.instances import missing_filings
+
+    filing = {"form": "20-F", "isXBRL": 1, "accessionNumber": "annual", "reportDate": "2025-12-31"}
+    facts = {
+        "facts": {
+            "dei": {
+                "EntityCommonStockSharesOutstanding": {
+                    "units": {"shares": [{"accn": "annual", "end": "2026-03-31"}]}
+                }
+            }
+        }
+    }
+    assert missing_filings(facts, [filing]) == [filing]
+
+
+def test_foreign_statement_formulas_keep_the_ifrs_reporting_currency():
+    result = statements(
+        {
+            "Revenue": 100,
+            "CostOfSales": 40,
+            "ProfitLossFromOperatingActivities": 35,
+            "CashFlowsFromUsedInOperatingActivities": 27,
+            "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities": 7,
+        },
+        namespace="ifrs-full",
+        currency="EUR",
+    )
+    rows = {row["metric"]: row for row in result["values"]}
+    assert rows["revenue"]["namespace"] == "ifrs-full"
+    assert rows["gross_profit"]["value"] == 60
+    assert rows["fcf"]["value"] == 20
+    assert {row["unit"] for row in rows.values()} == {"EUR"}
+
+
+def test_combined_selling_and_administration_counts_once_in_expense_total():
+    result = statements(
+        {
+            "Revenues": 100,
+            "CostOfRevenue": 40,
+            "OperatingIncomeLoss": 30,
+            "OperatingExpenses": 30,
+            "SellingGeneralAndAdministrativeExpense": 20,
+            "SellingAndMarketingExpense": 12,
+            "GeneralAndAdministrativeExpense": 8,
+            "ResearchAndDevelopmentExpense": 10,
+        }
+    )
+    keys = {row["metric"] for row in result["values"]}
+    assert "other_operating_expenses" not in keys
+    assert "unallocated_operating_expenses" not in keys

@@ -307,7 +307,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .financial-tabs [aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .financial-grid + .financial-grid { margin-top: .75rem; }
 .financial-grid th[scope="row"] { min-width: 15rem; }
-.financial-grid th[data-child="true"] { padding-inline-start: 2rem; }
+.financial-grid th[data-child="true"] { padding-inline-start: calc(.5rem + var(--row-depth, 1) * 1.5rem); }
 .financial-row-label { display: inline-flex; align-items: center; gap: .55rem; }
 .financial-row-label input { accent-color: var(--accent); }
 .financial-total th, .financial-total td { font-weight: 650; border-top: 1px solid var(--border); }

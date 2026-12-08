@@ -193,7 +193,10 @@ CONCEPTS = (
         "property_plant_equipment",
         "balance",
         "instant",
-        ("PropertyPlantAndEquipmentNet",),
+        (
+            "PropertyPlantAndEquipmentNet",
+            "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+        ),
         ("PropertyPlantAndEquipment",),
     ),
     Concept(
@@ -400,7 +403,12 @@ CONCEPTS = (
         "interest_expense",
         "income",
         "flow",
-        ("InterestExpense", "InterestAndDebtExpense", "InterestExpenseDebt"),
+        (
+            "InterestExpense",
+            "InterestAndDebtExpense",
+            "InterestExpenseDebt",
+            "InterestExpenseNonoperating",
+        ),
         ("InterestExpense", "InterestExpenseOnBorrowings"),
     ),
     Concept(
@@ -544,6 +552,7 @@ BANK_CONCEPTS = (
         ("NetInterestIncome",),
     ),
     Concept("noninterest_income", "income", "flow", ("NoninterestIncome",), ()),
+    Concept("noninterest_expenses", "income", "flow", ("NoninterestExpense",), ()),
     Concept(
         "net_fee_income",
         "income",
@@ -580,7 +589,11 @@ BANK_CONCEPTS = (
         "loans",
         "balance",
         "instant",
-        ("LoansAndLeasesReceivableNetReportedAmount", "LoansReceivableNet"),
+        (
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            "LoansAndLeasesReceivableNetReportedAmount",
+            "LoansReceivableNet",
+        ),
         ("LoansAndReceivables", "LoansAndAdvancesToCustomers"),
     ),
     Concept(

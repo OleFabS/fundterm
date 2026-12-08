@@ -77,11 +77,11 @@ export function provenance(value: FinancialValue) {
     ? "abgeleitet: Geschäftsjahr minus 9 Monate"
     : "abgeleitet: kumulierter Wert minus vorheriger kumulierter Wert";
   return [
-    `Quelle: ${value.source} · ${value.namespace}:${value.tag}`,
+    `Quelle: ${[value.source, [value.namespace, value.tag].filter(Boolean).join(":")].filter(Boolean).join(" · ")}`,
     value.accessions.filter(Boolean).length ? `Einreichung: ${value.accessions.filter(Boolean).join(", ")}` : "",
     value.filed ? `Eingereicht am ${value.filed}` : "",
     derivation && (derivation.formula ? `abgeleitet: ${derivation.formula}` : method),
-    derivation && derivation.periods.map(([start, end], index) =>
-      `${derivation.tags[index]} (${start} bis ${end})`).join(" − "),
+    derivation?.periods?.map(([start, end], index) =>
+      `${derivation.tags?.[index] ?? ""} (${start} bis ${end})`).join(" − "),
   ].filter(Boolean).join("\n");
 }

@@ -20,16 +20,18 @@ export type FinancialValue = {
   start: string | null;
   end: string;
   filed: string | null;
-  namespace: string;
-  tag: string;
+  namespace: string | null;
+  tag: string | null;
   unit: string;
   value: number;
   source: string;
   accessions: string[];
   derived: boolean;
-  derivation: { operation: "subtract" | "ltm"; formula?: string; periods: [string | null, string][]; tags: string[] } | null;
+  derivation: { operation: "subtract" | "ltm" | "formula"; formula?: string; periods?: [string | null, string][]; tags?: (string | null)[] } | null;
 };
 export type SegmentValue = FinancialValue & {
+  namespace: string;
+  tag: string;
   axis: string | null;
   member: string | null;
   parent?: string | null;
@@ -80,8 +82,8 @@ export type ChartPoint = ChartValue & {
   stack_component?: boolean;
   conversions: Partial<Record<Exclude<ChartTransform, "value"> | "asset_share" | "quarter_growth", ChartValue & { unit: string }>>;
   reported_period?: string;
-  tag?: string;
-  namespace?: string;
+  tag?: string | null;
+  namespace?: string | null;
   derivation?: FinancialValue["derivation"];
   inputs?: RatioInput[];
   basis_start?: string | null;
@@ -102,6 +104,8 @@ export type ChartSeries = {
   section?: string;
   formula?: string;
   total?: boolean;
+  order?: number | null;
+  parent?: string | null;
   observation?: boolean;
   daily?: boolean;
   points: Record<RatioCadence, ChartPoint[]>;

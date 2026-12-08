@@ -128,17 +128,18 @@ def build_catalog(
             else None,
         )
         if period == "instant":
-            _add(
-                row,
-                "quarter",
-                value,
-                point(
+            if not financials.get("foreign_issuer"):
+                _add(
+                    row,
+                    "quarter",
                     value,
-                    tag=value.get("tag"),
-                    namespace=value.get("namespace"),
-                    derivation=value.get("derivation"),
-                ),
-            )
+                    point(
+                        value,
+                        tag=value.get("tag"),
+                        namespace=value.get("namespace"),
+                        derivation=value.get("derivation"),
+                    ),
+                )
             if value["end"] == value.get("fiscal_year_end"):
                 _add(
                     row,
@@ -163,6 +164,14 @@ def build_catalog(
                     derivation=value.get("derivation"),
                 ),
             )
+
+    for row in catalog.values():
+        parent = row["parent"]
+        while parent and parent not in catalog:
+            _, metric, unit = parent.split(":", 2)
+            ancestor = template_rows[metric][2].parent
+            parent = f"financial:{ancestor}:{unit}" if ancestor else None
+        row["parent"] = parent
 
     blocks = segments.get("blocks") or []
     counts = Counter(block.get("title") for block in blocks if isinstance(block, dict))

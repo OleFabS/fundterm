@@ -17,8 +17,10 @@ INCOME = (
     StatementRow("cost_of_revenue", "Umsatzkosten", sign=-1),
     StatementRow("gross_profit", "Bruttoergebnis", total=True),
     StatementRow("research_and_development", "Forschung und Entwicklung", "operating_expenses"),
-    StatementRow("sales_and_marketing", "Vertrieb und Marketing", "operating_expenses"),
-    StatementRow("general_and_administrative", "Verwaltung", "operating_expenses"),
+    StatementRow(
+        "sales_and_marketing", "Vertrieb und Marketing", "selling_general_and_administrative"
+    ),
+    StatementRow("general_and_administrative", "Verwaltung", "selling_general_and_administrative"),
     StatementRow(
         "selling_general_and_administrative", "Vertrieb und Verwaltung", "operating_expenses"
     ),
@@ -125,6 +127,7 @@ BANK_INCOME = (
     StatementRow("fee_income", "Provisionserträge", "net_fee_income"),
     StatementRow("fee_expense", "Provisionsaufwand", "net_fee_income", sign=-1),
     StatementRow("credit_loss_provision", "Risikovorsorge", sign=-1),
+    StatementRow("noninterest_expenses", "Zinsunabhängiger Aufwand", total=True, sign=-1),
     *INCOME[3:11],
     *INCOME[13:23],
 )
