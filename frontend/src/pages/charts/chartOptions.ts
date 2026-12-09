@@ -1,4 +1,4 @@
-import { formatDate, formatPeriod, numberFormatter } from "../../format";
+import { formatDate, formatMonthYear, formatPeriod, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { BarChart, LineChart } from "echarts/charts";
 import { GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
@@ -85,6 +85,22 @@ function exportGraphics(data: ChartData, title: string, settings: ExportSettings
       style: { text: sourceLine, font: `${Math.min(11, (settings.width - 36) / 22)}px system-ui`, fill: theme.muted } },
   ];
   return { graphic, top, bottom: footer + legendHeight + 34 };
+}
+
+function dailyAxisTicks(categories: string[], width: number) {
+  const monthStarts = new Map<number, number>();
+  for (const [index, day] of categories.entries()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    const month = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+    if (!monthStarts.has(month)) monthStarts.set(month, index);
+  }
+  const months = [...monthStarts.keys()];
+  const span = (months.at(-1) ?? 0) - (months[0] ?? 0) + 1;
+  const target = Math.max(2, Math.floor((width - 86) / 72));
+  const step = [1, 2, 3, 6, 12, 24, 36, 60].find(interval => span / interval <= target) ?? 120;
+  const ticks = new Set([...monthStarts].filter(([month]) => month % step === 0).map(([, index]) => index));
+  if (!ticks.size && monthStarts.size) ticks.add(monthStarts.values().next().value!);
+  return (index: number) => ticks.has(index);
 }
 
 export function chartOptions(data: ChartData, title: string, {
@@ -200,6 +216,8 @@ export function chartOptions(data: ChartData, title: string, {
     };
   });
 
+  const daily = data.display?.cadence === "daily" || active.some(line => line.cadence === "daily");
+  const dailyTicks = daily ? dailyAxisTicks(data.categories, width) : undefined;
   const decoration = image ? exportGraphics(data, title, image, theme) : { graphic: [], top: 29, bottom: 34 };
   return {
     animation: false,
@@ -207,12 +225,18 @@ export function chartOptions(data: ChartData, title: string, {
     textStyle: { color: theme.text, fontFamily: "system-ui, sans-serif" },
     graphic: decoration.graphic,
     grid: { top: decoration.top, bottom: decoration.bottom, left: 18, right: plotRight() },
-    xAxis: { type: "category", data: data.categories, axisLabel: {
-      hideOverlap: true, color: theme.muted,
-      showMaxLabel: data.latestPeriodIndex === data.categories.length - 1 ? true : undefined,
-      formatter: (label: string, index: number) => index === data.latestPeriodIndex ? "{latest|LTM}" : formatPeriod(label),
-      rich: { latest: { color: theme.text, fontWeight: "bold" } },
-    } },
+    xAxis: { type: "category", data: data.categories,
+      axisTick: dailyTicks ? { interval: dailyTicks, alignWithLabel: true } : undefined,
+      axisLabel: {
+        hideOverlap: true, color: theme.muted, interval: dailyTicks,
+        showMaxLabel: !daily && data.latestPeriodIndex === data.categories.length - 1 ? true : undefined,
+        formatter: (label: string, index: number) => {
+          if (daily && /^\d{4}-\d{2}-\d{2}$/.test(label)) return formatMonthYear(label);
+          return index === data.latestPeriodIndex ? "{latest|LTM}" : formatPeriod(label);
+        },
+        rich: { latest: { color: theme.text, fontWeight: "bold" } },
+      },
+    },
     yAxis: axes.map((axis, index) => ({
       type: "value", name: axis.unit, inverse: axis.inverse, position: "right", offset: index * axisGap(),
       splitLine: { show: index === 0, lineStyle: { color: theme.grid } },

@@ -278,3 +278,24 @@ it("plots each trading close by default and switches a valuation series to perio
     expect(chartOption().series[0].data.map(point => point.value)).toEqual([12, 14, 16]);
   }, { ...catalog, series: [...catalog.series.slice(0, 3), ratio] });
 });
+
+it("shows only loading while daily values are pending and shows empty after a successful empty response", async () => {
+  const ratio = { ...catalog.series[3], daily: true, section: "Trailing Valuation" };
+  let resolve!: (result: { points: ChartPoint[] }) => void;
+  vi.spyOn(api, "chartDaily").mockReturnValue(new Promise(done => { resolve = done; }));
+  await withFinancials(async container => {
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find(button => button.textContent === "Ratios")!;
+    await act(async () => tab.click());
+    await click(container, '[role="tabpanel"] input[aria-label="KGV"]');
+    expect(container.textContent).toContain("Loading daily values…");
+    expect(container.textContent).not.toContain("No visible values in the selected date range.");
+    expect(container.querySelector(".chart-series-legend")?.textContent).toContain("KGV (Daily) (×)");
+
+    await act(async () => resolve({ points: [] }));
+    await vi.waitFor(() => {
+      expect(container.textContent).not.toContain("Loading daily values…");
+      expect(container.textContent).toContain("No visible values in the selected date range.");
+    });
+  }, { ...catalog, series: [...catalog.series.slice(0, 3), ratio] });
+});

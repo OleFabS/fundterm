@@ -399,3 +399,48 @@ def test_foreign_quarter_availability_requires_matching_earnings_and_falls_back(
     )
     assert rows[0]["filed"] == "2026-11-29"
     assert "60 days" in rows[0]["availability"]
+
+
+def test_daily_valuation_reuses_loaded_filings_until_company_state_changes(
+    fixture_client, monkeypatch
+):
+    from fundterm.services import company_ratios
+
+    client, _, state = fixture_client
+    state["fiscal_year_end"] = "1231"
+    state["now"] = 1738627200
+    facts = state["facts"]["facts"]["us-gaap"]
+    base = facts["Revenues"]["units"]["USD"][0]
+    facts["EarningsPerShareDiluted"] = {"units": {"USD/shares": [{**base, "val": 5}]}}
+    service = client.app.state.company_service
+
+    class Prices:
+        async def valuation_market(self, ticker):
+            return {"currency": "USD", "points": [{"time": "2025-02-03", "value": 50}]}
+
+    service.prices = Prices()
+    build = company_ratios.company_valuation
+    calls = []
+
+    async def counted(owner, issuer):
+        calls.append(issuer["ticker"])
+        return await build(owner, issuer)
+
+    monkeypatch.setattr(company_ratios, "company_valuation", counted)
+    url = "/api/company/NFLX/chart-series/daily?key=pe"
+    first = client.get(url)
+    assert first.status_code == 200
+    assert first.json()["points"][0]["value"] == 10
+    assert client.get(url).json() == first.json()
+    assert calls == ["NFLX"]
+
+    # A refreshed filing state within the price TTL must rebuild the valuation.
+    original_company = service.company
+
+    async def refreshed(ticker):
+        issuer = await original_company(ticker)
+        return {**issuer, "filing_accessions": [*issuer["filing_accessions"], "new-filing"]}
+
+    monkeypatch.setattr(service, "company", refreshed)
+    assert client.get(url).status_code == 200
+    assert calls == ["NFLX", "NFLX"]

@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
 from fundterm.providers.sec.concepts import CONCEPTS, Concept
@@ -21,7 +22,13 @@ def duration(row: dict) -> int:
 
 
 def period(row: dict) -> str | None:
-    days = duration(row)
+    start = row.get("start")
+    return period_for_dates(start, row["end"]) if start else "instant"
+
+
+@lru_cache(maxsize=16384)
+def period_for_dates(start: str, end: str) -> str | None:
+    days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
     if days == 0:
         return "instant"
     if 70 <= days <= 110:
@@ -150,11 +157,15 @@ def normalize(
 
     anchors = sorted(anchor_counts, key=lambda anchor: (-anchor_counts[anchor], anchor[1]))
     output: dict[tuple, dict] = {}
+    fiscal_dates: dict[tuple, tuple[int | None, int | None, str | None]] = {}
 
     def add(row: dict) -> None:
         key = (row["metric"], row["unit"], row["start"], row["end"], row["period"])
         row = {k: v for k, v in row.items() if k not in {"rank", "kind"}}
-        year, quarter, year_end = fiscal_period(row, anchors, fiscal_year_end)
+        span = (row["start"], row["end"])
+        if span not in fiscal_dates:
+            fiscal_dates[span] = fiscal_period(row, anchors, fiscal_year_end)
+        year, quarter, year_end = fiscal_dates[span]
         row.update(
             fiscal_year=year,
             fiscal_quarter=quarter if row["period"] in {"quarter", "instant"} else None,

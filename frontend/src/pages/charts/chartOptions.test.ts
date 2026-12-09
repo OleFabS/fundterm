@@ -49,3 +49,21 @@ it("labels all three grouped series when they fit and shrinks labels in narrower
   const narrow = options(lines, 860);
   expect(label(narrow, 1, 195_782)).toContain("{small|");
 });
+
+it("places compact daily labels at calendar boundaries and keeps full dates in tooltips", () => {
+  const days = ["2017-01-03", "2017-01-04", "2017-12-29", "2018-01-02", "2018-01-03"];
+  const series: ChartLine = {
+    ...line("P/E", point(22)), style: "line", cadence: "daily",
+    points: days.map(end => point(22, { end })),
+  };
+  const chart = chartOptions({
+    categories: days, periodEnds: days, lines: [series], units: ["×"],
+    missing: [], skipped: [], unavailable: [], fiscalMismatch: false,
+  }, "Test", { width: 240 });
+  expect(days.filter((_, index) => {
+    const interval = chart.xAxis.axisLabel.interval;
+    return typeof interval === "function" && interval(index);
+  })).toEqual(["2017-01-03", "2018-01-02"]);
+  expect(chart.xAxis.axisLabel.formatter(days[3], 3)).toBe("Jan '18");
+  expect(chart.tooltip.formatter([{ dataIndex: 3 }])).toContain("Jan 2, 2018");
+});

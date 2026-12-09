@@ -1,8 +1,10 @@
 import asyncio
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, date, datetime
+from typing import TYPE_CHECKING
 from xml.etree.ElementTree import ParseError
 
 from fundterm import text
@@ -27,6 +29,9 @@ from fundterm.providers.yahoo import YahooProvider
 from fundterm.services.financials import financials
 from fundterm.services.market import MarketCache
 from fundterm.services.news import news_providers
+
+if TYPE_CHECKING:
+    from fundterm.services.valuation import Valuation
 
 COMPANY_TTL = 900
 FACTS_RETRY_TTL = 60
@@ -69,6 +74,7 @@ class CompanyService:
     ) -> None:
         self.repo, self.sec, self.clock = repo, sec, clock
         self.flight = SingleFlight()
+        self.valuations: OrderedDict[tuple, tuple[float, Valuation]] = OrderedDict()
         yahoo = YahooProvider()
         self.prices = prices if prices is not None else yahoo
         self.analysts = analysts if analysts is not None else yahoo

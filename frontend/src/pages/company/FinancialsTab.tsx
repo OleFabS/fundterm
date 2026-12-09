@@ -97,10 +97,9 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     ? selectedConsensus : [...columns, ...selectedConsensus];
   const dailyError = dailyResults.find(result => result.isError)?.error;
   return <section className="financial-workspace" aria-label={copy.financials}>
-    {dailyResults.some(result => result.isPending) && <p role="status">{copy.loadingDailyValues}</p>}
-    {dailyError && <p role="alert">{dailyError.message}</p>}
     {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
       <ChartWorkspace data={chart} title={companyName ? `${companyName} (${ticker})` : ticker} tickers={[ticker]}
+        loadingDaily={dailyResults.some(result => result.isPending)} dailyError={dailyError?.message}
         change={(line, patch) => setSelection(current => current.map(item => item.id === line.id ? { ...item, ...patch } : item))}
         remove={line => toggle(line.id)} clear={() => setSelection([])} />
     </Suspense>}

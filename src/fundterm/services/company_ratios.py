@@ -44,11 +44,34 @@ def definition(ratio: Ratio, currency: str = "") -> dict:
     }
 
 
-async def valuation_for(service: CompanyService, company: dict) -> Valuation:
-    async def load() -> Valuation:
-        return await company_valuation(service, company)
+# Bound retention of in-memory filing snapshots and allow provider refreshes soon.
+VALUATION_TTL = 60
+VALUATION_CACHE_SIZE = 8
 
-    return await service.flight.run(f"valuation:{company['ticker']}", load)
+
+async def valuation_for(service: CompanyService, company: dict) -> Valuation:
+    state = (
+        company["ticker"],
+        company["cik"],
+        company.get("fetched_at"),
+        tuple(company.get("filing_accessions", ())),
+        service.today(),
+    )
+    cached = service.valuations.get(state)
+    if cached is not None and service.clock() < cached[0]:
+        service.valuations.move_to_end(state)
+        return cached[1]
+
+    async def load() -> Valuation:
+        valuation = await company_valuation(service, company)
+        if valuation.prices.days:
+            service.valuations[state] = (service.clock() + VALUATION_TTL, valuation)
+            service.valuations.move_to_end(state)
+            if len(service.valuations) > VALUATION_CACHE_SIZE:
+                service.valuations.popitem(last=False)
+        return valuation
+
+    return await service.flight.run(f"valuation:{state!r}", load)
 
 
 def reporting_periods(valuation: Valuation, today: str) -> RatioPeriods:

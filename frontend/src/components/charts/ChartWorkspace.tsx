@@ -4,8 +4,9 @@ import { ChartActions } from "../../pages/charts/ChartActions";
 import { ChartPreview } from "../../pages/charts/ChartPreview";
 import { ChartLegend, type SeriesPatch } from "./ChartLegend";
 
-export function ChartWorkspace({ data, title, tickers, change, remove, clear }: {
+export function ChartWorkspace({ data, title, tickers, change, remove, clear, loadingDaily = false, dailyError }: {
   data: ChartData; title: string; tickers: string[];
+  loadingDaily?: boolean; dailyError?: string;
   change: (line: ChartLine, patch: SeriesPatch) => void; remove: (line: ChartLine) => void; clear: () => void;
 }) {
   if (!data.display) return null;
@@ -14,9 +15,11 @@ export function ChartWorkspace({ data, title, tickers, change, remove, clear }: 
     <div className="chart-workspace-header">
       <ChartActions data={data} title={title} tickers={tickers} />
     </div>
+    {loadingDaily && <p className="notice" role="status">{copy.loadingDailyValues}</p>}
+    {dailyError && <p role="alert">{dailyError}</p>}
     {visible.some(line => line.points.some(point => point?.value != null))
       ? <ChartPreview data={data} title={title} />
-      : <p className="notice" role="status">{copy.noVisibleValuesInTheSelectedDateRange}</p>}
+      : !loadingDaily && !dailyError && <p className="notice" role="status">{copy.noVisibleValuesInTheSelectedDateRange}</p>}
     <ChartLegend lines={data.lines} cadence={data.display.cadence} change={change} remove={remove} clear={clear} />
   </section>;
 }

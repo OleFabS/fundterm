@@ -32,7 +32,8 @@ export function legendLabel(line: ChartLine, cadence: ChartCadence) {
   const end = last?.value ?? 0;
   const change = years > 0 && start !== 0 ? (end - start) / Math.abs(start) * 100 : undefined;
   const cagr = years > 0 && start > 0 && end >= 0 ? ((end / start) ** (1 / years) - 1) * 100 : undefined;
-  const frequency = line.observation ? copy.consensusSnapshots : cadences[line.cadence ?? cadence];
+  const period = line.cadence ?? cadence;
+  const frequency = line.observation ? copy.consensusSnapshots : period === "daily" ? copy.daily : cadences[period];
   return `${line.name} (${frequency}) (${[line.scale, line.unit].filter(Boolean).join(" ")}) (${copy.totalChange}: ${percent(change)}) (${copy.cagr}: ${percent(cagr)})`;
 }
 
