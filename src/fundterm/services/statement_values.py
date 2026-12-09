@@ -161,10 +161,51 @@ def derive_statement_values(values: Inputs) -> Inputs:
     )
     combine(
         values,
+        "lease_liabilities",
+        ("current_operating_lease", "noncurrent_operating_lease"),
+        lambda current, noncurrent: current + noncurrent,
+        "Current plus noncurrent operating lease liabilities",
+    )
+    if (
+        "debt" not in values
+        and not values.keys() & {"short_borrowings", "current_debt", "term_debt"}
+        and (liabilities := values.get("liabilities"))
+        and (current := values.get("current_liabilities"))
+        and (other := values.get("other_noncurrent_liabilities"))
+    ):
+        identified = [current, other]
+        if noncurrent_lease := values.get("noncurrent_operating_lease"):
+            identified.append(noncurrent_lease)
+        if all(fact["end"] == liabilities["end"] for fact in identified) and isclose(
+            sum(fact["value"] for fact in identified),
+            liabilities["value"],
+            abs_tol=0.01,
+        ):
+            values["debt"] = derived(
+                0,
+                [liabilities, *identified],
+                "No separately reported debt; reported liabilities reconcile to the total",
+            )
+    debt = values.get("debt")
+    lease = values.get("lease_liabilities")
+    # IFRS borrowings can already include leases; only add separately tagged US GAAP
+    # operating leases, which do not overlap with finance leases in the debt tags.
+    if debt and lease and lease.get("tag") != "LeaseLiabilities":
+        combine(
+            values,
+            "total_debt",
+            ("debt", "lease_liabilities"),
+            lambda a, b: a + b,
+            "Financial debt plus separately reported operating lease liabilities",
+        )
+    elif debt:
+        values["total_debt"] = debt
+    combine(
+        values,
         "net_debt",
-        ("debt", "cash_and_investments"),
+        ("total_debt", "cash_and_investments"),
         lambda a, b: a - b,
-        text.DEBT_MINUS_CASH_AND_SHORT_TERM_INVESTMENTS,
+        "Total debt minus cash and short-term investments",
     )
     return values
 

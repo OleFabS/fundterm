@@ -455,6 +455,7 @@ CONCEPTS = (
             "ShortTermInvestments",
             "MarketableSecuritiesCurrent",
             "AvailableForSaleSecuritiesCurrent",
+            "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
             "DebtSecuritiesCurrent",
         ),
         ("ShorttermInvestments",),
@@ -471,7 +472,7 @@ CONCEPTS = (
         "payables",
         "balance",
         "instant",
-        ("AccountsPayableCurrent",),
+        ("AccountsPayableTradeCurrent", "AccountsPayableCurrent"),
         ("CurrentTradePayables", "TradeAndOtherCurrentPayables"),
     ),
     Concept(
@@ -500,6 +501,16 @@ CONCEPTS = (
 
 # Supporting inputs for statement formulas and valuation.
 SUPPORT_CONCEPTS = (
+    Concept(
+        "current_operating_lease", "balance", "instant", ("OperatingLeaseLiabilityCurrent",), ()
+    ),
+    Concept(
+        "noncurrent_operating_lease",
+        "balance",
+        "instant",
+        ("OperatingLeaseLiabilityNoncurrent",),
+        (),
+    ),
     Concept("debt", "balance", "instant", ("DebtCurrentAndNoncurrent",), ("Borrowings",)),
     Concept("term_debt", "balance", "instant", ("LongTermDebt",), ()),
     Concept(

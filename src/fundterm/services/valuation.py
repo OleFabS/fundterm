@@ -30,11 +30,14 @@ from fundterm.services.ratios import (
     calculate,
     combine,
     derived,
+    divided,
     enrich,
     percentage,
     quotient,
     report_currency,
+    shown,
 )
+from fundterm.services.realized_ratios import RealizedPeriods, annual_release_eps, realized_total
 from fundterm.services.statement_templates import bank_issuer
 
 if TYPE_CHECKING:
@@ -60,6 +63,8 @@ METRIC_NAMES.update(
         "security_ratio": text.ORDINARY_SHARES_PER_TRADED_SHARE,
         "trading_close": text.CLOSING_PRICE_IN_TRADING_CURRENCY,
         "split_factor": text.SUBSEQUENT_SPLITS,
+        "realized_eps": "Reported Diluted EPS for the Following Four Quarters",
+        "realized_sales": "Reported Revenue for the Following Four Quarters",
     }
 )
 
@@ -70,21 +75,27 @@ def earnings_multiple(price: float, earnings: float) -> float:
     return quotient(price, earnings)
 
 
+TRAILING_VALUATION = "Trailing Valuation"
+
 VALUATION_CATALOG = (
+    shown(TRAILING_VALUATION, "share_price", "Stock Price", "currency/shares"),
+    shown(TRAILING_VALUATION, "shares_outstanding", "Shares Outstanding", "shares"),
+    shown(TRAILING_VALUATION, "market_cap", "Market Cap", text.CURRENCY),
+    shown(TRAILING_VALUATION, "enterprise_value", "Enterprise Value", text.CURRENCY, bank=False),
     Ratio(
         "pe",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.P_E,
-        text.PRICE_PER_ORDINARY_SHARE_DIVIDED_BY_REPORTED_DILUTED_LTM_EPS,
+        "Price per ordinary share divided by diluted EPS on the indicated reporting basis",
         "×",
         ("share_price", "eps_diluted"),
         earnings_multiple,
     ),
     Ratio(
         "ev_ebitda",
-        text.VALUATION,
+        TRAILING_VALUATION,
         "EV/EBITDA",
-        text.ENTERPRISE_VALUE_DIVIDED_BY_REPORTED_LTM_EBITDA,
+        "Enterprise value divided by EBITDA on the indicated reporting basis",
         "×",
         ("enterprise_value", "ebitda"),
         quotient,
@@ -92,9 +103,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "ev_sales",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.EV_SALES,
-        text.ENTERPRISE_VALUE_DIVIDED_BY_REPORTED_LTM_REVENUE,
+        "Enterprise value divided by revenue on the indicated reporting basis",
         "×",
         ("enterprise_value", "revenue"),
         quotient,
@@ -102,9 +113,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "price_sales",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.P_S,
-        text.MARKET_CAP_DIVIDED_BY_REPORTED_LTM_REVENUE,
+        "Market cap divided by revenue on the indicated reporting basis",
         "×",
         ("market_cap", "revenue"),
         quotient,
@@ -112,7 +123,7 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "price_book",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.P_B,
         text.MARKET_CAP_DIVIDED_BY_LATEST_REPORTED_EQUITY,
         "×",
@@ -121,9 +132,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "fcf_yield",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.FCF_YIELD,
-        text.REPORTED_LTM_FREE_CASH_FLOW_DIVIDED_BY_MARKET_CAP,
+        "Free cash flow on the indicated reporting basis divided by market cap × 100",
         "%",
         ("fcf", "market_cap"),
         percentage,
@@ -131,15 +142,69 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "dividend_yield",
-        text.VALUATION,
+        TRAILING_VALUATION,
         text.DIVIDEND_YIELD,
         text.YAHOO_DIVIDENDS_PER_TRADED_SHARE_OVER_THE_LAST_TWELVE_MONTHS,
         "%",
         ("dividends_per_quote", "yahoo_close"),
         percentage,
     ),
+    *(
+        divided(TRAILING_VALUATION, *item, bank=False)
+        for item in (
+            ("price_gross_profit", "P/Gross Profit", "market_cap", "gross_profit"),
+            ("price_ocf", "P/OCF", "market_cap", "operating_cash_flow"),
+            ("price_fcf", "P/FCF", "market_cap", "fcf"),
+            ("ev_gross_profit", "EV/Gross Profit", "enterprise_value", "gross_profit"),
+            ("ev_ebit", "EV/EBIT", "enterprise_value", "operating_income"),
+            ("ev_ocf", "EV/OCF", "enterprise_value", "operating_cash_flow"),
+            ("ev_fcf", "EV/FCF", "enterprise_value", "fcf"),
+        )
+    ),
+    divided(
+        TRAILING_VALUATION, "earnings_yield", "Earnings Yield", "eps_diluted", "share_price", "%"
+    ),
+    *(
+        divided(TRAILING_VALUATION, *item, "%", bank=bank)
+        for item, bank in (
+            (("buyback_yield", "Buyback Yield", "repurchases", "market_cap"), True),
+            (("debt_paydown_yield", "Debt Paydown Yield", "net_debt_repaid", "market_cap"), False),
+            (
+                (
+                    "shareholder_yield",
+                    "Shareholder Yield",
+                    "shareholder_distributions",
+                    "market_cap",
+                ),
+                False,
+            ),
+        )
+    ),
 )
-VALUATIONS = {ratio.key: ratio for ratio in VALUATION_CATALOG}
+REALIZED_CATALOG = (
+    Ratio(
+        "forward_pe_realized",
+        "Realized Forward Valuation",
+        "Forward P/E (realized)",
+        "Historical price divided by diluted EPS actually reported for the following four quarters",
+        "×",
+        ("share_price", "realized_eps"),
+        earnings_multiple,
+    ),
+    divided(
+        "Realized Forward Valuation",
+        "forward_ev_sales_realized",
+        "Forward EV/Sales (realized)",
+        "enterprise_value",
+        "realized_sales",
+        bank=False,
+    ),
+)
+REALIZED_METRICS = {
+    "forward_pe_realized": ("realized_eps", "eps_diluted"),
+    "forward_ev_sales_realized": ("realized_sales", "revenue"),
+}
+VALUATIONS = {ratio.key: ratio for ratio in (*VALUATION_CATALOG, *REALIZED_CATALOG)}
 
 
 class FiledFundamentals:
@@ -199,6 +264,7 @@ class FiledFundamentals:
                 "tag": COVER_SHARES,
                 "accessions": [fact["accn"]] if fact.get("accn") else [],
                 **({"stock_class": member} if member else {}),
+                "report_end": fact.get("report_end"),
             }
         for cover in covers.values():
             total = cover.get(None)
@@ -345,6 +411,8 @@ class Valuation:
         foreign: bool = False,
         bank: bool = False,
         quarter_rows: list[Fact] | None = None,
+        realized_rows: list[Fact] | None = None,
+        as_of: date | None = None,
     ) -> None:
         self.fundamentals = fundamentals
         self.market = market
@@ -359,6 +427,11 @@ class Valuation:
         }
         self.quarter_rows = self._convert_quarter_eps(quarter_rows or [])
         self._quarter_snapshots: dict[tuple[str, ...], Inputs] = {}
+        self.realized = RealizedPeriods(
+            [*fundamentals.rows, *self.quarter_rows, *(realized_rows or [])],
+            fundamentals.currency,
+            as_of or date.today(),
+        )
 
     def _convert_quarter_eps(self, rows: list[Fact]) -> list[Fact]:
         result = []
@@ -564,7 +637,15 @@ class Valuation:
     def period_inputs(self, day: str, values: Inputs) -> tuple[Inputs, str | None]:
         # Period columns use the reporting period, including filings published after its close.
         if "shares_outstanding" not in values:
-            shares = FiledFundamentals.outstanding(self.fundamentals.rows, day)
+            shares = max(
+                (
+                    row
+                    for row in self.fundamentals.rows
+                    if row["metric"] == "shares_outstanding" and row.get("report_end") == day
+                ),
+                key=lambda row: (row["filed"], row["end"]),
+                default=None,
+            )
             if shares is not None:
                 values = {**values, "shares_outstanding": shares}
         return self.inputs(day, fundamentals=values, fiscal_period=True)
@@ -575,6 +656,7 @@ class Valuation:
         if fundamentals is None:
             fundamentals = self._fundamentals_at(day)
         values = {**fundamentals, **self.quote(day)}
+        enrich(values)
         close = values.get("trading_close")
         if close is None:
             return values, text.HISTORICAL_CLOSING_PRICE_UNAVAILABLE
@@ -625,7 +707,7 @@ class Valuation:
         combine(
             values,
             "enterprise_value",
-            ("market_cap", "debt", "cash_and_investments"),
+            ("market_cap", "total_debt", "cash_and_investments"),
             lambda cap, debt, liquid: cap + debt - liquid,
             text.MARKET_CAP_PLUS_DEBT_MINUS_CASH_AND_SHORT_TERM_INVESTMENTS,
         )
@@ -641,18 +723,33 @@ class Valuation:
     ) -> dict:
         values, issue = prepared if prepared is not None else self.inputs(day)
         ratio = VALUATIONS[key]
+        realized = REALIZED_METRICS.get(key)
+        if realized:
+            name, metric = realized
+            parts = self.realized.following(day, metric)
+            if parts:
+                if metric == "eps_diluted":
+                    parts = [
+                        self._realized_eps_basis(
+                            fact, values.get("trading_close", {}).get("end", day)
+                        )
+                        for fact in parts
+                    ]
+                values = {**values, name: realized_total(parts)}
+            convention = (
+                "Uses the following four quarters as later reported. Realized, with look-ahead."
+            )
         result = calculate(ratio, values, self.bank)
-        if issue and key != "dividend_yield" and result["reason"] != BANK_REASON:
+        if issue and result["value"] is None and result["reason"] != BANK_REASON:
             result["reason"] = issue
-        basis_input = {
-            "pe": "eps_diluted",
-            "ev_ebitda": "ebitda",
-            "ev_sales": "revenue",
-            "price_sales": "revenue",
-            "price_book": "equity",
-            "fcf_yield": "fcf",
-            "dividend_yield": "dividends_per_quote",
-        }[key]
+        if realized and realized[0] not in values and result["reason"] != BANK_REASON:
+            result["reason"] = (
+                "Reported inputs for all four following fiscal quarters are unavailable."
+            )
+        price_inputs = {"market_cap", "enterprise_value", "share_price", "yahoo_close"}
+        basis_input = next(
+            (name for name in ratio.inputs if name not in price_inputs), ratio.inputs[0]
+        )
         return {
             "end": day,
             "basis_end": values.get(basis_input, {}).get("end"),
@@ -660,10 +757,41 @@ class Valuation:
             **result,
         }
 
+    def _realized_eps_basis(self, fact: Fact, quote_day: str) -> Fact:
+        filed = fact["filed"]
+        if filed <= quote_day:
+            return self._reported_basis(fact, quote_day)
+        factor = prod(
+            item["value"]
+            for item in self.market.get("splits", [])
+            if quote_day < item["time"] <= filed
+        )
+        return (
+            fact
+            if factor == 1
+            else derived(
+                fact["value"] * factor,
+                [fact, {"value": factor, "unit": "×", "source": "Yahoo · Splits"}],
+                "Reported EPS rebased to the share count on the historical quote date",
+            )
+        )
+
     def series(self, key: str, start: str = "") -> list[dict]:
-        return [
-            self.cell(key, day) for day in self.prices.days[bisect_left(self.prices.days, start) :]
-        ]
+        days = self.prices.days[bisect_left(self.prices.days, start) :]
+        if realized := REALIZED_METRICS.get(key):
+            # Preserve gaps in the series and end at the last day with four reported quarters.
+            days = days[
+                : next(
+                    (
+                        index
+                        for index in range(len(days) - 1, -1, -1)
+                        if self.realized.following(days[index], realized[1])
+                    ),
+                    -1,
+                )
+                + 1
+            ]
+        return [self.cell(key, day) for day in days]
 
 
 async def load_market(service: "CompanyService", symbol: str, kind: str) -> dict:
@@ -786,6 +914,7 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
     fx = {}
     if currency and reporting and currency != reporting:
         fx = await load_market(service, f"{currency}{reporting}=X", "valuation_fx")
+    release_eps = await annual_release_eps(service, company, fundamentals.rows, reporting)
     return Valuation(
         fundamentals,
         quotes,
@@ -794,4 +923,6 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         foreign=company["foreign_issuer"],
         bank=bank_issuer(company.get("sic")),
         quarter_rows=dated_quarters,
+        realized_rows=release_eps,
+        as_of=service.today(),
     )

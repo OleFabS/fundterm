@@ -151,6 +151,11 @@ def parse_instance(xml: str, filing: dict) -> dict:
                 "accn": filing["accessionNumber"],
                 "form": filing["form"],
                 "filed": filing["filingDate"],
+                **(
+                    {"report_end": filing["reportDate"]}
+                    if (ns, tag) == ("dei", COVER_SHARES) and filing.get("reportDate")
+                    else {}
+                ),
             }
         )
     return result

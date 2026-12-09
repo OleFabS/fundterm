@@ -13,22 +13,34 @@ from fundterm.services.forward_ratios import (
     FORWARD_CATALOG,
     company_consensus,
     forward_cells,
+    forward_columns,
     forward_series,
 )
 from fundterm.services.ratios import CATALOG, Inputs, Ratio, RatioPeriods, calculate
-from fundterm.services.valuation import VALUATION_CATALOG, Valuation, company_valuation
+from fundterm.services.valuation import (
+    REALIZED_CATALOG,
+    VALUATION_CATALOG,
+    Valuation,
+    company_valuation,
+)
 
 Cadence = Literal["annual", "quarter", "ltm"]
 CURRENT_KEYS = ("pe", "forward_pe", "ev_ebitda", "fcf_yield")
 
 
-def definition(ratio: Ratio) -> dict:
+def definition(ratio: Ratio, currency: str = "") -> dict:
+    unit = ratio.unit
+    if currency:
+        if unit == text.CURRENCY:
+            unit = currency
+        elif unit == "currency/shares":
+            unit = f"{currency}/shares"
     return {
         "key": ratio.key,
         "group": ratio.group,
         "name": ratio.name,
         "formula": ratio.formula,
-        "unit": ratio.unit,
+        "unit": unit,
         "inputs": ratio.inputs,
     }
 
@@ -89,20 +101,19 @@ def ratio_rows(
     quotes = {day: valuation.period_inputs(day, inputs[day]) for day in columns}
     rows = []
     for ratio in CATALOG:
-        unit = periods.currency if ratio.unit == text.CURRENCY else ratio.unit
         rows.append(
             {
-                **definition(ratio),
-                "unit": unit or ratio.unit,
+                **definition(ratio, periods.currency),
                 "cells": [
-                    {"end": day, **calculate(ratio, inputs[day], valuation.bank)} for day in columns
+                    {"end": day, **calculate(ratio, quotes[day][0], valuation.bank)}
+                    for day in columns
                 ],
             }
         )
-    for ratio in VALUATION_CATALOG:
+    for ratio in (*VALUATION_CATALOG, *REALIZED_CATALOG):
         rows.append(
             {
-                **definition(ratio),
+                **definition(ratio, periods.currency),
                 "cells": [
                     valuation.cell(
                         ratio.key,
@@ -114,7 +125,21 @@ def ratio_rows(
                 ],
             }
         )
-    return rows
+    return sorted(rows, key=lambda row: GROUP_ORDER.index(row["group"]))
+
+
+GROUP_ORDER = (
+    "Trailing Valuation",
+    "Forward Valuation",
+    "Realized Forward Valuation",
+    "Dividends",
+    "Margins",
+    "Capital Efficiency",
+    "Financial Health",
+    "Per Share",
+    "Growth",
+    "Common Size",
+)
 
 
 def latest_cells(valuation: Valuation, snapshots: list[dict], today: str) -> dict:
@@ -130,6 +155,20 @@ def latest_cells(valuation: Valuation, snapshots: list[dict], today: str) -> dic
         for ratio in VALUATION_CATALOG
     }
     cells.update(forward_cells(valuation, snapshot, quote_day=today))
+    periods = reporting_periods(valuation, today)
+    end = max((end for end in periods.ends("ltm") if end <= today), default="")
+    if end:
+        values = {**periods.inputs("ltm", end), **prepared[0]}
+        cells.update(
+            {
+                ratio.key: {
+                    "end": today,
+                    "basis_end": end,
+                    **calculate(ratio, values, valuation.bank),
+                }
+                for ratio in CATALOG
+            }
+        )
     return cells
 
 
@@ -160,10 +199,20 @@ async def company_ratios(
     )
     return {
         "columns": columns,
-        "rows": [*rows, *({**definition(ratio), "cells": []} for ratio in FORWARD_CATALOG)],
+        "rows": [
+            *[row for row in rows if row["group"] == GROUP_ORDER[0]],
+            *({**definition(ratio), "cells": []} for ratio in FORWARD_CATALOG),
+            *[row for row in rows if row["group"] != GROUP_ORDER[0]],
+        ],
         "current": current,
         "ltm": current,
         "forward": history,
+        "forward_columns": forward_columns(
+            valuation,
+            snapshots[-1] if snapshots else {"date": today, "source": "Yahoo"},
+            today,
+            ntm={ratio.key: current[ratio.key] for ratio in FORWARD_CATALOG},
+        ),
         "stale": company["stale"],
     }
 

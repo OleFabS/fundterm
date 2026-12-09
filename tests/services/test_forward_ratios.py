@@ -43,7 +43,13 @@ def valuation(days):
 def test_forward_multiples_for_known_estimates():
     point = snapshot()
     cells = forward_cells(valuation([point["date"]]), point)
-    multiplier = {"forward_pe": 10, "forward_ev_sales": 188 / 110, "peg": 0.075}
+    multiplier = {
+        "forward_pe": 10,
+        "forward_ev_sales": 188 / 110,
+        "peg": 0.075,
+        "forward_price_sales": 180 / 110,
+        "forward_earnings_yield": 10,
+    }
     assert {item.key for item in FORWARD_CATALOG} == multiplier.keys()
     for key, value in multiplier.items():
         assert cells[key]["value"] == pytest.approx(value, abs=0.00005)
@@ -118,3 +124,17 @@ def test_latest_snapshot_peg_uses_current_quote_and_both_fiscal_eps_estimates():
         item for item in current["peg"]["inputs"] if item["key"] == "eps_growth_consensus"
     )
     assert [part["value"] for part in growth["components"]] == [5, 5.8]
+
+
+def test_forward_consensus_columns_use_fiscal_and_ntm_estimates():
+    from fundterm.services.forward_ratios import forward_columns
+
+    data = snapshot()
+    columns = forward_columns(valuation([data["date"]]), data, data["date"])
+    assert [col["id"] for col in columns] == ["current_fy", "next_fy", "ntm"]
+    assert [col["cells"]["forward_pe"]["value"] for col in columns] == [20, 60 / 7, 10]
+    assert [col["cells"]["forward_price_sales"]["value"] for col in columns] == [
+        180 / 80,
+        180 / 120,
+        180 / 110,
+    ]
