@@ -196,6 +196,7 @@ def forward_cells(
         years = [item["end"] for item in basis.get("components", [basis])] if basis else []
         cells[ratio.key] = {
             "end": day,
+            "quote_end": close["end"] if close else None,
             "basis_start": years[0] if len(years) > 1 else None,
             "basis_end": years[-1] if years else None,
             "convention": f"Yahoo consensus observed {snapshot['date']}.",
@@ -243,7 +244,7 @@ def forward_series(valuation: Valuation, snapshots: list[dict]) -> dict[str, lis
                 observations[day] = {
                     "eps": entries,
                     "date": day,
-                    "source": "Yahoo · EPS-Trend",
+                    "source": "Yahoo · EPS Trend",
                     "basis_date": snapshot["date"],
                     "trend": True,
                 }

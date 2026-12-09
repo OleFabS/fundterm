@@ -1,13 +1,13 @@
 import { formatMonthYear, scaleLabels } from "../../format";
 import { copy } from "../../text";
-import type { ChartPoint, ChartSeries, RatioCadence, Statement } from "../../api/client";
+import type { ChartPoint, ChartSeries, ForwardHorizon, RatioCadence, Statement } from "../../api/client";
 
 export type FinancialSection = Statement | "ratios" | "kpis";
 export const sections: Record<FinancialSection, string> = {
   income: copy.incomeStatement, balance: copy.balanceSheet, cashflow: copy.cashFlow, ratios: copy.ratios, kpis: copy.segmentsKpis,
 };
 
-export type TablePeriod = { id: string; end: string; label: string; cadence: RatioCadence };
+export type TablePeriod = { id: string; end: string; label: string; cadence: RatioCadence; horizon?: ForwardHorizon };
 export type Scale = "1" | "1000" | "1000000" | "1000000000";
 export const scales: Record<Scale, string> = scaleLabels;
 export const defaultFilters = {
@@ -108,22 +108,22 @@ export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: 
   for (const cadence of new Set(columns.map(column => column.cadence))) {
     for (const point of row.points[cadence]) {
       indexed.set(`${cadence}:${point.end}`, point);
-      if (row.observation) indexed.set(`${cadence}:${point.calendar_quarter}`, point);
     }
   }
   const section = sectionOf(row);
   return columns.map(column => {
-    const quarter = `${column.end.slice(0, 4)}-Q${Math.ceil(Number(column.end.slice(5, 7)) / 3)}`;
-    const point = column.id === "LTM" && (row.daily || row.observation)
-      ? row.current
-      : indexed.get(`${column.cadence}:${column.end}`) ??
-        (row.observation ? indexed.get(`${column.cadence}:${quarter}`) : undefined);
+    const point = column.horizon ? row.consensus?.[column.horizon]
+      : column.id === "LTM" && (row.kind === "ratio" && (row.current || row.daily || row.observation))
+        ? row.current
+        : row.observation ? undefined : indexed.get(`${column.cadence}:${column.end}`);
     const common = filters.common && row.kind === "financial";
     const conversion = common ? point?.conversions[section === "balance" ? "asset_share" : "margin"] : undefined;
     const { unit, scale } = financialUnit(row, filters);
     const value = common ? conversion?.value ?? null : point?.value ?? null;
     return {
-      point, unit, decimals: financialDecimals(unit, filters.decimals), value: value == null ? null : value / (scale ? Number(filters.scale) : 1),
+      point, unit, decimals: financialDecimals(unit, filters.decimals + Number(
+        row.kind === "ratio" && unit === "shares" && Boolean(scale),
+      )), value: value == null ? null : value / (scale ? Number(filters.scale) : 1),
       growth: filters.growth ? point?.conversions[filters.growth] : undefined,
       provenance: conversion ?? point,
       scale,

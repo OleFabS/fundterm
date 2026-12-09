@@ -25,7 +25,6 @@ from fundterm.services.valuation import (
 )
 
 Cadence = Literal["annual", "quarter", "ltm"]
-CURRENT_KEYS = ("pe", "forward_pe", "ev_ebitda", "fcf_yield")
 
 
 def definition(ratio: Ratio, currency: str = "") -> dict:
@@ -187,9 +186,10 @@ async def company_ratios(
     today = service.today().isoformat()
     current = await asyncio.to_thread(latest_cells, valuation, snapshots, today)
     if overview:
+        valuations = (*VALUATION_CATALOG, *FORWARD_CATALOG)
         return {
-            "rows": [definition(ratio) for ratio in (*VALUATION_CATALOG, *FORWARD_CATALOG)],
-            "current": {key: current[key] for key in CURRENT_KEYS},
+            "rows": [definition(ratio, valuation.fundamentals.currency) for ratio in valuations],
+            "current": {ratio.key: current[ratio.key] for ratio in valuations},
         }
     periods = reporting_periods(valuation, today)
     columns = period_columns(periods, cadence, today)
@@ -250,6 +250,12 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
     def build() -> tuple[dict, dict]:
         forward = forward_series(valuation, snapshots)
         current = latest_cells(valuation, snapshots, today)
+        consensus = forward_columns(
+            valuation,
+            snapshots[-1] if snapshots else {"date": today, "source": "Yahoo"},
+            today,
+            ntm={ratio.key: current[ratio.key] for ratio in FORWARD_CATALOG},
+        )
         cadences: tuple[Cadence, ...] = ("annual", "quarter", "ltm")
         columns = {cadence: period_columns(periods, cadence, today) for cadence in cadences}
         inputs = {
@@ -262,7 +268,15 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
                     periods, valuation, cadence, columns[cadence], period_inputs=inputs[cadence]
                 ),
                 *(
-                    {**definition(ratio), "cells": forward[ratio.key], "observation": True}
+                    {
+                        **definition(ratio),
+                        "cells": forward[ratio.key],
+                        "observation": True,
+                        "consensus": {
+                            col["id"]: {"fiscal_end": col["end"], **col["cells"][ratio.key]}
+                            for col in consensus
+                        },
+                    }
                     for ratio in FORWARD_CATALOG
                 ),
             ]
@@ -286,8 +300,8 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
                 {metric: facts[metric] for metric in LTM_PER_SHARE if metric in facts}
             )
         # The current P/E may also adjust the filed EPS to the quote's share basis.
-        current, _ = valuation.inputs(today)
-        if (eps := current.get("eps_diluted")) and (end := eps.get("end")):
+        valuation_inputs, _ = valuation.inputs(today)
+        if (eps := valuation_inputs.get("eps_diluted")) and (end := eps.get("end")):
             basis["ltm"].setdefault(end, {})["eps_diluted"] = eps
         for items in rows.values():
             for row in items:

@@ -1,6 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
@@ -8,7 +8,7 @@ import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
   currencyOf, defaultFilters, periodColumns, periodPoints, periodRange, sections, tableRows, type FinancialSection, type Filters,
 } from "../../components/financials/workspaceData";
-import { DailyRatioChart, RatiosTab } from "./RatiosTab";
+import { RatioGroups, consensusPeriods } from "./RatiosTab";
 import { SegmentTables } from "./SegmentTable";
 import { KpiTab } from "./KpiTab";
 import { addFinancialSelection, financialChart, type FinancialSelection } from "../../components/financials/financialChart";
@@ -42,7 +42,19 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     const series = currencyRows.find(row => row.id === item.id);
     return series ? [{ series }] : [];
   });
-  const chart = financialChart(selection, currencyRows, visible, filters);
+  const dailySelections = selection.filter(item => item.frequency === "daily");
+  const dailyResults = useQueries({
+    queries: dailySelections.map(item => ({
+      queryKey: ["chart-daily", ticker, item.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => api.chartDaily(ticker, item.id.slice("ratio:".length), signal),
+      staleTime: 300_000,
+      retry: false,
+    })),
+  });
+  const dailyPoints = Object.fromEntries(dailySelections.map((item, index) =>
+    [item.id, dailyResults[index].data?.points ?? []],
+  ));
+  const chart = financialChart(selection, currencyRows, visible, filters, dailyPoints, from);
   const ltm = visible.filter(period => period.id === "LTM");
   const regular = visible.filter(period => period.id !== "LTM");
   const columns = filters.reverse ? [...regular, ...ltm] : [...ltm, ...regular.reverse()];
@@ -75,23 +87,30 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
       if (cadence && !(filters.cadence === "annual" && cadence === "ltm")) update({ cadence, start: "", end: "" });
     }
     setSelection(current => current.some(item => item.id === id)
-      ? current.filter(item => item.id !== id) : addFinancialSelection(current, id));
+      ? current.filter(item => item.id !== id) : addFinancialSelection(current, id, row));
   }
 
   const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik };
+  const forwardColumns = consensusPeriods(rows, filters.cadence);
+  const selectedConsensus = consensusPeriods(selectedRows.map(row => row.series), filters.cadence);
+  const selectedColumns = selectedRows.every(row => row.series.observation)
+    ? selectedConsensus : [...columns, ...selectedConsensus];
+  const dailyError = dailyResults.find(result => result.isError)?.error;
   return <section className="financial-workspace" aria-label={copy.financials}>
+    {dailyResults.some(result => result.isPending) && <p role="status">{copy.loadingDailyValues}</p>}
+    {dailyError && <p role="alert">{dailyError.message}</p>}
     {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
       <ChartWorkspace data={chart} title={companyName ? `${companyName} (${ticker})` : ticker} tickers={[ticker]}
         change={(line, patch) => setSelection(current => current.map(item => item.id === line.id ? { ...item, ...patch } : item))}
         remove={line => toggle(line.id)} clear={() => setSelection([])} />
     </Suspense>}
     {selectedRows.length > 0 && <div className="chart-selected-table">
-      <FinancialTable {...tableProps} title={copy.selectedMetrics} rows={selectedRows}
+      <FinancialTable {...tableProps} title={copy.selectedMetrics} rows={selectedRows} columns={selectedColumns}
         reorder={(from, to) => setSelection(current => moveRow(current, from, to))} />
     </div>}
     <FinancialToolbar filters={filters} update={update} periods={periods} rows={allRows} selected={selected}
       toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
-      download={() => downloadTable(ticker, rows, columns, filters)} />
+      download={() => downloadTable(ticker, rows, [...columns, ...forwardColumns], filters)} />
     <div className="financial-tabs segmented" role="tablist" aria-label={copy.financialsSections}>
       {tabs.map((item, index) =>
         <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
@@ -121,15 +140,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     {filters.cadence === "quarter" && notes?.quarterly_note && <p className="notice">{notes.quarterly_note}</p>}
     {filters.cadence === "quarter" && notes?.quarterly_stale && <p className="notice">{copy.usingCachedQuarterlyDataFromYahoo}</p>}
     <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${section}`}>
-      {section === "ratios" ? <RatiosTab ticker={ticker} workspace={{ cadence: filters.cadence, render: ratioData =>
-        grouped(rows, series => series.section ?? copy.ratios).map(([group, groupRows]) =>
-          <FinancialTable key={group} {...tableProps} title={group} rows={groupRows.map(series => ({ series }))}
-            rowDetail={series => {
-              const definition = ratioData?.rows.find(row => `ratio:${row.key}` === series.id);
-              return definition && series.daily ? <DailyDetails ticker={ticker} definition={definition} /> : null;
-            }} />,
-        ),
-      }} /> : section === "kpis" ? <>
+      {section === "ratios" ? <RatioGroups rows={rows} tableProps={tableProps} forwardColumns={forwardColumns} /> : section === "kpis" ? <>
         <SegmentTables ticker={ticker} cik={cik} renderBlocks={blocks =>
           blocks.map(block => {
             const key = block.group_key ?? JSON.stringify([block.tag, block.axis, block.fixed_axis ?? "", block.fixed_member ?? "", block.title]);
@@ -149,17 +160,6 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   </section>;
 }
 
-function grouped(rows: ChartSeries[], key: (series: ChartSeries) => string) {
-  const groups = new Map<string, ChartSeries[]>();
-  for (const row of rows) {
-    const group = key(row);
-    const groupRows = groups.get(group) ?? [];
-    groupRows.push(row);
-    groups.set(group, groupRows);
-  }
-  return [...groups];
-}
-
 function SegmentBlockTable({ block, rows, tableProps }: {
   block: SegmentBlock; rows: ChartSeries[]; tableProps: TableProps;
 }) {
@@ -175,14 +175,4 @@ function SegmentBlockTable({ block, rows, tableProps }: {
     {block.warning && <p className="notice">{block.title} · {block.warning}</p>}
     {table.length > 0 && <FinancialTable {...tableProps} title={block.title} rows={table} />}
   </section>;
-}
-
-function DailyDetails({ ticker, definition }: {
-  ticker: string; definition: Parameters<typeof DailyRatioChart>[0]["row"];
-}) {
-  const [open, setOpen] = useState(false);
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{copy.daily}</summary>
-    {open && <DailyRatioChart ticker={ticker} row={definition} />}
-  </details>;
 }

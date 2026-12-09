@@ -194,7 +194,8 @@ export function chartOptions(data: ChartData, title: string, {
       ...common, stack: line.stack ? JSON.stringify([line.stack, axis]) : undefined, stackStrategy: "samesign", barMaxWidth: maxBarWidth,
       ...(data.periodEnds && { barGap: `${barGap * 100}%`, barCategoryGap: `${categoryGap * 100}%` }),
     } : {
-      ...common, symbol: "circle", showSymbol: true, showAllSymbol: true, connectNulls: false,
+      ...common, symbol: "circle", showSymbol: line.cadence !== "daily", showAllSymbol: true,
+      connectNulls: line.cadence === "daily" && active.some(other => other.cadence !== "daily"),
       lineStyle: { color, width: line.observation ? 0 : 2 },
     };
   });
@@ -223,8 +224,10 @@ export function chartOptions(data: ChartData, title: string, {
       formatter: (params: { dataIndex: number }[]) => {
         const index = params[0]?.dataIndex;
         if (index === undefined) return "";
+        const dateLabel = formatPeriod(data.categories[index]);
+        const endLabel = formatDate(data.periodEnds?.[index]);
         return [
-          [formatPeriod(data.categories[index]), formatDate(data.periodEnds?.[index])].filter(Boolean).join(" · "),
+          [...new Set([dateLabel, endLabel].filter(Boolean))].join(" · "),
           ...active.map(line => {
             const point = line.points[index];
             const status = [
@@ -237,6 +240,7 @@ export function chartOptions(data: ChartData, title: string, {
             return tooltip([
               `${line.name} · ${value}`, status, formatDate(point?.end),
               point?.estimated_end && copy.periodEndEstimated, point?.source, point?.document,
+              point?.convention, line.formula,
             ].filter(Boolean).join(" · "));
           }),
         ].join("\n");

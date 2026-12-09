@@ -1,8 +1,8 @@
 import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
-import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import type { ChartSeries } from "../../api/client";
-import { ratioProvenance } from "../../pages/company/RatiosTab";
+import { ratioProvenance } from "./ratioProvenance";
 import { STATUS_LABEL } from "../../pages/company/kpiData";
 import { currencyOf, financialDecimals, financialUnit, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
@@ -11,7 +11,7 @@ type Cell = ReturnType<typeof periodPoints>[number];
 type Source = (name: string, period: string, document?: string) => void;
 export type TableProps = {
   columns: TablePeriod[]; filters: Filters; selected: string[]; colors: Map<string, string>; toggle: (id: string) => void;
-  cik: string; openSource?: Source; rowDetail?: (series: ChartSeries) => ReactNode;
+  cik: string; openSource?: Source;
 };
 
 export function financialNumber(value: number, decimals: number, unit: string) {
@@ -28,7 +28,9 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   const basis = point?.basis_end && (point.basis_start ? `${formatDate(point.basis_start)} ${copy.toLowercase} ${formatDate(point.basis_end)}` : formatDate(point.basis_end));
   if (cell.value == null) {
     const reason = info?.reason ?? point?.reason ?? copy.noValueAvailable;
-    return <span className="missing" aria-label={reason} title={reason}>{display}</span>;
+    const detail = [reason, point?.convention, formula, ...(point?.inputs ?? []).flatMap(ratioProvenance)]
+      .filter(Boolean).join("\n");
+    return <span className="missing" aria-label={reason} title={detail}>{display}</span>;
   }
   if (!info) return <span>{display}</span>;
   const facts = [
@@ -54,7 +56,7 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   </details>;
 }
 
-export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, rowDetail, reorder, statement = false }: TableProps & {
+export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, reorder, statement = false }: TableProps & {
   title: string; rows: TableRow[]; statement?: boolean; reorder?: (from: string, to: string) => void;
 }) {
   const [expansion, setExpansion] = useState({ all: statement, exceptions: new Set<string>() });
@@ -138,7 +140,6 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
                     </span>
                   </label>
                 </div>
-                {rowDetail?.(series)}
               </th>
               {cells.map((cell, index) => <td key={columns[index].id}>
                 <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} formula={series.formula} />

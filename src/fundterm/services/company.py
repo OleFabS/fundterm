@@ -30,7 +30,7 @@ from fundterm.services.news import news_providers
 
 COMPANY_TTL = 900
 FACTS_RETRY_TTL = 60
-FINANCIALS_VERSION = 11
+FINANCIALS_VERSION = 12
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}

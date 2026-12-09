@@ -308,6 +308,7 @@ def build_catalog(
                 values = [("period", value) for value in item.get("cells") or []]
                 if item.get("current"):
                     values.append(("current", item["current"]))
+                values.extend((key, value) for key, value in item.get("consensus", {}).items())
                 for kind, value in values:
                     with _optional_values(warnings, text.RATIOS):
                         inputs = value.get("inputs", [])
@@ -326,12 +327,19 @@ def build_catalog(
                             basis_start=value.get("basis_start"),
                             basis_end=value.get("basis_end"),
                             convention=value.get("convention"),
+                            quote_end=value.get("quote_end"),
                             accessions=accessions,
                         )
                         if kind == "current":
                             row["current"] = {**converted, "conversions": {}}
-                        else:
+                        elif kind == "period":
                             _add(row, cadence, value, converted)
+                        else:
+                            row.setdefault("consensus", {})[kind] = {
+                                **converted,
+                                "conversions": {},
+                                "fiscal_end": value["fiscal_end"],
+                            }
 
     for row in catalog.values():
         row["points"] = {

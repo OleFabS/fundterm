@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { FinancialsTab } from "./FinancialsTab";
 
-vi.mock("./RatiosTab", () => ({ RatiosTab: () => <p>Ratios table</p> }));
+vi.mock("./RatiosTab", () => ({ RatioGroups: () => <p>Ratios table</p>, consensusPeriods: () => [] }));
 vi.mock("./SegmentTable", () => ({ SegmentTables: () => <p>Segmenttabelle</p> }));
 vi.mock("./KpiTab", () => ({ KpiTab: () => <button>Edit list</button> }));
 

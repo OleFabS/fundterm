@@ -257,3 +257,24 @@ it("shows the common unit in the header and keeps exceptions beside their row na
     expect(count.parentElement?.textContent).toContain("2,521");
   }, { ...catalog, series: [...catalog.series, eps, shares] });
 });
+
+it("plots each trading close by default and switches a valuation series to period values", async () => {
+  const ratio = { ...catalog.series[3], daily: true, section: "Trailing Valuation" };
+  const last = ratio.points.annual.at(-1)!;
+  const daily = [1, 2, 3].map(day => ({ ...last, end: `2023-01-0${day}`, value: 20 + day }));
+  const request = vi.spyOn(api, "chartDaily").mockResolvedValue({ points: daily });
+  await withFinancials(async container => {
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find(button => button.textContent === "Ratios")!;
+    await act(async () => tab.click());
+    expect(container.querySelector('[role="tabpanel"] summary')?.textContent).toBe("Trailing Valuation");
+    await click(container, '[role="tabpanel"] input[aria-label="KGV"]');
+    await vi.waitFor(() => {
+      expect(chartOption().series[0].type).toBe("line");
+      expect(chartOption().series[0].data.map(point => point.value)).toEqual([21, 22, 23]);
+    });
+    expect(request).toHaveBeenCalled();
+    await click(container, '[aria-label="Period values · KGV"]');
+    expect(chartOption().series[0].data.map(point => point.value)).toEqual([12, 14, 16]);
+  }, { ...catalog, series: [...catalog.series.slice(0, 3), ratio] });
+});

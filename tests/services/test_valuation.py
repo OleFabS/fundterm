@@ -316,3 +316,17 @@ def test_period_valuation_uses_fiscal_eps_and_daily_keeps_the_filing_cutoff():
     assert pe["basis_end"] == day
     assert "fiscal period" in pe["convention"]
     assert val.series("pe", day)[0]["value"] == 15
+
+
+def test_period_valuation_rebases_eps_retroactively_reported_after_a_split():
+    from fundterm.services.company_ratios import ratio_rows, reporting_periods
+
+    raw = fixture()
+    end = "2023-12-31"
+    # The annual filing follows a split, so fiscal EPS was reported per post-split share.
+    filing(raw, "2023-01-01", end, "2024-02-02", eps=0.3)
+    quotes = market(end, price=3)
+    quotes["splits"] = [{"time": "2024-01-10", "value": 10}]
+    val = Valuation(FiledFundamentals(raw, "1231"), quotes, {})
+    rows = ratio_rows(reporting_periods(val, "2024-06-01"), val, "annual", [end])
+    assert next(row for row in rows if row["key"] == "pe")["cells"][0]["value"] == pytest.approx(10)

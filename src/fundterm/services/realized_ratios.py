@@ -28,9 +28,10 @@ PER_SHARE_LABEL = re.compile(r"(?:earnings|loss|income) per (?:common )?share", 
 def reported_quarter_eps(html: str, end: str) -> float | None:
     document = parse(html)
     headers = {}
-    per_share_tables = set()
-    values = set()
-    for row in document.rows:
+    per_share_rows = {}
+    explicit_values: set[float] = set()
+    section_values: set[float] = set()
+    for index, row in enumerate(document.rows):
         if row.table is None:
             continue
         years = [cell for cell in row.cells if YEAR.fullmatch(cell.text)]
@@ -52,11 +53,14 @@ def reported_quarter_eps(html: str, end: str) -> float | None:
             continue
         label = populated[0].text
         if PER_SHARE_LABEL.search(label):
-            per_share_tables.add(row.table)
+            per_share_rows[row.table] = index
+        elif re.search(r"weighted[ -]average|shares outstanding|shares used", label, re.I):
+            per_share_rows.pop(row.table, None)
+        explicit = bool(EPS_LABEL.search(label))
         if not (
-            EPS_LABEL.search(label)
+            explicit
             or re.fullmatch(r"diluted:?", label, re.I)
-            and row.table in per_share_tables
+            and index - per_share_rows.get(row.table, -10) <= 3
         ):
             continue
         header = headers[row.table]
@@ -67,8 +71,9 @@ def reported_quarter_eps(html: str, end: str) -> float | None:
             if number.startswith("(") and number.endswith(")"):
                 number = "-" + number[1:-1]
             if re.fullmatch(r"-?\d+(?:\.\d+)?", number):
-                values.add(float(number))
-    return values.pop() if len(values) == 1 else None
+                (explicit_values if explicit else section_values).add(float(number))
+    values = explicit_values or section_values
+    return next(iter(values)) if len(values) == 1 else None
 
 
 async def annual_release_eps(
@@ -96,7 +101,9 @@ async def annual_release_eps(
 
     async def read(end: str, filed: str) -> Fact | None:
         key = f"{cik}:{end}"
-        cached = await asyncio.to_thread(service.repo.get, "realized_quarter_eps", key, ttl=86400)
+        cached = await asyncio.to_thread(
+            service.repo.get, "realized_quarter_eps_v2", key, ttl=86400
+        )
         if cached is not None and (cached.value is not None or cached.fresh):
             return cached.value
         annual_date = date.fromisoformat(filed)
@@ -132,10 +139,10 @@ async def annual_release_eps(
                 "accessions": [source.accession],
                 "availability": "Reported diluted earnings per share for the fiscal quarter",
             }
-            await asyncio.to_thread(service.repo.put, "realized_quarter_eps", key, fact, "SEC")
+            await asyncio.to_thread(service.repo.put, "realized_quarter_eps_v2", key, fact, "SEC")
             return fact
         if not unavailable:
-            await asyncio.to_thread(service.repo.put, "realized_quarter_eps", key, None, "SEC")
+            await asyncio.to_thread(service.repo.put, "realized_quarter_eps_v2", key, None, "SEC")
         return None
 
     return [

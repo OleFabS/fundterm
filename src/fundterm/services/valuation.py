@@ -604,29 +604,39 @@ class Valuation:
             if converted is not None:
                 fact = {**fact, **converted, "share_basis": "ordinary"}
         if not shares and not fact.get("share_basis") and (underlying := fact.get("components")):
-            components = [self._reported_basis(item, quote_day) for item in underlying]
+            components = [
+                self._reported_basis(item, quote_day, fiscal_period=fiscal_period)
+                for item in underlying
+            ]
             if all(a is b for a, b in zip(components, underlying, strict=True)):
                 return fact
             terms = [item["value"] for item in components]
             if len(terms) == 3:
                 terms[-1] *= -1
             return derived(sum(terms), components, fact["formula"])
-        filed = fact.get("end") if fiscal_period else fact.get("filed")
-        if not filed:
-            return fact
-        factor = prod(
-            item["value"]
-            for item in self.market.get("splits", [])
-            if filed < item["time"] <= quote_day
+        # Instant share counts belong to the count date. EPS and weighted shares
+        # can already reflect any split that occurred before their publication.
+        basis = (
+            fact.get("end")
+            if fiscal_period and shares and fact.get("period") == "instant"
+            else fact.get("filed")
         )
+        if not basis:
+            return fact
+        start, end = sorted((basis, quote_day))
+        factor = prod(
+            item["value"] for item in self.market.get("splits", []) if start < item["time"] <= end
+        )
+        if quote_day < basis:
+            factor = 1 / factor
         if factor == 1:
             return fact
         split = {
             "value": factor,
             "unit": "×",
             "source": "Yahoo · Splits",
-            "start": filed,
-            "end": quote_day,
+            "start": start,
+            "end": end,
         }
         value = fact["value"] * factor if shares else fact["value"] / factor
         return {
@@ -730,9 +740,7 @@ class Valuation:
             if parts:
                 if metric == "eps_diluted":
                     parts = [
-                        self._realized_eps_basis(
-                            fact, values.get("trading_close", {}).get("end", day)
-                        )
+                        self._reported_basis(fact, values.get("trading_close", {}).get("end", day))
                         for fact in parts
                     ]
                 values = {**values, name: realized_total(parts)}
@@ -756,25 +764,6 @@ class Valuation:
             "convention": convention,
             **result,
         }
-
-    def _realized_eps_basis(self, fact: Fact, quote_day: str) -> Fact:
-        filed = fact["filed"]
-        if filed <= quote_day:
-            return self._reported_basis(fact, quote_day)
-        factor = prod(
-            item["value"]
-            for item in self.market.get("splits", [])
-            if quote_day < item["time"] <= filed
-        )
-        return (
-            fact
-            if factor == 1
-            else derived(
-                fact["value"] * factor,
-                [fact, {"value": factor, "unit": "×", "source": "Yahoo · Splits"}],
-                "Reported EPS rebased to the share count on the historical quote date",
-            )
-        )
 
     def series(self, key: str, start: str = "") -> list[dict]:
         days = self.prices.days[bisect_left(self.prices.days, start) :]

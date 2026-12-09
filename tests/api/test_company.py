@@ -346,6 +346,17 @@ def test_ratios_endpoints_include_groups_provenance_and_daily_closes(fixture_cli
     assert daily.status_code == 200
     assert [point["value"] for point in daily.json()["points"]] == [None, 10]
     assert daily.json()["points"][1]["basis_end"] == "2024-12-31"
+    assert "publicly filed" in daily.json()["points"][1]["convention"]
+    catalog = client.get("/api/company/NFLX/chart-series").json()
+    plotted = {row["id"]: row for row in catalog["series"]}
+    assert plotted["ratio:pe"]["current"]["value"] == data["ltm"]["pe"]["value"]
+    assert plotted["ratio:peg"]["current"]["value"] == data["current"]["peg"]["value"]
+    overview = client.get("/api/company/NFLX/ratios/overview").json()["current"]
+    assert all(data["ltm"][key] == cell for key, cell in overview.items())
+    assert (
+        plotted["ratio:forward_pe"]["consensus"]["ntm"]["value"]
+        == (data["current"]["forward_pe"]["value"])
+    )
     assert client.get("/api/company/NFLX/ratios/daily?key=bogus").status_code == 422
 
 

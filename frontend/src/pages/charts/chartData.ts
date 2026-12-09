@@ -80,7 +80,7 @@ export function matchingSeries(catalog: ChartCatalog, id: string): ChartSeries |
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end">;
+export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end" | "convention">;
 export const guideNames = { mean: copy.mean, median: copy.median, low: copy.minimum, high: copy.maximum } as const;
 export type ChartGuide = keyof typeof guideNames;
 export type SeriesDisplay = {
@@ -100,6 +100,9 @@ export type ChartLine = {
   style: Selection["style"];
   stack?: string;
   observation?: boolean;
+  cadence?: ChartCadence;
+  frequency?: "daily" | "period";
+  formula?: string;
   display?: SeriesDisplay;
   selectionId?: string;
   ticker?: string;
@@ -202,7 +205,7 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
       pending.push({
         id: JSON.stringify([catalog.ticker, selection.id]), name, unit,
         selectionId: selection.id, ticker: catalog.ticker, style: style === "line" ? "line" : "bar",
-        stack, observation: row.observation, byDate,
+        stack, observation: row.observation, cadence: setup.cadence, formula: row.formula, byDate,
       });
     }
   }

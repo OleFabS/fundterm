@@ -152,6 +152,11 @@ tbody tr:last-child > * { border-bottom: 0; }
   .watchlist ul { margin-top: 6px; }
 }
 
+@media (max-width: 430px) {
+  .app-header { grid-template-columns: minmax(0, 1fr); }
+  .theme-toggle { grid-column: 1; grid-row: 2; justify-self: start; flex-wrap: wrap; }
+}
+
 .company-tabs { flex-wrap: wrap; }
 .analyst-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 .target-range { display: grid; gap: .65rem; max-width: 44rem; }
@@ -390,6 +395,11 @@ tbody tr:last-child > * { border-bottom: 0; }
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 .chart-series-controls .segmented { gap: .22rem; }
+.chart-series-controls .chart-frequency .control {
+  width: auto;
+  padding-inline: .55rem;
+  white-space: nowrap;
+}
 .chart-menu { position: relative; }
 .chart-menu summary { list-style: none; }
 .chart-menu > div {
@@ -425,4 +435,22 @@ tbody tr:last-child > * { border-bottom: 0; }
   .chart-export-body { grid-template-columns: minmax(0, 1fr); }
   .chart-export-preview { grid-row: 1; }
   .chart-export-preview img { max-height: 42vh; }
+}
+
+.ratio-groups { display: grid; gap: .65rem; }
+.ratio-groups > .ratio-group {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ratio-groups > .ratio-group > summary {
+  cursor: pointer;
+  padding: .65rem .85rem;
+  font-weight: 650;
+}
+.ratio-groups > .ratio-group .table-scroll {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  margin-bottom: 0;
 }

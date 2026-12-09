@@ -22,7 +22,7 @@ function LegendIcon({ name }: { name: keyof typeof iconPaths }) {
   </svg>;
 }
 
-export type SeriesPatch = Partial<SeriesDisplay> & { style?: SeriesStyle };
+export type SeriesPatch = Partial<SeriesDisplay> & { style?: SeriesStyle; frequency?: "daily" | "period" };
 
 export function ChartLegend({ lines, cadence, change, remove, clear }: {
   lines: ChartLine[]; cadence: ChartCadence; change: (line: ChartLine, patch: SeriesPatch) => void;
@@ -43,9 +43,17 @@ export function ChartLegend({ lines, cadence, change, remove, clear }: {
           <span><span className="chart-series-name">{line.name}</span>{label.slice(line.name.length)}</span>
         </div>
         <div className="chart-series-controls">
+          {line.frequency && <div className="segmented chart-frequency" role="group" aria-label={`${copy.chartFrequency} · ${line.name}`}>
+            {([["daily", copy.daily], ["period", copy.periodValues]] as const).map(([frequency, label]) =>
+              <button type="button" className="control" key={frequency}
+                aria-label={`${label} · ${line.name}`} aria-pressed={line.frequency === frequency}
+                onClick={() => change(line, { frequency })}>{label}</button>,
+            )}
+          </div>}
           <div className="segmented" role="group" aria-label={`${copy.chartType} · ${line.name}`}>
             {chartStyles.map(([value, name]) => <button key={value} type="button" className="control" title={name}
                 aria-label={`${name} · ${line.name}`} aria-pressed={style === value}
+                disabled={value !== "line" && (line.frequency === "daily" || line.observation)}
                 onClick={() => change(line, { style: value })}><LegendIcon name={value} /></button>)}
           </div>
           <details className="chart-menu"><summary className="control" title={copy.graphingLines} aria-label={`${copy.graphingLines} · ${line.name}`}>

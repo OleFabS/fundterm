@@ -22,7 +22,7 @@ it("uses statement periods in the selected cadence and appends the latest statem
   const observation = {
     ...series("×", { annual: [point("2025-12-30", 13), point("2026-12-08", 12)],
       quarter: [point("2026-11-08", 12)], ltm: [point("2026-12-08", 12)] }, "ratio"),
-    observation: true,
+    observation: true, current: point("2026-12-09", 11.5),
   };
   const supplemental = series("USD", { annual: [point("2025-12-30", 4)] }, "segment");
   const rows = [observation, supplemental, statement];
@@ -30,7 +30,7 @@ it("uses statement periods in the selected cadence and appends the latest statem
   expect(annual.map(column => [column.id, column.end])).toEqual([
     ["2025-12-31", "2025-12-31"], ["LTM", "2026-09-30"],
   ]);
-  expect(periodPoints(observation, annual, defaultFilters).map(cell => cell.value)).toEqual([13, null]);
+  expect(periodPoints(observation, annual, defaultFilters).map(cell => cell.value)).toEqual([null, 11.5]);
   expect(periodColumns(rows, "quarter").map(column => column.end)).toEqual(["2026-09-30"]);
   expect(periodColumns(rows, "ltm").map(column => column.end)).toEqual(["2026-09-30"]);
 });

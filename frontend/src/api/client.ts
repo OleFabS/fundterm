@@ -91,11 +91,13 @@ export type ChartPoint = ChartValue & {
   basis_start?: string | null;
   basis_end?: string | null;
   convention?: string | null;
+  quote_end?: string | null;
   axis?: string;
   member?: string;
   fixed_axis?: string;
   fixed_member?: string;
 };
+export type ForwardHorizon = "current_fy" | "next_fy" | "ntm";
 export type ChartSeries = {
   id: string;
   kind: "financial" | "segment" | "kpi" | "ratio";
@@ -111,6 +113,7 @@ export type ChartSeries = {
   parent?: string | null;
   observation?: boolean;
   current?: ChartPoint;
+  consensus?: Partial<Record<ForwardHorizon, ChartPoint & { fiscal_end: string | null }>>;
   daily?: boolean;
   points: Record<RatioCadence, ChartPoint[]>;
 };
