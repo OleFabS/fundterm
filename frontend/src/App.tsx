@@ -34,7 +34,7 @@ export function App() {
       <Link to="/" aria-label={copy.fundtermHome}>fundterm<span>_</span></Link>
       {settings.data?.configured && <CompanySearch />}
       <div className="theme-toggle">
-        {settings.data?.configured && <Link to="/charts" className="control">Charts</Link>}
+        {settings.data?.configured && <Link to="/charts" className="control">{copy.charts}</Link>}
         {settings.data?.configured && <Link to="/settings" className="control">{copy.settings}</Link>}
         <button type="button" className="control" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
           {theme === "light" ? copy.darkTheme : copy.lightTheme}
@@ -49,7 +49,7 @@ export function App() {
           <RouteErrorBoundary locationKey={location.key}>
             <Routes>
               <Route path="/" element={<section className="welcome">
-                <p className="eyebrow">SEC EDGAR</p><h1>{copy.findACompany}</h1>
+                <p className="eyebrow">{copy.secEdgar}</p><h1>{copy.findACompany}</h1>
                 <p className="description">{copy.searchByCompanyNameOrTickerToOpenSecFinancialData}</p>
               </section>} />
               <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />

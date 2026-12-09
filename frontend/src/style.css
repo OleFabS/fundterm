@@ -303,6 +303,16 @@ tbody tr:last-child > * { border-bottom: 0; }
 .financial-controls :is(input[type="date"], input[type="search"], select, .control) {
   height: var(--control-height); min-height: var(--control-height);
 }
+.date-field { display: inline-grid; position: relative; }
+.date-field input[type="date"] { min-inline-size: 8.5rem; }
+.date-field:has(.date-field-value) input:not(:focus)::-webkit-datetime-edit { color: transparent; }
+.date-field-value { display: none; }
+@supports selector(input::-webkit-datetime-edit) {
+  .date-field:not(:focus-within) .date-field-value {
+    display: block; position: absolute; inset-inline-start: .65rem; top: 50%;
+    transform: translateY(-50%); pointer-events: none; white-space: nowrap;
+  }
+}
 .financial-controls :is(input[type="date"], select, input[type="checkbox"]) { width: auto; }
 .financial-controls input[type="checkbox"] { margin: 0; }
 .financial-control-group output { width: 2ch; font-variant-numeric: tabular-nums; }

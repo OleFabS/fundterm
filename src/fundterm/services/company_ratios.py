@@ -8,6 +8,7 @@ from typing import Literal
 
 from fundterm import text
 from fundterm.services.company import CompanyService
+from fundterm.services.financials import LTM_PER_SHARE
 from fundterm.services.forward_ratios import (
     FORWARD_CATALOG,
     company_consensus,
@@ -208,6 +209,15 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
             }
             for cadence in cadences
         }
+        for end in periods.ends("ltm"):
+            facts = periods.ltm(end)
+            basis["ltm"].setdefault(end, {}).update(
+                {metric: facts[metric] for metric in LTM_PER_SHARE if metric in facts}
+            )
+        # The current P/E may also adjust the filed EPS to the quote's share basis.
+        current, _ = valuation.inputs(today)
+        if (eps := current.get("eps_diluted")) and (end := eps.get("end")):
+            basis["ltm"].setdefault(end, {})["eps_diluted"] = eps
         return rows, basis
 
     return await asyncio.to_thread(build)

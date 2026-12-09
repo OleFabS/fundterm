@@ -1428,9 +1428,7 @@ def verify(
     if located is not None:
         start, end = located.start, located.end
     elif ":" in lookup:
-        return Evidence(
-            UNCONFIRMED, reason="Abschnitt und Zeile stehen nicht zusammen im Dokument."
-        )
+        return Evidence(UNCONFIRMED, reason=messages.KPI_SECTION_ROW_MISMATCH)
     else:
         span = find_quote(document, quote)
         if span is None:

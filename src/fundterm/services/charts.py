@@ -127,7 +127,9 @@ def build_catalog(
             *ltm_values,
             *(
                 row
-                for row in ltm_share_rows(financial_rows, ltm_end)
+                for row in ltm_share_rows(
+                    financial_rows, ltm_end, (basis or {}).get("ltm", {}).get(ltm_end, {})
+                )
                 if (row["metric"], row["unit"], row["end"]) not in existing
             ),
         ]
@@ -186,6 +188,7 @@ def build_catalog(
                     tag=value.get("tag"),
                     namespace=value.get("namespace"),
                     derivation=value.get("derivation"),
+                    **({"inputs": value["inputs"]} if value.get("inputs") else {}),
                 ),
             )
 

@@ -13,8 +13,8 @@ import { OverviewTab } from "./OverviewTab";
 import { RatioOverview } from "./RatiosTab";
 
 const tabs = [
-  ["overview", copy.overview], ["financials", "Financials"],
-  ["analysts", copy.analysts], ["news", "News"], ["filings", "Filings"],
+  ["overview", copy.overview], ["financials", copy.financials],
+  ["analysts", copy.analysts], ["news", copy.news], ["filings", copy.filings],
 ] as const;
 
 export function CompanyPage() {
@@ -42,7 +42,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
   return <>
     <div className="company-heading">
       <div>
-        <p className="eyebrow">{[data.ticker, data.exchange, "SEC EDGAR"].filter(Boolean).join(" · ")}</p>
+        <p className="eyebrow">{[data.ticker, data.exchange, copy.secEdgar].filter(Boolean).join(" · ")}</p>
         <h1>{data.name}</h1>
         {data.sic_description && <p className="description">{data.sic_description}</p>}
       </div>

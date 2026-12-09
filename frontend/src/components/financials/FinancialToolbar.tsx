@@ -1,3 +1,4 @@
+import { DateField } from "../ui/DateField";
 import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useState } from "react";
@@ -22,7 +23,7 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
 
   return <div className="financial-controls">
     <div className="financial-range">
-      <label>{copy.from} <input type="date" min={dates[0]} max={to || undefined} value={from}
+      <label>{copy.from} <DateField min={dates[0]} max={to || undefined} value={from}
         onChange={event => update({ start: event.target.value })} /></label>
       <div className="financial-range-track">
         <div className="financial-range-fill" style={{
@@ -35,7 +36,7 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
           aria-label={copy.endOfDateRange} aria-valuetext={formatDate(to)}
           onChange={event => update({ end: dates[Math.max(Number(event.target.value), fromIndex)] })} />
       </div>
-      <label>{copy.to} <input type="date" min={from || undefined} max={dates[last]} value={to}
+      <label>{copy.to} <DateField min={from || undefined} max={dates[last]} value={to}
         onChange={event => update({ end: event.target.value })} /></label>
     </div>
     <div className="financial-control-row">
@@ -55,8 +56,8 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
         onChange={event => update({ growth: event.target.value as Filters["growth"] })}>
         <option value="">{copy.off}</option><option value="growth">{copy.yearOverYear}</option><option value="quarter_growth">{copy.quarterOverQuarter}</option>
       </select></label>
-      <label><input type="checkbox" aria-label="Common Size" checked={filters.common}
-        onChange={event => update({ common: event.target.checked })} /> Common Size</label>
+      <label><input type="checkbox" aria-label={copy.commonSize} checked={filters.common}
+        onChange={event => update({ common: event.target.checked })} /> {copy.commonSize}</label>
       <div className="financial-control-group" role="group" aria-label={copy.decimalPlaces}>
         <button type="button" className="control" aria-label={copy.fewerDecimalPlaces} disabled={filters.decimals === -1}
           onClick={() => update({ decimals: filters.decimals - 1 })}>−</button>

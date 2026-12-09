@@ -14,7 +14,7 @@ export function ChartActions(props: ChartProps) {
   return <>
     <button className="control" type="button" onClick={() => setOpen(true)} disabled={
       !props.data.lines.some(line => !line.display?.hidden && line.points.some(point => point?.value != null))
-    }>Download</button>
+    }>{copy.download}</button>
     {open && <ChartExportDialog {...props} close={() => setOpen(false)} />}
   </>;
 }
@@ -136,7 +136,7 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
           <button type="button" className="control" onClick={() => void run("clipboard")} disabled={busy || !preview.image}>{copy.copyToClipboard}</button>
         </div>
         <div className="chart-export-row">
-          <label>Format <select value={format} onChange={event => setFormat(event.target.value as typeof format)}>
+          <label>{copy.format} <select value={format} onChange={event => setFormat(event.target.value as typeof format)}>
             <option value="png">PNG</option><option value="svg">SVG</option>
           </select></label>
           <button type="button" className="control" onClick={() => void run(format)} disabled={busy || !preview.image}>{copy.export}</button>

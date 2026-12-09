@@ -2,7 +2,7 @@ import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { api } from "../../api/client";
-import { formatValue } from "./financialData";
+import { formatNumber } from "../../format";
 import { DailyRatioChart, useRatioOverview } from "./RatiosTab";
 
 const PriceChart = lazy(() => import("../../components/charts/PriceChart"));
@@ -26,7 +26,7 @@ export function PricePanel({ ticker }: { ticker: string }) {
       result.isError ? <p role="alert">{copy.priceDataIsCurrentlyUnavailable}</p> :
       result.data.points.length === 0 ? <p>{copy.noPriceDataAvailable}</p> :
       <>
-        <p>{result.data.current_price != null && formatValue(result.data.current_price)} · Yahoo
+        <p>{result.data.current_price != null && formatNumber(result.data.current_price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Yahoo
           {result.data.stale && ` · ${copy.cached}`}</p>
         <Suspense fallback={<p role="status">{copy.loadingPriceChart}</p>}>
           <PriceChart points={result.data.points} />

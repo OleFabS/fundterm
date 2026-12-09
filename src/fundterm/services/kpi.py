@@ -204,8 +204,7 @@ class KpiService:
             explicit_label = reported_period and (not column or fiscal_quarter(column))
             if explicit_label and period and reported_period != period:
                 job.errors.append(
-                    f"{filing.accession}: Dokument meldet {reported_period}, "
-                    f"Finanzdaten melden {period} für {end}."
+                    text.PERIOD_MISMATCH.format(filing.accession, reported_period, period, end)
                 )
                 continue
             if filing.base_form == "10-K":

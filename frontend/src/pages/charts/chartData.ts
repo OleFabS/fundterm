@@ -13,7 +13,7 @@ export const cadences: Record<ChartCadence, string> = {
   annual: copy.annual, quarter: copy.quarterly, ltm: "LTM", daily: copy.dailyValuation,
 };
 export const kinds: Record<ChartSeries["kind"], string> = {
-  financial: "Financials", segment: copy.segments, kpi: "KPIs", ratio: copy.ratios,
+  financial: copy.financials, segment: copy.segments, kpi: copy.kpis, ratio: copy.ratios,
 };
 
 export type SeriesStyle = "line" | "bar" | "stack";
@@ -81,7 +81,7 @@ export function matchingSeries(catalog: ChartCatalog, id: string): ChartSeries |
 }
 
 export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end">;
-export const guideNames = { mean: copy.mean, median: "Median", low: copy.minimum, high: copy.maximum } as const;
+export const guideNames = { mean: copy.mean, median: copy.median, low: copy.minimum, high: copy.maximum } as const;
 export type ChartGuide = keyof typeof guideNames;
 export type SeriesDisplay = {
   color: string;

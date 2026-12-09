@@ -11,7 +11,7 @@ export function NewsTab({ ticker, preview = false }: { ticker: string; preview?:
   if (result.isError) return <p role="alert">{copy.newsIsCurrentlyUnavailable}</p>;
   const { articles, unavailable_sources, stale_sources } = result.data;
   return <section aria-labelledby="news-heading">
-    <h2 id="news-heading">{preview ? copy.latestNews : "News"}</h2>
+    <h2 id="news-heading">{preview ? copy.latestNews : copy.news}</h2>
     {unavailable_sources.length > 0 && <p role="status">{copy.currentlyUnavailable} {unavailable_sources.join(", ")}</p>}
     {stale_sources.length > 0 && <p role="status">{copy.cachedSource} {stale_sources.join(", ")}</p>}
     {articles.length === 0 ? <p>{copy.noArticlesAvailable}</p> : <ul className="article-list">

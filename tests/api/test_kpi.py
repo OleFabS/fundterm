@@ -566,7 +566,8 @@ def test_cost_q4_prefers_earnings_exhibit_over_later_annual_filing(tmp_path, con
     if conflict:
         assert rows == []
         assert any(
-            "Dokument meldet 2025-Q4, Finanzdaten melden 2026-Q4" in error for error in job.errors
+            "The document reports 2025-Q4, while the financial data reports 2026-Q4" in error
+            for error in job.errors
         )
     else:
         assert len(rows) == 1

@@ -42,6 +42,7 @@ export type SegmentValue = FinancialValue & {
 type SegmentRow = { member: string | null; parent?: string | null; label: string; values: SegmentValue[] };
 export type SegmentBlock = {
   title: string;
+  group_key?: string;
   tag: string;
   axis: string;
   fixed_axis: string | null;

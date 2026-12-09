@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from datetime import date, timedelta
 
 from fundterm import text
@@ -89,7 +90,13 @@ LTM_PER_SHARE = {"eps_basic", "eps_diluted", "dividend_per_share"}
 LTM_SHARE_COUNTS = {"basic_shares", "diluted_shares"}
 
 
-def ltm_share_rows(rows: list[dict], end: str) -> list[dict]:
+def _source_accessions(fact: dict) -> Iterator[str]:
+    yield from (accession for accession in fact.get("accessions", []) if accession)
+    for component in fact.get("components", []):
+        yield from _source_accessions(component)
+
+
+def ltm_share_rows(rows: list[dict], end: str, basis: dict[str, dict]) -> list[dict]:
     """Build share metrics at the statement LTM date using discrete reported quarters."""
     series: dict[tuple[str, str], list[dict]] = {}
     for row in rows:
@@ -97,7 +104,30 @@ def ltm_share_rows(rows: list[dict], end: str) -> list[dict]:
         if metric in LTM_PER_SHARE | LTM_SHARE_COUNTS and row["end"] <= end:
             series.setdefault((metric, row["unit"]), []).append(row)
     result = []
-    for (metric, _), history in series.items():
+    for (metric, unit), history in series.items():
+        fact = basis.get(metric) if metric in LTM_PER_SHARE else None
+        if fact and fact["unit"] == unit:
+            components = fact.get("components") or [fact]
+            result.append(
+                {
+                    **max(history, key=lambda row: row["end"]),
+                    "end": end,
+                    "period": "ltm",
+                    "fiscal_quarter": None,
+                    "start": fact.get("start"),
+                    "value": fact["value"],
+                    "reason": None,
+                    "derived": True,
+                    "source": fact["source"],
+                    "accessions": list(dict.fromkeys(_source_accessions(fact))),
+                    "derivation": {
+                        "operation": "ltm",
+                        "formula": fact.get("formula") or text.REPORTED_FISCAL_YEAR_VALUE,
+                    },
+                    "inputs": components,
+                }
+            )
+            continue
         by_end: dict[str, dict] = {}
         for quarter in sorted(
             history, key=lambda row: (not row.get("derived"), row.get("filed") or "")

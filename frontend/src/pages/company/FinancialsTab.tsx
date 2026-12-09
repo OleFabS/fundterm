@@ -79,7 +79,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   }
 
   const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik };
-  return <section className="financial-workspace" aria-label="Financials">
+  return <section className="financial-workspace" aria-label={copy.financials}>
     {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
       <ChartWorkspace data={chart} title={companyName ? `${companyName} (${ticker})` : ticker} tickers={[ticker]}
         change={(line, patch) => setSelection(current => current.map(item => item.id === line.id ? { ...item, ...patch } : item))}
@@ -132,13 +132,13 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
       }} /> : section === "kpis" ? <>
         <SegmentTables ticker={ticker} cik={cik} renderBlocks={blocks =>
           blocks.map(block => {
-            const key = JSON.stringify([block.tag, block.axis, block.fixed_axis ?? "", block.fixed_member ?? "", block.title]);
+            const key = block.group_key ?? JSON.stringify([block.tag, block.axis, block.fixed_axis ?? "", block.fixed_member ?? "", block.title]);
             const groupRows = rows.filter(row => row.kind === "segment" && (row.group_key ?? row.group) === (row.group_key ? key : block.title));
             return <SegmentBlockTable key={key} block={block} rows={groupRows} tableProps={tableProps} />;
           })} />
         <KpiTab ticker={ticker} renderTable={openSource => {
           const kpis = rows.filter(row => row.kind === "kpi");
-          return kpis.length ? <FinancialTable {...tableProps} openSource={openSource} title="KPIs"
+          return kpis.length ? <FinancialTable {...tableProps} openSource={openSource} title={copy.kpis}
             rows={kpis.map(series => ({ series }))} /> : null;
         }} />
       </> : rows.length ? <FinancialTable key={section} {...tableProps} statement title={sections[section]}

@@ -1,3 +1,4 @@
+import { DateField } from "../../components/ui/DateField";
 import { copy } from "../../text";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
@@ -184,7 +185,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       clear={() => setSetup(previous => ({ ...previous, selections: [] }))} />}
     <div className="builder-controls">
       <form className="builder-fields" onSubmit={addCompany}>
-        <label>Ticker <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder={copy.eGNflx} maxLength={16} /></label>
+        <label>{copy.ticker} <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder={copy.eGNflx} maxLength={16} /></label>
         <button className="control" disabled={!validTicker(tickerInput(ticker)) || setup.tickers.length >= MAX_COMPANIES}>{copy.addCompany}</button>
       </form>
       {setup.tickers.length > 0 && <ul className="builder-companies" aria-label={copy.companies}>
@@ -202,8 +203,8 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
         <label>{copy.dateRange} <select value={setup.cadence} onChange={event => setSetup({ ...setup, cadence: event.target.value as ChartCadence })}>
           {Object.entries(cadences).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select></label>
-        <label>{copy.from} <input type="date" value={setup.start} max={setup.end || undefined} onChange={event => setSetup({ ...setup, start: event.target.value })} /></label>
-        <label>{copy.to} <input type="date" value={setup.end} min={setup.start || undefined} onChange={event => setSetup({ ...setup, end: event.target.value })} /></label>
+        <label>{copy.from} <DateField value={setup.start} max={setup.end || undefined} onChange={event => setSetup({ ...setup, start: event.target.value })} /></label>
+        <label>{copy.to} <DateField value={setup.end} min={setup.start || undefined} onChange={event => setSetup({ ...setup, end: event.target.value })} /></label>
       </div>
     </div>
     {selectedCatalog && <div className="builder-controls">

@@ -10,7 +10,7 @@ function useWatchlist() {
 export function Watchlist() {
   const watchlist = useWatchlist();
   return <aside className="watchlist" aria-labelledby="watchlist-title">
-    <h2 id="watchlist-title">Watchlist</h2>
+    <h2 id="watchlist-title">{copy.watchlist}</h2>
     {watchlist.isError && <p role="alert">{watchlist.error.message}</p>}
     {watchlist.isPending && <p role="status">{copy.loading}</p>}
     {watchlist.data?.length === 0 && <p>{copy.useTheStarOnACompanyPageToAddIt}</p>}

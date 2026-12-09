@@ -73,7 +73,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
       {banks.length === 0 ? <p>{copy.noBankRatingsAvailable}</p> :
         <div className="table-scroll" tabIndex={0} aria-label={copy.bankRatings}>
           <table className="financial-table">
-            <thead><tr>{["Bank", copy.date, "Rating", copy.priceTarget, copy.previousPriceTarget, copy.change].map(label =>
+            <thead><tr>{[copy.bank, copy.date, copy.rating, copy.priceTarget, copy.previousPriceTarget, copy.change].map(label =>
               <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{banks.map(bank => <tr key={bank.firm}>
               <th scope="row">{bank.firm}</th><td>{formatDate(bank.date)}</td><td>{bank.rating ?? "–"}</td>
@@ -96,7 +96,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
       <ConsensusTable consensus={consensus} />
     </section>
     <section className="chart-panel" aria-labelledby="earnings-heading">
-      <h2 id="earnings-heading">EPS Beat/Miss</h2>
+      <h2 id="earnings-heading">{copy.epsBeatMiss}</h2>
       {earnings_history.length === 0 ? <p>{copy.noEpsHistoryAvailable}</p> :
         <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
           <AnalystBarChart label={copy.actualAndEstimatedEarningsPerShareByQuarter}

@@ -85,7 +85,7 @@ export function KpiTab({ ticker, renderTable }: {
     </section></>;
   }
 
-  return <section className="kpis" aria-label="KPIs">
+  return <section className="kpis" aria-label={copy.kpis}>
     {!confirmed && !draft && <div className="kpi-confirm">
       <h2>{copy.configureMetrics(ticker)}</h2>
       <p className="description">

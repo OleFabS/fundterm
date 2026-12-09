@@ -13,8 +13,9 @@ const ratioNumber = numberFormatter({ maximumFractionDigits: 2 });
 const percent = numberFormatter({ style: "percent", maximumFractionDigits: 2 });
 
 export function ratioProvenance(input: RatioInput): string[] {
+  const value = input.unit.endsWith("/shares") ? ratioNumber.format(input.value) : formatValue(input.value);
   return [
-    `${input.name ?? input.metric ?? input.tag ?? input.formula ?? input.source} · ${formatValue(input.value)} ${input.unit}`,
+    `${input.name ?? input.metric ?? input.tag ?? input.formula ?? input.source} · ${value} ${input.unit}`,
     [
       input.source,
       input.tag && [input.namespace, input.tag].filter(Boolean).join(":"),

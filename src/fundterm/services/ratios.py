@@ -49,10 +49,10 @@ METRIC_NAMES = {
     "net_debt": text.NET_DEBT,
     "term_debt": text.LONG_TERM_DEBT_INCLUDING_CURRENT_PORTION,
     "short_borrowings": text.SHORT_TERM_BORROWINGS,
-    "net_interest_income": "Nettozinsertrag",
+    "net_interest_income": text.NET_INTEREST_INCOME,
     "noninterest_income": text.NONINTEREST_INCOME,
-    "invested_capital": "Investiertes Kapital",
-    "tax_rate": "Effektiver Steuersatz",
+    "invested_capital": text.INVESTED_CAPITAL,
+    "tax_rate": text.EFFECTIVE_TAX_RATE,
 }
 FLOW_KINDS = {
     item.metric: item.kind
