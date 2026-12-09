@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useState } from "react";
 import type { ChartSeries } from "../../api/client";
@@ -28,10 +29,10 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
           left: `${fromIndex / (last || 1) * 100}%`, right: `${100 - toIndex / (last || 1) * 100}%`,
         }} />
         <input type="range" min="0" max={last} value={fromIndex} disabled={!last}
-          aria-label={copy.startOfDateRange} aria-valuetext={from}
+          aria-label={copy.startOfDateRange} aria-valuetext={formatDate(from)}
           onChange={event => update({ start: dates[Math.min(Number(event.target.value), toIndex)] })} />
         <input type="range" min="0" max={last} value={toIndex} disabled={!last}
-          aria-label={copy.endOfDateRange} aria-valuetext={to}
+          aria-label={copy.endOfDateRange} aria-valuetext={formatDate(to)}
           onChange={event => update({ end: dates[Math.max(Number(event.target.value), fromIndex)] })} />
       </div>
       <label>{copy.to} <input type="date" min={from || undefined} max={dates[last]} value={to}

@@ -1,3 +1,4 @@
+import { formatDate, formatPeriod, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { BarChart, LineChart } from "echarts/charts";
 import { GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
@@ -18,7 +19,7 @@ const themes = {
 export type ChartTheme = keyof typeof themes;
 export const provenanceLegend = copy.provenanceLegend;
 export const sourceLine = copy.sourceSecFilingsYahooFundterm;
-const axisNumber = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 });
+const axisNumber = numberFormatter({ notation: "compact", maximumFractionDigits: 1 });
 
 const barGap = .75;
 const categoryGap = .16;
@@ -90,7 +91,7 @@ export function chartOptions(data: ChartData, title: string, {
   theme: themeName = "dark", width = 900, image,
 }: { theme?: ChartTheme; width?: number; image?: ExportSettings } = {}) {
   const theme = themes[themeName];
-  const numberFormat = (decimals: number | undefined) => new Intl.NumberFormat("de-DE", {
+  const numberFormat = (decimals: number | undefined) => numberFormatter({
     minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 4,
   });
   const formats = new Map(data.lines.map(line => [line, numberFormat(line.decimals ?? data.display?.decimals)]));
@@ -158,7 +159,7 @@ export function chartOptions(data: ChartData, title: string, {
       axes.push({
         key, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
         color: line.display?.ownAxis ? color : undefined,
-        format: line.decimals == null ? axisNumber : new Intl.NumberFormat("de-DE", {
+        format: line.decimals == null ? axisNumber : numberFormatter({
           maximumFractionDigits: Math.max(1, line.decimals),
         }),
       });
@@ -208,7 +209,7 @@ export function chartOptions(data: ChartData, title: string, {
     xAxis: { type: "category", data: data.categories, axisLabel: {
       hideOverlap: true, color: theme.muted,
       showMaxLabel: data.latestPeriodIndex === data.categories.length - 1 ? true : undefined,
-      formatter: (label: string, index: number) => index === data.latestPeriodIndex ? "{latest|LTM}" : label,
+      formatter: (label: string, index: number) => index === data.latestPeriodIndex ? "{latest|LTM}" : formatPeriod(label),
       rich: { latest: { color: theme.text, fontWeight: "bold" } },
     } },
     yAxis: axes.map((axis, index) => ({
@@ -223,7 +224,7 @@ export function chartOptions(data: ChartData, title: string, {
         const index = params[0]?.dataIndex;
         if (index === undefined) return "";
         return [
-          [data.categories[index], data.periodEnds?.[index]].filter(Boolean).join(" · "),
+          [formatPeriod(data.categories[index]), formatDate(data.periodEnds?.[index])].filter(Boolean).join(" · "),
           ...active.map(line => {
             const point = line.points[index];
             const status = [
@@ -234,7 +235,7 @@ export function chartOptions(data: ChartData, title: string, {
             const value = point?.value == null ? point?.reason ?? copy.noValue
               : `${formats.get(line)!.format(point.value)}${point.derived ? " †" : ""} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
             return tooltip([
-              `${line.name} · ${value}`, status, point?.end,
+              `${line.name} · ${value}`, status, formatDate(point?.end),
               point?.estimated_end && copy.periodEndEstimated, point?.source, point?.document,
             ].filter(Boolean).join(" · "));
           }),

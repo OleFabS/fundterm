@@ -1,3 +1,4 @@
+import { formatPercent } from "../../format";
 import { copy } from "../../text";
 import { cadences, type ChartCadence, type ChartGuide, type ChartLine, type SeriesDisplay } from "../../pages/charts/chartData";
 
@@ -12,10 +13,9 @@ export function defaultDisplay(color: string): SeriesDisplay {
 }
 
 const dayMs = 86_400_000;
-const statsNumber = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 
 function percent(value: number | undefined) {
-  return value == null || !Number.isFinite(value) ? "–" : `${statsNumber.format(value)} %`;
+  return value == null || !Number.isFinite(value) ? "–" : formatPercent(value, 1);
 }
 
 function elapsedYears(start: string, end: string) {

@@ -1,3 +1,4 @@
+import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import type { Financials, FinancialValue, Statement } from "../../api/client";
 
@@ -30,7 +31,7 @@ const labels: Record<string, string> = {
 export const metricName = (metric: string) => labels[metric] ?? metric;
 export const seriesKey = (value: FinancialValue) => `${value.metric}:${value.unit}`;
 
-const number = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 17 });
+const number = numberFormatter({ maximumSignificantDigits: 17 });
 const metricOrder = Object.keys(labels);
 export const formatValue = (value: number) => number.format(value);
 
@@ -67,9 +68,9 @@ export function financialGrid(values: FinancialValue[], statement: Statement, ca
 
 export function periodLabel(value: Pick<FinancialValue, "end" | "period" | "fiscal_year" | "fiscal_quarter">, cadence: "annual" | "quarter") {
   if (value.period === "ltm") return "LTM";
-  if (value.fiscal_year === null) return value.end;
+  if (value.fiscal_year === null) return formatDate(value.end);
   if (cadence === "annual") return `${copy.fy} ${value.fiscal_year}`;
-  return value.fiscal_quarter ? `Q${value.fiscal_quarter} ${value.fiscal_year}` : value.end;
+  return value.fiscal_quarter ? `Q${value.fiscal_quarter} ${value.fiscal_year}` : formatDate(value.end);
 }
 
 export function provenance(value: FinancialValue) {
@@ -80,9 +81,9 @@ export function provenance(value: FinancialValue) {
   return [
     `${copy.source}: ${[value.source, [value.namespace, value.tag].filter(Boolean).join(":")].filter(Boolean).join(" · ")}`,
     value.accessions.filter(Boolean).length ? `${copy.filing}: ${value.accessions.filter(Boolean).join(", ")}` : "",
-    value.filed ? `${copy.filedOn} ${value.filed}` : "",
+    value.filed ? `${copy.filedOn} ${formatDate(value.filed)}` : "",
     derivation && (derivation.formula ? `${copy.derived}: ${derivation.formula}` : method),
     derivation?.periods?.map(([start, end], index) =>
-      `${derivation.tags?.[index] ?? ""} (${start} ${copy.toLowercase} ${end})`).join(" − "),
+      `${derivation.tags?.[index] ?? ""} (${formatDate(start)} ${copy.toLowercase} ${formatDate(end)})`).join(" − "),
   ].filter(Boolean).join("\n");
 }

@@ -1,3 +1,4 @@
+import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
@@ -14,7 +15,7 @@ export type TableProps = {
 };
 
 export function financialNumber(value: number, decimals: number, unit: string) {
-  return `${new Intl.NumberFormat("de-DE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)}${unit === "%" ? " %" : ""}`;
+  return `${numberFormatter({ minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)}${unit === "%" ? "%" : ""}`;
 }
 
 function CellValue({ cell, name, decimals, formula, cik, openSource }: {
@@ -24,7 +25,7 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   const point = cell.point;
   const display = cell.value == null ? "–" : financialNumber(cell.value, decimals, cell.unit);
   const marker = `${info?.derived ? " †" : ""}${info?.confirmed === false ? " ?" : ""}`;
-  const basis = point?.basis_end && (point.basis_start ? `${point.basis_start} ${copy.toLowercase} ${point.basis_end}` : point.basis_end);
+  const basis = point?.basis_end && (point.basis_start ? `${formatDate(point.basis_start)} ${copy.toLowercase} ${formatDate(point.basis_end)}` : formatDate(point.basis_end));
   if (cell.value == null) {
     const reason = info?.reason ?? point?.reason ?? copy.noValueAvailable;
     return <span className="missing" aria-label={reason} title={reason}>{display}</span>;
@@ -93,7 +94,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
     <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
       <table>
         <thead><tr><th scope="col">{title}{headerUnit && <small className="financial-header-unit"> · {headerUnit}</small>}</th>{columns.map(column =>
-          <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
+          <th key={column.id} scope="col" title={formatDate(column.end)}>{column.label}</th>,
         )}</tr></thead>
         <tbody>{rows.map(({ series }) => {
           const depth = rowDepth(series.id);

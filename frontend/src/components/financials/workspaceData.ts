@@ -1,3 +1,4 @@
+import { formatMonthYear, scaleLabels } from "../../format";
 import { copy } from "../../text";
 import type { ChartPoint, ChartSeries, RatioCadence, Statement } from "../../api/client";
 
@@ -8,7 +9,7 @@ export const sections: Record<FinancialSection, string> = {
 
 export type TablePeriod = { id: string; end: string; label: string; cadence: RatioCadence };
 export type Scale = "1" | "1000" | "1000000" | "1000000000";
-export const scales: Record<Scale, string> = { "1": copy.units, "1000": "Tsd.", "1000000": "Mio.", "1000000000": "Mrd." };
+export const scales: Record<Scale, string> = scaleLabels;
 export const defaultFilters = {
   cadence: "annual" as RatioCadence, start: "", end: "", currency: "", scale: "1000000" as Scale,
   decimals: 0, reverse: false, common: false, growth: "" as "" | "growth" | "quarter_growth",
@@ -60,9 +61,8 @@ export function tableRows(rows: ChartSeries[], section: FinancialSection) {
   return tree;
 }
 
-const periodMonth = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
 export function periodLabel(end: string, cadence: RatioCadence) {
-  const monthYear = `${periodMonth.format(new Date(end))} '${end.slice(2, 4)}`;
+  const monthYear = formatMonthYear(end);
   return cadence === "ltm" ? `LTM · ${monthYear}` : monthYear;
 }
 

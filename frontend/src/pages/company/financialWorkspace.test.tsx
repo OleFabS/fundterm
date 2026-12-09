@@ -90,14 +90,14 @@ async function withFinancials(run: (container: HTMLDivElement) => Promise<void>,
 it("shows same-period common size values and lets the user reverse the table columns", async () => {
   await withFinancials(async container => {
     const value = () => container.querySelectorAll("tbody tr")[1]?.querySelector("td summary")?.textContent;
-    expect(value()).toBe("2.400");
+    expect(value()).toBe("2,400");
     const common = container.querySelector<HTMLInputElement>('input[aria-label="Common Size"]');
     expect(common).not.toBeNull();
     await act(async () => common!.click());
-    expect(value()).toBe("60,0 %");
+    expect(value()).toBe("60.0%");
     const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Reverse column order"]')!;
     await act(async () => reverse.click());
-    expect(value()).toBe("60,0 %");
+    expect(value()).toBe("60.0%");
     expect(container.querySelector("thead th:nth-child(2)")?.textContent).toBe("Dec '21");
   });
 });
@@ -145,8 +145,8 @@ it("updates the mean and legend statistics when the period changes", async () =>
     await click(container, '[aria-label="Mean · Total Revenues"]');
     expect(chartOption().series[0].markLine?.data[0].yAxis).toBeCloseTo(7000 / 3);
     const legend = () => container.querySelector(".chart-series-legend")?.textContent;
-    expect(legend()).toContain("Total Change: 300 %");
-    expect(legend()).toContain("CAGR: 100 %");
+    expect(legend()).toContain("Total Change: 300%");
+    expect(legend()).toContain("CAGR: 100%");
 
     const range = container.querySelector<HTMLInputElement>('input[aria-label="Start of date range"]')!;
     await act(async () => {
@@ -154,8 +154,8 @@ it("updates the mean and legend statistics when the period changes", async () =>
       range.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(chartOption().series[0].markLine?.data[0].yAxis).toBe(3000);
-    expect(legend()).toContain("Total Change: 100 %");
-    expect(legend()).toContain("CAGR: 100 %");
+    expect(legend()).toContain("Total Change: 100%");
+    expect(legend()).toContain("CAGR: 100%");
   });
 });
 
@@ -248,12 +248,12 @@ it("shows the common unit in the header and keeps exceptions beside their row na
   const shares = row("financial:basic_shares:shares", "Aktienzahl", [2_521_000_000], "shares");
   await withFinancials(async container => {
     const panel = container.querySelector('[role="tabpanel"]')!;
-    expect(panel.querySelector("thead th")?.textContent).toBe("Income Statement · Mio. USD");
+    expect(panel.querySelector("thead th")?.textContent).toBe("Income Statement · M USD");
     const cells = [...panel.querySelectorAll("tbody th")];
     expect(cells.find(cell => cell.textContent === "Total Revenues")).toBeDefined();
     expect(cells.find(cell => cell.textContent?.includes("EPS"))?.textContent).toContain("USD/shares");
     const count = cells.find(cell => cell.textContent?.includes("Aktienzahl"))!;
-    expect(count.textContent).toContain("Mio. shares");
-    expect(count.parentElement?.textContent).toContain("2.521");
+    expect(count.textContent).toContain("M shares");
+    expect(count.parentElement?.textContent).toContain("2,521");
   }, { ...catalog, series: [...catalog.series, eps, shares] });
 });

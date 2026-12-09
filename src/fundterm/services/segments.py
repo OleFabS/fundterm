@@ -35,7 +35,8 @@ def _incomplete_breakdown_warning(mismatches: list[dict]) -> str | None:
     labels = []
     for value in sorted(mismatches, key=lambda value: (value["end"], value["period"])):
         year = value["fiscal_year"]
-        end = datetime.fromisoformat(value["end"]).strftime("%d.%m.%Y")
+        day = datetime.fromisoformat(value["end"])
+        end = f"{day:%b} {day.day}, {day.year}"
         if value["period"] == "ltm":
             label = text.LTM_THROUGH.format(end)
         elif value["period"] == "annual":

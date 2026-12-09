@@ -1,5 +1,6 @@
 import { copy } from "../../text";
-import { ColorType, LineSeries, createChart } from "lightweight-charts";
+import { formatDate, locale } from "../../format";
+import { ColorType, LineSeries, createChart, type Time } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 import type { PricePoint } from "../../api/client";
 
@@ -9,6 +10,8 @@ export default function PriceChart({ points }: { points: PricePoint[] }) {
     const element = container.current;
     if (!element) return;
     const chart = createChart(element, {
+      localization: { locale, timeFormatter: (time: Time) => typeof time === "number" ? formatDate(time * 1000) :
+        formatDate(typeof time === "string" ? time : Date.UTC(time.year, time.month - 1, time.day)) },
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, attributionLogo: true },
     });

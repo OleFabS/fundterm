@@ -36,7 +36,7 @@ it("renders period controls, group labels and estimates with their provenance", 
   </QueryClientProvider>);
   for (const text of [
     "Annual", "Quarterly", "LTM", "Bewertung", "negativer Gewinn",
-    "Price geteilt durch EPS", "2025-12-31", "25", "12 analysts", "Yahoo",
+    "Price geteilt durch EPS", "Dec 31, 2025", "25", "12 analysts", "Yahoo",
   ]) {
     expect(html).toContain(text);
   }
@@ -53,7 +53,7 @@ it("shows the requested four overview values together", () => {
   const html = renderToStaticMarkup(<QueryClientProvider client={cache}>
     <RatioOverview ticker="EXAMPLE" />
   </QueryClientProvider>);
-  expect(html).toContain(">LTM through 31.12.2025</small>");
+  expect(html).toContain(">LTM through Dec 31, 2025</small>");
   for (const name of ["KGV", "Forward-KGV", "EV/EBITDA", "FCF-Rendite"]) {
     expect(html).toContain(name);
   }

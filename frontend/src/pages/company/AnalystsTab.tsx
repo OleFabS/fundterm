@@ -1,12 +1,13 @@
+import { formatDate, formatPeriod, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type Analysts, type RatingKey } from "../../api/client";
 
 const AnalystBarChart = lazy(() => import("../../components/charts/AnalystBarChart"));
-const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 2 });
-const signed = new Intl.NumberFormat("de-DE", { signDisplay: "exceptZero", maximumFractionDigits: 2 });
+const number = numberFormatter({ maximumFractionDigits: 2 });
+const compact = numberFormatter({ notation: "compact", maximumFractionDigits: 2 });
+const signed = numberFormatter({ signDisplay: "exceptZero", maximumFractionDigits: 2 });
 const show = (value: number | null | undefined, format = number) => value == null ? "–" : format.format(value);
 
 const ratings: [RatingKey, string, string][] = [
@@ -75,7 +76,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
             <thead><tr>{["Bank", copy.date, "Rating", copy.priceTarget, copy.previousPriceTarget, copy.change].map(label =>
               <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{banks.map(bank => <tr key={bank.firm}>
-              <th scope="row">{bank.firm}</th><td>{bank.date}</td><td>{bank.rating ?? "–"}</td>
+              <th scope="row">{bank.firm}</th><td>{formatDate(bank.date)}</td><td>{bank.rating ?? "–"}</td>
               <td>{show(bank.target)}</td><td>{show(bank.previous_target)}</td><td>{show(bank.change, signed)}</td>
             </tr>)}</tbody>
           </table>
@@ -86,7 +87,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
       {rating_history.length === 0 ? <p>{copy.noRatingHistoryAvailable}</p> :
         <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
           <AnalystBarChart label={copy.stackedRatingDistribution} stacked
-            categories={rating_history.map(row => row.month)}
+            categories={rating_history.map(row => formatPeriod(row.month))}
             series={ratings.map(([key, name, color]) => ({ name, color, values: rating_history.map(row => row[key]) }))} />
         </Suspense>}
     </section>
@@ -99,7 +100,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
       {earnings_history.length === 0 ? <p>{copy.noEpsHistoryAvailable}</p> :
         <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
           <AnalystBarChart label={copy.actualAndEstimatedEarningsPerShareByQuarter}
-            categories={earnings_history.map(row => row.date)} series={[
+            categories={earnings_history.map(row => formatDate(row.date))} series={[
               { name: copy.estimate, color: "#8b94a9", values: earnings_history.map(row => row.epsEstimate) },
               { name: copy.actual, color: "#27836d", values: earnings_history.map(row => row.epsActual) },
             ]} />

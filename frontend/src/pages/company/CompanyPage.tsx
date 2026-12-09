@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, NavLink, useParams } from "react-router-dom";
@@ -69,7 +70,7 @@ function CompanyOverview({ ticker }: { ticker: string }) {
   const { data } = result;
   return <>
     {data.stale && <p className="notice" role="status">
- {copy.usingCachedSecData} {copy.lastUpdated} {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
+ {copy.usingCachedSecData} {copy.lastUpdated} {formatDate(data.fetched_at * 1000)}
     </p>}
     <OverviewTab data={data} />
   </>;

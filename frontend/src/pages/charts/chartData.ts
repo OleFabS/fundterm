@@ -42,9 +42,9 @@ export function addSelection(current: Selection[], id: string): Selection[] {
 }
 
 export function searchSeries(series: ChartSeries[], query: string): ChartSeries[] {
-  const tokens = query.toLocaleLowerCase("de-DE").trim().split(/\s+/);
+  const tokens = query.toLowerCase().trim().split(/\s+/);
   return series.filter(row => {
-    const label = [row.name, row.group, row.unit, kinds[row.kind], row.id].join(" ").toLocaleLowerCase("de-DE");
+    const label = [row.name, row.group, row.unit, kinds[row.kind], row.id].join(" ").toLowerCase();
     return tokens.every(token => label.includes(token));
   });
 }

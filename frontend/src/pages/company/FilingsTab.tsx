@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
@@ -17,7 +18,7 @@ export function FilingsTab({ ticker }: { ticker: string }) {
         <thead><tr><th scope="col">{copy.form}</th><th scope="col">{copy.filed}</th><th scope="col">{copy.original}</th></tr></thead>
         <tbody>{filings.map(filing => <tr key={filing.accessionNumber}>
           <th scope="row">{filing.form}</th>
-          <td><time dateTime={filing.filingDate}>{filing.filingDate}</time></td>
+          <td><time dateTime={filing.filingDate}>{formatDate(filing.filingDate)}</time></td>
           <td>{filing.url ? <a href={filing.url} target="_blank" rel="noreferrer">{filing.accessionNumber}</a> : "–"}</td>
         </tr>)}</tbody>
       </table>

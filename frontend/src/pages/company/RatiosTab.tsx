@@ -1,3 +1,4 @@
+import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { ChartLink } from "../charts/ChartLink";
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +9,8 @@ import { formatValue } from "./financialData";
 const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
 const cadences = [["annual", copy.annual], ["quarter", copy.quarterly], ["ltm", "LTM"]] as const;
 const overviewKeys = ["pe", "forward_pe", "ev_ebitda", "fcf_yield"] as const;
-const ratioNumber = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 2 });
+const ratioNumber = numberFormatter({ maximumFractionDigits: 2 });
+const percent = numberFormatter({ style: "percent", maximumFractionDigits: 2 });
 
 export function ratioProvenance(input: RatioInput): string[] {
   return [
@@ -17,11 +18,11 @@ export function ratioProvenance(input: RatioInput): string[] {
     [
       input.source,
       input.tag && [input.namespace, input.tag].filter(Boolean).join(":"),
-      input.end && (input.start ? `${input.start} ${copy.toLowercase} ${input.end}` : input.end),
-      input.filed && `${copy.availableFrom} ${input.filed}`,
+      input.end && (input.start ? `${formatDate(input.start)} ${copy.toLowercase} ${formatDate(input.end)}` : formatDate(input.end)),
+      input.filed && `${copy.availableFrom} ${formatDate(input.filed)}`,
       input.availability,
       ...(input.accessions ?? []),
-      input.observed && `${copy.observedOn} ${input.observed}`,
+      input.observed && `${copy.observedOn} ${formatDate(input.observed)}`,
       input.weight != null && `${copy.weight} ${percent.format(input.weight)}`,
       input.analysts != null ? `${input.analysts} ${copy.analysts.toLowerCase()}` :
         input.weight != null ? copy.analystCountUnavailable : null,
@@ -30,17 +31,16 @@ export function ratioProvenance(input: RatioInput): string[] {
     ...(input.derivation ? [
       input.derivation.formula ?? copy.differenceBetweenReportedPeriods,
       ...(input.derivation.periods ?? []).map(([start, end], index) =>
-        `${input.derivation?.tags?.[index] ?? ""} · ${[start, end].filter(Boolean).join(` ${copy.toLowercase} `)}`),
+        `${input.derivation?.tags?.[index] ?? ""} · ${[start, end].filter(Boolean).map(formatDate).join(` ${copy.toLowercase} `)}`),
     ] : []),
     ...(input.components ?? []).flatMap(ratioProvenance),
   ];
 }
 
 function basisLabel(cell: RatioPoint, key: string): string {
-  const format = (day: string) => day.split("-").reverse().join(".");
   if (!cell.basis_end) return "";
-  const end = format(cell.basis_end);
-  if (cell.basis_start) return copy.blendedBasis(format(cell.basis_start), end);
+  const end = formatDate(cell.basis_end);
+  if (cell.basis_start) return copy.blendedBasis(formatDate(cell.basis_start), end);
   return key === "price_book" ? `${copy.balanceSheetAt} ${end}` : `${copy.ltmThrough} ${end}`;
 }
 
@@ -87,7 +87,7 @@ export function RatioOverview({ ticker }: { ticker: string }) {
         return <div key={key} className="summary-card">
           <dt>{ratio.name}</dt>
           <dd><RatioCell ratio={ratio} cell={cell} /></dd>
-          {cell && <dd className="summary-period">{cell.end} · {ratio.unit}</dd>}
+          {cell && <dd className="summary-period">{formatDate(cell.end)} · {ratio.unit}</dd>}
         </div>;
       })}</dl>}
   </section>;
@@ -186,7 +186,7 @@ function RatioTables({ data, active, select, ticker, cadence }: {
       <div className="table-scroll" tabIndex={0} aria-label={`${group} · ${copy.values}`}>
         <table>
           <thead><tr><th scope="col">{copy.metric}</th>
-            {forward ? <th scope="col">{copy.lastUpdated}<small>{data.current[rows[0].key]?.end}</small></th> :
+            {forward ? <th scope="col">{copy.lastUpdated}<small>{formatDate(data.current[rows[0].key]?.end)}</small></th> :
               data.columns.map(day => <th scope="col" key={day}>{day}</th>)}
           </tr></thead>
           <tbody>{rows.map(row => <tr key={row.key} data-selected={active === row.key}>

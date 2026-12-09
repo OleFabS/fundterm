@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { ChartLink } from "../charts/ChartLink";
 import { useState, type ReactNode } from "react";
@@ -75,7 +76,7 @@ function SegmentTable({ block, cadence, cik, latest, ticker }: {
       <div className="table-scroll" tabIndex={0} aria-label={block.title}>
         <table>
           <thead><tr><th scope="col">{copy.metric}</th>{ordered.map(([key, column]) =>
-            <th key={key} scope="col">{periodLabel(column, cadence)}<small>{column.end}</small></th>,
+            <th key={key} scope="col">{periodLabel(column, cadence)}<small>{formatDate(column.end)}</small></th>,
           )}</tr></thead>
           <tbody>{rowUnits.map(({ row, unit, cells }) => <tr key={JSON.stringify([row.member, unit])}>
             <th scope="row" style={row.parent ? {

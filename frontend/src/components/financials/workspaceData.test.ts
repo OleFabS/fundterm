@@ -50,11 +50,11 @@ it("defaults currency to millions, keeps per-share precision, and adjusts decima
   const ratio = series("×", { annual: [point("2025-12-31", 12.5)] }, "ratio");
   const columns = periodColumns([currency], "annual");
   const cell = (row: ChartSeries, filters = defaultFilters) => periodPoints(row, columns, filters)[0];
-  expect(cell(currency)).toMatchObject({ value: 241_606, scale: "Mio.", decimals: 0 });
+  expect(cell(currency)).toMatchObject({ value: 241_606, scale: "M", decimals: 0 });
   expect(cell(currency, { ...defaultFilters, decimals: 1 }).decimals).toBe(1);
   expect(cell(eps, { ...defaultFilters, scale: "1000000000", decimals: 3 }))
     .toMatchObject({ value: 5.25, scale: "", decimals: 2 });
-  expect(cell(shares)).toMatchObject({ value: 1.234, scale: "Mio.", decimals: 0 });
+  expect(cell(shares)).toMatchObject({ value: 1.234, scale: "M", decimals: 0 });
   expect(cell(ratio)).toMatchObject({ value: 12.5, scale: "", decimals: 1 });
   expect(cell(ratio, { ...defaultFilters, decimals: -1 }).decimals).toBe(0);
 });

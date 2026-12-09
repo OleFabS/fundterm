@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent } from "../../format";
 import { copy } from "../../text";
 import { useMemo } from "react";
 import type { KpiEntry, KpiValue } from "../../api/client";
@@ -39,10 +40,10 @@ export function formatKpi(value: KpiValue): string {
     const points = value.prompt_version === "kpi-extract-3" && value.status === "unbestaetigt"
       ? value.value
       : value.value * 100;
-    return `${points.toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`;
+    return formatPercent(points);
   }
-  if (value.unit === "bps") return `${value.value.toLocaleString("de-DE")} bp`;
-  return value.value.toLocaleString("de-DE", { maximumFractionDigits: 4 });
+  if (value.unit === "bps") return `${formatNumber(value.value)} bp`;
+  return formatNumber(value.value, { maximumFractionDigits: 4 });
 }
 
 export function statusSymbol(value: KpiValue): string {

@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
@@ -16,7 +17,7 @@ export function NewsTab({ ticker, preview = false }: { ticker: string; preview?:
     {articles.length === 0 ? <p>{copy.noArticlesAvailable}</p> : <ul className="article-list">
       {(preview ? articles.slice(0, 3) : articles).map(article => <li key={article.url}>
         <a href={article.url} target="_blank" rel="noreferrer">{article.title}</a>
-        <p><time dateTime={article.published_at}>{new Date(article.published_at).toLocaleString("de-DE")}</time>
+        <p><time dateTime={article.published_at}>{formatDate(article.published_at)}</time>
           {article.sources.map(source => <span key={source}> · <a href={article.source_urls[source]} target="_blank" rel="noreferrer">{source}</a></span>)}</p>
       </li>)}
     </ul>}

@@ -1,3 +1,4 @@
+import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
@@ -115,7 +116,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     </p>}
     {catalog.data?.warnings?.map(warning => <p role="status" className="notice" key={warning}>{warning}</p>)}
     {notes?.stale && <p className="notice" role="status">{copy.usingCachedSecData}
-      {notes.fetched_at && ` ${copy.lastUpdated} ${new Date(notes.fetched_at * 1000).toLocaleString("de-DE")}`}
+      {notes.fetched_at && ` ${copy.lastUpdated} ${formatDate(notes.fetched_at * 1000)}`}
     </p>}
     {filters.cadence === "quarter" && notes?.quarterly_note && <p className="notice">{notes.quarterly_note}</p>}
     {filters.cadence === "quarter" && notes?.quarterly_stale && <p className="notice">{copy.usingCachedQuarterlyDataFromYahoo}</p>}
