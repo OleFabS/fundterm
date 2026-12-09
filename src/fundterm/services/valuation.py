@@ -15,7 +15,7 @@ from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecError
 from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS, Concept
 from fundterm.providers.sec.filings import archive_dir
-from fundterm.providers.sec.instances import merge_instance
+from fundterm.providers.sec.instances import COVER_SHARES, merge_instance
 from fundterm.providers.sec.normalize import normalize
 from fundterm.services.foreign_quarters import date_quarter_rows, yahoo_quarter_rows
 from fundterm.services.market import PRICE_TTL
@@ -150,7 +150,7 @@ class FiledFundamentals:
         relevant = {
             "us-gaap": {tag for concept in FUNDAMENTAL_CONCEPTS for tag in concept.gaap},
             "ifrs-full": {tag for concept in FUNDAMENTAL_CONCEPTS for tag in concept.ifrs},
-            "dei": {"EntityCommonStockSharesOutstanding"},
+            "dei": {COVER_SHARES},
         }
         self.facts: dict[str, dict] = {}
         self.dates: list[str] = []
@@ -186,21 +186,37 @@ class FiledFundamentals:
         rows = normalize(
             {"facts": facts}, self.fiscal_year_end, include_ytd=True, concepts=FUNDAMENTAL_CONCEPTS
         )
-        tag = "EntityCommonStockSharesOutstanding"
-        rows.extend(
-            {
-                "metric": "shares_outstanding",
-                "period": "instant",
+        covers: dict[tuple[str, str, str | None], dict[str | None, Fact]] = {}
+        for fact in facts["dei"].get(COVER_SHARES, {}).get("units", {}).get("shares", []):
+            key = (fact["end"], fact["filed"], fact.get("accn"))
+            member = fact.get("stock_class")
+            covers.setdefault(key, {})[member] = {
+                "value": fact["val"],
                 "unit": "shares",
                 "end": fact["end"],
                 "filed": fact["filed"],
-                "value": fact["val"],
                 "source": "SEC",
-                "tag": tag,
-                "accessions": [fact.get("accn")],
+                "tag": COVER_SHARES,
+                "accessions": [fact["accn"]] if fact.get("accn") else [],
+                **({"stock_class": member} if member else {}),
             }
-            for fact in facts["dei"].get(tag, {}).get("units", {}).get("shares", [])
-        )
+        for cover in covers.values():
+            total = cover.get(None)
+            if total is None:
+                parts = list(cover.values())
+                total = {
+                    **parts[0],
+                    **derived(
+                        sum(fact["value"] for fact in parts),
+                        parts,
+                        "Sum of reported common stock classes",
+                        "shares",
+                    ),
+                    "end": parts[0]["end"],
+                    "filed": parts[0]["filed"],
+                    "tag": COVER_SHARES,
+                }
+            rows.append({**total, "metric": "shares_outstanding", "period": "instant"})
         return rows
 
     def snapshot(self, day: str) -> Inputs:
@@ -560,8 +576,21 @@ class Valuation:
         values["share_price"] = converted
         if eps := values.get("eps_diluted"):
             values["eps_diluted"] = self._reported_basis(eps, close["end"])
-        if shares := values.get("shares_outstanding"):
+        shares = values.get("shares_outstanding")
+        if shares is None and (weighted := values.get("diluted_shares")):
+            shares = {
+                **derived(
+                    weighted["value"],
+                    [weighted],
+                    "Weighted-average diluted shares used when shares outstanding are unavailable",
+                    "shares",
+                ),
+                "end": weighted.get("end"),
+                "filed": weighted.get("filed"),
+            }
+        if shares is not None:
             shares = self._reported_basis(shares, close["end"], shares=True)
+            values["shares_outstanding"] = shares
             values["market_cap"] = derived(
                 values["share_price"]["value"] * shares["value"],
                 [values["share_price"], shares],
@@ -678,18 +707,42 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         and filing.get("reportDate", "") >= str(service.today().year - 12)
     ]
 
+    cover_accessions = {
+        row.get("accn")
+        for row in raw.get("facts", {})
+        .get("dei", {})
+        .get(COVER_SHARES, {})
+        .get("units", {})
+        .get("shares", [])
+    }
+    covers = [
+        filing
+        for filing in company["filings"]
+        if filing["form"] in {"10-K", "10-Q", "20-F", "40-F"}
+        and filing.get("isXBRL")
+        and filing.get("reportDate", "") >= str(service.today().year - 11)
+        and filing["accessionNumber"] not in cover_accessions
+        and filing not in missing
+    ]
+
+    async def cover(filing: dict) -> dict:
+        instance = await recover(filing)
+        shares = instance.get("dei", {}).get(COVER_SHARES)
+        return {"dei": {COVER_SHARES: shares}} if shares else {}
+
     async def quarters() -> list[Fact]:
         return await yahoo_quarter_rows(service, company) if company["foreign_issuer"] else []
 
-    quotes, security, recovered, yahoo = await asyncio.gather(
+    quotes, security, recovered, recovered_covers, yahoo = await asyncio.gather(
         load_market(service, ticker, "valuation_market"),
         security_history(service, company),
         asyncio.gather(*(recover(filing) for filing in missing)),
+        asyncio.gather(*(cover(filing) for filing in covers)),
         quarters(),
     )
-    if any(recovered):
+    if any(recovered) or any(recovered_covers):
         raw = deepcopy(raw)
-        for instance in recovered:
+        for instance in (*recovered, *recovered_covers):
             merge_instance(raw, instance)
     fundamentals = await asyncio.to_thread(
         FiledFundamentals,

@@ -7,6 +7,8 @@ from xml.etree import ElementTree as ET
 from fundterm.providers.sec.normalize import PERIODIC_FORMS
 
 XBRL = "{http://www.xbrl.org/2003/instance}"
+EXPLICIT_MEMBER = "{http://xbrl.org/2006/xbrldi}explicitMember"
+COVER_SHARES = "EntityCommonStockSharesOutstanding"
 
 
 def missing_filings(payload: dict, filings: list[dict]) -> list[dict]:
@@ -91,12 +93,22 @@ def parse_instance(xml: str, filing: dict) -> dict:
     root = ET.fromstring(xml)
     contexts = {}
     for context in root.findall(XBRL + "context"):
-        if any(
+        dimensioned = any(
             len(node) or (node.text or "").strip()
             for name in ("segment", "scenario")
             for node in context.iter(XBRL + name)
-        ):
-            continue
+        )
+        members = list(context.iter(EXPLICIT_MEMBER))
+        stock_class = None
+        if dimensioned:
+            if len(members) != 1 or members[0].get("dimension", "").split(":")[-1] not in {
+                "StatementClassOfStockAxis",
+                "ClassesOfShareCapitalAxis",
+            }:
+                continue
+            stock_class = members[0].text
+            if not stock_class:
+                continue
         end = context.findtext(f"{XBRL}period/{XBRL}endDate") or context.findtext(
             f"{XBRL}period/{XBRL}instant"
         )
@@ -104,6 +116,7 @@ def parse_instance(xml: str, filing: dict) -> dict:
             contexts[context.get("id")] = {
                 "start": context.findtext(f"{XBRL}period/{XBRL}startDate"),
                 "end": end,
+                **({"stock_class": stock_class} if stock_class else {}),
             }
     units = {unit.get("id"): unit_name(unit) for unit in root.findall(XBRL + "unit")}
     result: dict = {}
@@ -113,6 +126,8 @@ def parse_instance(xml: str, filing: dict) -> dict:
         context_period = contexts.get(node.get("contextRef"))
         unit = units.get(node.get("unitRef"))
         if not ns or not context_period or not unit or node.text is None:
+            continue
+        if context_period.get("stock_class") and (ns, tag) != ("dei", COVER_SHARES):
             continue
         # The extracted instance already contains scaled values.
         value: int | float
@@ -149,7 +164,9 @@ def merge_instance(payload: dict, instance: dict) -> None:
             for unit, incoming in concept["units"].items():
                 by_period: dict[tuple, dict] = {}
                 for fact in (*units.get(unit, []), *incoming):
-                    key = (fact.get("start"), fact["end"])
+                    key: tuple = (fact.get("start"), fact["end"])
+                    if (ns, tag) == ("dei", COVER_SHARES):
+                        key += (fact.get("accn"), fact.get("stock_class"))
                     existing = by_period.get(key)
                     if existing is None or fact["filed"] > existing["filed"]:
                         by_period[key] = fact

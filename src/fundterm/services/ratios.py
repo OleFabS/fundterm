@@ -343,7 +343,7 @@ def calculate(ratio: Ratio, inputs: Inputs, bank: bool = False) -> dict[str, Any
     if bank and not ratio.bank:
         reason = BANK_REASON
     elif missing := next((key for key in ratio.inputs if key not in inputs), None):
-        reason = f"Fehlender Eingangswert: {input_name(missing)}"
+        reason = f"Missing input: {input_name(missing)}"
     else:
         try:
             value = ratio.compute(*(fact["value"] for fact in used))

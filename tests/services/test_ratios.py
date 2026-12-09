@@ -134,3 +134,12 @@ def test_quarter_uses_ltm_for_turnover_and_propagates_derived_q4():
     assert calculate(margin, periods.inputs("quarter", end))["value"] == 40
     assert calculate(margin, {}, bank=True)["reason"] == "Not applicable to banks"
     assert calculate(margin, {})["value"] is None
+
+
+def test_missing_cost_input_has_english_label():
+    from fundterm.services.ratios import input_name
+
+    assert input_name("cost_of_revenue_run") == "Cost of Revenues"
+    assert calculate(next(r for r in CATALOG if r.key == "gross_margin"), {})["reason"] == (
+        "Missing input: Gross Profit"
+    )

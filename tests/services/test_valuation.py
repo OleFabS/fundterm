@@ -238,3 +238,65 @@ def test_same_currency_ordinary_listing_omits_unit_conversion_and_reports_basis(
     assert cell["basis_end"] == "2024-03-31"
     assert cell["inputs"][0]["source"] == "Yahoo"
     assert not cell["inputs"][0].get("components")
+
+
+def test_dimensioned_share_classes_are_summed_by_filing():
+    from fundterm.providers.sec.instances import merge_instance, parse_instance
+
+    raw = fixture()
+    xml = """<xbrl xmlns="http://www.xbrl.org/2003/instance"
+        xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+        xmlns:dei="http://xbrl.sec.gov/dei/2024">
+      <context id="A"><entity><segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis"
+          >co:ClassA</xbrldi:explicitMember></segment></entity>
+        <period><instant>2024-04-04</instant></period></context>
+      <context id="B"><entity><segment>
+        <xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis"
+          >co:ClassB</xbrldi:explicitMember></segment></entity>
+        <period><instant>2024-04-04</instant></period></context>
+      <unit id="shares"><measure>shares</measure></unit>
+      <dei:EntityCommonStockSharesOutstanding contextRef="A" unitRef="shares"
+        >7</dei:EntityCommonStockSharesOutstanding>
+      <dei:EntityCommonStockSharesOutstanding contextRef="B" unitRef="shares"
+        >3</dei:EntityCommonStockSharesOutstanding>
+    </xbrl>"""
+    merge_instance(
+        raw,
+        parse_instance(
+            xml,
+            {
+                "accessionNumber": "1",
+                "form": "10-Q",
+                "filingDate": "2024-04-15",
+            },
+        ),
+    )
+    val = Valuation(FiledFundamentals(raw, "1231"), market("2024-04-14", "2024-04-15"), {})
+    assert val.inputs("2024-04-14")[0]["market_cap"]["value"] == 240
+    shares = val.inputs("2024-04-15")[0]["shares_outstanding"]
+    assert shares["value"] == 10
+    assert [fact["value"] for fact in shares["components"]] == [7, 3]
+    assert val.inputs("2024-04-15")[0]["market_cap"]["value"] == 300
+
+
+def test_market_cap_falls_back_to_weighted_diluted_shares():
+    raw = fixture()
+    del raw["facts"]["us-gaap"]["CommonStockSharesOutstanding"]
+    raw["facts"]["us-gaap"]["WeightedAverageNumberOfDilutedSharesOutstanding"] = {
+        "units": {
+            "shares": [
+                {
+                    "start": "2023-01-01",
+                    "end": "2023-12-31",
+                    "filed": "2024-02-01",
+                    "form": "10-K",
+                    "val": 9,
+                }
+            ]
+        },
+    }
+    val = Valuation(FiledFundamentals(raw, "1231"), market("2024-04-14"), {})
+    values, _ = val.inputs("2024-04-14")
+    assert values["market_cap"]["value"] == 270
+    assert values["shares_outstanding"]["derived"]
