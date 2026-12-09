@@ -305,7 +305,10 @@ def build_catalog(
                     observation=item.get("observation", False),
                     daily=item["key"] in VALUATIONS,
                 )
-                for value in item.get("cells") or []:
+                values = [("period", value) for value in item.get("cells") or []]
+                if item.get("current"):
+                    values.append(("current", item["current"]))
+                for kind, value in values:
                     with _optional_values(warnings, text.RATIOS):
                         inputs = value.get("inputs", [])
                         sources = dict.fromkeys(
@@ -316,19 +319,19 @@ def build_catalog(
                                 acc for part in inputs for acc in part.get("accessions", []) if acc
                             )
                         )
-                        _add(
-                            row,
-                            cadence,
+                        converted = point(
                             value,
-                            point(
-                                value,
-                                source=" + ".join(sources),
-                                inputs=inputs,
-                                basis_start=value.get("basis_start"),
-                                basis_end=value.get("basis_end"),
-                                accessions=accessions,
-                            ),
+                            source=" + ".join(sources),
+                            inputs=inputs,
+                            basis_start=value.get("basis_start"),
+                            basis_end=value.get("basis_end"),
+                            convention=value.get("convention"),
+                            accessions=accessions,
                         )
+                        if kind == "current":
+                            row["current"] = {**converted, "conversions": {}}
+                        else:
+                            _add(row, cadence, value, converted)
 
     for row in catalog.values():
         row["points"] = {

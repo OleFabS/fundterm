@@ -337,7 +337,8 @@ def test_ratios_endpoints_include_groups_provenance_and_daily_closes(fixture_cli
     rows = {row["key"]: row for row in data["rows"]}
     assert rows["gross_margin"]["cells"][0]["value"] == 40
     assert rows["gross_margin"]["cells"][0]["inputs"][0]["source"] == "SEC"
-    assert rows["pe"]["cells"][0]["value"] is None
+    assert rows["pe"]["cells"][0]["value"] == 10
+    assert data["ltm"] == data["current"]
     assert data["current"]["pe"]["value"] == 10
     assert data["current"]["forward_pe"]["inputs"][1]["components"][0]["analysts"] == 2
 

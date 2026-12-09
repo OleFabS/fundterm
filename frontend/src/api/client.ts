@@ -90,6 +90,7 @@ export type ChartPoint = ChartValue & {
   inputs?: RatioInput[];
   basis_start?: string | null;
   basis_end?: string | null;
+  convention?: string | null;
   axis?: string;
   member?: string;
   fixed_axis?: string;
@@ -109,6 +110,7 @@ export type ChartSeries = {
   order?: number | null;
   parent?: string | null;
   observation?: boolean;
+  current?: ChartPoint;
   daily?: boolean;
   points: Record<RatioCadence, ChartPoint[]>;
 };
@@ -141,7 +143,7 @@ export type RatioInput = {
   availability?: string;
   components?: RatioInput[];
 };
-export type RatioPoint = { end: string; basis_start?: string | null; basis_end?: string | null; value: number | null; reason: string | null; derived: boolean };
+export type RatioPoint = { end: string; convention?: string; basis_start?: string | null; basis_end?: string | null; value: number | null; reason: string | null; derived: boolean };
 export type RatioCellData = RatioPoint & { inputs: RatioInput[] };
 export type RatioDefinition = { key: string; name: string; group: string; unit: string; formula: string };
 export type RatioOverviewData = { rows: RatioDefinition[]; current: Record<string, RatioCellData> };

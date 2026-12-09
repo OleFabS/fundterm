@@ -36,7 +36,7 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
     [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
     info.derived && copy.derived, point?.status ? STATUS_LABEL[point.status] ?? point.status : info.confirmed === false && copy.unconfirmed,
     info.reason, basis && `${copy.periodBasis} ${basis}`,
-    point?.estimated_end && copy.periodEndEstimated, point?.derivation?.formula, formula,
+    point?.estimated_end && copy.periodEndEstimated, point?.derivation?.formula, point?.convention, formula,
     ...(point?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
   return <details className="provenance">

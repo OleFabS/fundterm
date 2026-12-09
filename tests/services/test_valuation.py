@@ -300,3 +300,19 @@ def test_market_cap_falls_back_to_weighted_diluted_shares():
     values, _ = val.inputs("2024-04-14")
     assert values["market_cap"]["value"] == 270
     assert values["shares_outstanding"]["derived"]
+
+
+def test_period_valuation_uses_fiscal_eps_and_daily_keeps_the_filing_cutoff():
+    from fundterm.services.company_ratios import ratio_rows, reporting_periods
+
+    raw = fixture()
+    filing(raw, "2022-01-01", "2022-12-31", "2023-02-01", eps=2)
+    day = "2023-12-31"
+    val = Valuation(FiledFundamentals(raw, "1231"), market(day), {})
+    periods = reporting_periods(val, "2024-06-01")
+    rows = {row["key"]: row for row in ratio_rows(periods, val, "annual", [day])}
+    pe = rows["pe"]["cells"][0]
+    assert pe["value"] == 10
+    assert pe["basis_end"] == day
+    assert "fiscal period" in pe["convention"]
+    assert val.series("pe", day)[0]["value"] == 15

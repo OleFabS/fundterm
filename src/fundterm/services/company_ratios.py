@@ -86,7 +86,7 @@ def ratio_rows(
         if period_inputs is not None
         else {day: periods.inputs(cadence, day) for day in columns}
     )
-    quotes = {day: valuation.inputs(day) for day in columns}
+    quotes = {day: valuation.period_inputs(day, inputs[day]) for day in columns}
     rows = []
     for ratio in CATALOG:
         unit = periods.currency if ratio.unit == text.CURRENCY else ratio.unit
@@ -103,7 +103,15 @@ def ratio_rows(
         rows.append(
             {
                 **definition(ratio),
-                "cells": [valuation.cell(ratio.key, day, prepared=quotes[day]) for day in columns],
+                "cells": [
+                    valuation.cell(
+                        ratio.key,
+                        day,
+                        prepared=quotes[day],
+                        convention="Period-end close with financials from that fiscal period.",
+                    )
+                    for day in columns
+                ],
             }
         )
     return rows
@@ -111,8 +119,17 @@ def ratio_rows(
 
 def latest_cells(valuation: Valuation, snapshots: list[dict], today: str) -> dict:
     snapshot = snapshots[-1] if snapshots else {"date": today, "source": "Yahoo"}
-    cells = {ratio.key: valuation.cell(ratio.key, today) for ratio in VALUATION_CATALOG}
-    cells.update(forward_cells(valuation, snapshot))
+    prepared = valuation.inputs(today)
+    cells = {
+        ratio.key: valuation.cell(
+            ratio.key,
+            today,
+            prepared=prepared,
+            convention="Latest available close and latest reported trailing financials.",
+        )
+        for ratio in VALUATION_CATALOG
+    }
+    cells.update(forward_cells(valuation, snapshot, quote_day=today))
     return cells
 
 
@@ -145,6 +162,7 @@ async def company_ratios(
         "columns": columns,
         "rows": [*rows, *({**definition(ratio), "cells": []} for ratio in FORWARD_CATALOG)],
         "current": current,
+        "ltm": current,
         "forward": history,
         "stale": company["stale"],
     }
@@ -158,7 +176,10 @@ async def daily_ratios(service: CompanyService, ticker: str, key: str, start: da
     def series() -> list[dict]:
         return [
             {
-                **{name: cell[name] for name in ("end", "value", "derived", "reason", "basis_end")},
+                **{
+                    name: cell[name]
+                    for name in ("end", "value", "derived", "reason", "basis_end", "convention")
+                },
                 "source": " + ".join(
                     dict.fromkeys(part["source"] for part in cell["inputs"] if part.get("source"))
                 ),
@@ -179,6 +200,7 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
 
     def build() -> tuple[dict, dict]:
         forward = forward_series(valuation, snapshots)
+        current = latest_cells(valuation, snapshots, today)
         cadences: tuple[Cadence, ...] = ("annual", "quarter", "ltm")
         columns = {cadence: period_columns(periods, cadence, today) for cadence in cadences}
         inputs = {
@@ -218,6 +240,10 @@ async def chart_ratio_rows(service: CompanyService, company: dict) -> tuple[dict
         current, _ = valuation.inputs(today)
         if (eps := current.get("eps_diluted")) and (end := eps.get("end")):
             basis["ltm"].setdefault(end, {})["eps_diluted"] = eps
+        for items in rows.values():
+            for row in items:
+                if row["key"] in current:
+                    row["current"] = current[row["key"]]
         return rows, basis
 
     return await asyncio.to_thread(build)

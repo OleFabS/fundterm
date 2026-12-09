@@ -236,15 +236,20 @@ class FiledFundamentals:
                 if kind == "instant" and periods.at(kind, end).keys() - {"shares_outstanding"}
             ]
             balance = periods.at("instant", max(balances, default=""))
-            shares = [
-                row for row in rows if row["metric"] == "shares_outstanding" and row["end"] <= filed
-            ]
-            outstanding = max(shares, key=lambda row: (row["end"], row["filed"]), default=None)
+            outstanding = self.outstanding(rows, filed)
             values = enrich({**flows, **balance})
             if outstanding is not None:
                 values["shares_outstanding"] = outstanding
             self._snapshots[filed] = values
         return self._snapshots[filed]
+
+    @staticmethod
+    def outstanding(rows: list[Fact], day: str) -> Fact | None:
+        return max(
+            (row for row in rows if row["metric"] == "shares_outstanding" and row["end"] <= day),
+            key=lambda row: (row["end"], row["filed"]),
+            default=None,
+        )
 
 
 @dataclass(frozen=True)
@@ -504,7 +509,9 @@ class Valuation:
             }
         return values
 
-    def _reported_basis(self, fact: Fact, quote_day: str, *, shares: bool = False) -> Fact:
+    def _reported_basis(
+        self, fact: Fact, quote_day: str, *, shares: bool = False, fiscal_period: bool = False
+    ) -> Fact:
         raw = (
             self._listed_eps.get(fact.get("end")) if fact.get("share_basis") == "ordinary" else None
         )
@@ -531,7 +538,7 @@ class Valuation:
             if len(terms) == 3:
                 terms[-1] *= -1
             return derived(sum(terms), components, fact["formula"])
-        filed = fact.get("filed")
+        filed = fact.get("end") if fiscal_period else fact.get("filed")
         if not filed:
             return fact
         factor = prod(
@@ -554,12 +561,26 @@ class Valuation:
             "end": fact.get("end"),
         }
 
-    def inputs(self, day: str) -> tuple[Inputs, str | None]:
-        values = {**self._fundamentals_at(day), **self.quote(day)}
+    def period_inputs(self, day: str, values: Inputs) -> tuple[Inputs, str | None]:
+        # Period columns use the reporting period, including filings published after its close.
+        if "shares_outstanding" not in values:
+            shares = FiledFundamentals.outstanding(self.fundamentals.rows, day)
+            if shares is not None:
+                values = {**values, "shares_outstanding": shares}
+        return self.inputs(day, fundamentals=values, fiscal_period=True)
+
+    def inputs(
+        self, day: str, *, fundamentals: Inputs | None = None, fiscal_period: bool = False
+    ) -> tuple[Inputs, str | None]:
+        if fundamentals is None:
+            fundamentals = self._fundamentals_at(day)
+        values = {**fundamentals, **self.quote(day)}
         close = values.get("trading_close")
         if close is None:
             return values, text.HISTORICAL_CLOSING_PRICE_UNAVAILABLE
         security = next((item for item in reversed(self.security) if item.filed <= day), None)
+        if fiscal_period and self.foreign and security is None:
+            security = next(iter(self.security), None)
         if self.foreign and security is None:
             return values, text.ADR_RATIO_UNAVAILABLE
         reporting_currency = (values.get("revenue") or values.get("equity") or {}).get(
@@ -575,7 +596,9 @@ class Valuation:
             return values, text.EXCHANGE_RATE_UNAVAILABLE.format(currency, reporting_currency)
         values["share_price"] = converted
         if eps := values.get("eps_diluted"):
-            values["eps_diluted"] = self._reported_basis(eps, close["end"])
+            values["eps_diluted"] = self._reported_basis(
+                eps, close["end"], fiscal_period=fiscal_period
+            )
         shares = values.get("shares_outstanding")
         if shares is None and (weighted := values.get("diluted_shares")):
             shares = {
@@ -589,7 +612,9 @@ class Valuation:
                 "filed": weighted.get("filed"),
             }
         if shares is not None:
-            shares = self._reported_basis(shares, close["end"], shares=True)
+            shares = self._reported_basis(
+                shares, close["end"], shares=True, fiscal_period=fiscal_period
+            )
             values["shares_outstanding"] = shares
             values["market_cap"] = derived(
                 values["share_price"]["value"] * shares["value"],
@@ -612,6 +637,7 @@ class Valuation:
         day: str,
         *,
         prepared: tuple[Inputs, str | None] | None = None,
+        convention: str = "Daily close and the latest financials publicly filed on that date.",
     ) -> dict:
         values, issue = prepared if prepared is not None else self.inputs(day)
         ratio = VALUATIONS[key]
@@ -627,7 +653,12 @@ class Valuation:
             "fcf_yield": "fcf",
             "dividend_yield": "dividends_per_quote",
         }[key]
-        return {"end": day, "basis_end": values.get(basis_input, {}).get("end"), **result}
+        return {
+            "end": day,
+            "basis_end": values.get(basis_input, {}).get("end"),
+            "convention": convention,
+            **result,
+        }
 
     def series(self, key: str, start: str = "") -> list[dict]:
         return [

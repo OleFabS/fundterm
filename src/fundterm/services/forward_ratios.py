@@ -93,8 +93,10 @@ def weighted(estimates: list[Fact], snapshot: dict) -> Fact | None:
     )
 
 
-def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
-    day = snapshot["date"]
+def forward_cells(
+    valuation: Valuation, snapshot: dict, *, quote_day: str | None = None
+) -> dict[str, dict]:
+    day = quote_day or snapshot["date"]
     values, reason = valuation.inputs(day)
     eps = weighted(snapshot.get("eps", []), snapshot)
     shares_price = values.get("share_price")
@@ -103,7 +105,7 @@ def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
         values["forward_eps"] = eps
         price = close if eps["unit"] == close["unit"] else shares_price
         if price and price["unit"] == eps["unit"]:
-            basis = snapshot.get("basis_date", day)
+            basis = snapshot.get("basis_date", snapshot["date"])
             split = prod(
                 item["value"] for item in valuation.market.get("splits", []) if item["time"] > basis
             )

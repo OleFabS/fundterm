@@ -471,6 +471,7 @@ _SEGMENT_LABELS = {
 }
 
 _CACHED_TEXT = {
+    "Cost Revenues": COST_OF_REVENUES,
     ("Quartalswerte aus Yahoo bzw. 6-K folgen in einem späteren Meilenstein."): NO_QUARTERLY_DATA,
     "Keine auswertbaren XBRL-Finanzdaten bei der SEC.": NO_USABLE_XBRL_FINANCIAL_DATA_FROM_THE_SEC,
     "Konzernumsatz − übrige Member": CONSOLIDATED_REVENUE_MINUS_OTHER_MEMBERS,
@@ -604,7 +605,7 @@ _CACHED_STATEMENT_FORMULAS = dict(
     )
 )
 _CACHED_FORMULA_PREFIXES = {"GJ ": "FY ", "Stichtagswert ": "Value at "}
-_DISPLAY_FIELDS = {"formula", "hint", "quarterly_note", "warning"}
+_DISPLAY_FIELDS = {"formula", "hint", "name", "quarterly_note", "warning"}
 
 
 def segment_label(label: str) -> str:

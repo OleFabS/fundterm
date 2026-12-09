@@ -114,8 +114,10 @@ export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: 
   const section = sectionOf(row);
   return columns.map(column => {
     const quarter = `${column.end.slice(0, 4)}-Q${Math.ceil(Number(column.end.slice(5, 7)) / 3)}`;
-    const point = indexed.get(`${column.cadence}:${column.end}`) ??
-      (row.observation ? indexed.get(`${column.cadence}:${quarter}`) : undefined);
+    const point = column.id === "LTM" && (row.daily || row.observation)
+      ? row.current
+      : indexed.get(`${column.cadence}:${column.end}`) ??
+        (row.observation ? indexed.get(`${column.cadence}:${quarter}`) : undefined);
     const common = filters.common && row.kind === "financial";
     const conversion = common ? point?.conversions[section === "balance" ? "asset_share" : "margin"] : undefined;
     const { unit, scale } = financialUnit(row, filters);

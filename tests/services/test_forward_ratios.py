@@ -102,3 +102,19 @@ def test_rebased_yahoo_trend_uses_rebased_close_and_keeps_fiscal_years():
         == 10
     )
     assert forward_cells(source, {**data, "date": "2023-10-01"})["forward_pe"]["value"] is None
+
+
+def test_latest_snapshot_peg_uses_current_quote_and_both_fiscal_eps_estimates():
+    from fundterm.services.company_ratios import latest_cells
+
+    data = snapshot()
+    data["eps"] = [estimate(5, "USD", "2024-12-31"), estimate(5.8, "USD", "2025-12-31")]
+    source = valuation(["2024-09-30", "2024-10-01"])
+    source.prices.rows["2024-10-01"] = 112
+    current = latest_cells(source, [data], "2024-10-01")
+    assert current["forward_pe"]["value"] == pytest.approx(20)
+    assert current["peg"]["value"] == pytest.approx(1.25)
+    growth = next(
+        item for item in current["peg"]["inputs"] if item["key"] == "eps_growth_consensus"
+    )
+    assert [part["value"] for part in growth["components"]] == [5, 5.8]
