@@ -609,7 +609,7 @@ def test_incomplete_breakdown_warning_names_affected_periods():
         "1231",
     )[0]
     assert block["warning"] == (
-        "Die Firma berichtet für Q2 2026 und Q3 2026 keine vollständige Aufteilung."
+        "The company does not report a complete breakdown for Q2 2026 and Q3 2026."
     )
 
 

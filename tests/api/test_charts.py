@@ -56,7 +56,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
             "quarter": [
                 {
                     "key": "pe",
-                    "name": "KGV",
+                    "name": "P/E",
                     "unit": "×",
                     "cells": [
                         {"end": end, "value": 12, "inputs": [{"source": "Yahoo"}]},
@@ -91,14 +91,14 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     assert payload["fiscal_year_end"] == "0126"
     rows = {row["name"]: row for row in payload["series"]}
     assert {row["kind"] for row in rows.values()} == {"financial", "segment", "kpi", "ratio"}
-    revenue = rows["Umsatz"]["points"]["quarter"][0]
+    revenue = rows["Total Revenues"]["points"]["quarter"][0]
     assert revenue["calendar_quarter"] == "2025-Q1"
     assert revenue["derived"] and revenue["source"] == "SEC"
     assert rows["Bookings"]["points"]["quarter"] == []
     trips = rows["Trips"]["points"]["quarter"][0]
     assert trips["confirmed"] is False
     assert trips["document"] == "filing.htm"
-    assert rows["KGV"]["points"]["quarter"][0]["source"] == "Yahoo"
+    assert rows["P/E"]["points"]["quarter"][0]["source"] == "Yahoo"
 
     async def segment_outage(*args):
         raise SecError("Test-Ausfall", 503)
@@ -107,7 +107,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     with TestClient(app, base_url="http://localhost") as client:
         partial = client.get("/api/company/NVDA/chart-series")
     assert partial.status_code == 200
-    assert partial.json()["warnings"] == ["Segmente vorübergehend nicht verfügbar."]
+    assert partial.json()["warnings"] == ["Segments temporarily unavailable."]
     assert {row["kind"] for row in partial.json()["series"]} == {"financial", "kpi", "ratio"}
 
     async def unavailable(*args):
@@ -119,7 +119,7 @@ def test_chart_catalog_uses_all_existing_sources(tmp_path, monkeypatch):
     with TestClient(app, base_url="http://localhost") as client:
         partial = client.get("/api/company/NVDA/chart-series")
     assert partial.status_code == 200
-    assert {row["name"] for row in partial.json()["series"]} == {"Umsatz", "Bookings"}
+    assert {row["name"] for row in partial.json()["series"]} == {"Total Revenues", "Bookings"}
     assert len(partial.json()["warnings"]) == 3
     assert "internal detail" not in partial.text
 

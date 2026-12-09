@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import date
 from math import isfinite
 
+from fundterm import text
 from fundterm.services.ratios import NotApplicable, growth, percentage, quotient
 
 
@@ -27,14 +28,14 @@ def _conversion(
     value = None
     reason = None
     if point["value"] is None:
-        reason = point["reason"] or "Kein Wert für diese Periode"
+        reason = point["reason"] or text.NO_VALUE_FOR_THIS_PERIOD
     elif other.get("value") is None:
         reason = missing
     else:
         try:
             value = operation(point["value"], other["value"])
             if not isfinite(value):
-                raise NotApplicable("Ergebnis ist nicht endlich")
+                raise NotApplicable(text.RESULT_IS_NOT_FINITE)
         except NotApplicable as error:
             reason, value = str(error), None
     return {
@@ -76,8 +77,8 @@ def add_conversions(series: list[dict], basis: dict) -> list[str]:
         except Exception:
             failed = True
         if failed:
-            label = row.get("name") or row.get("metric") or "Unbenannte Reihe"
-            warnings.append(f"Umrechnungen für {label} teilweise nicht verfügbar.")
+            label = row.get("name") or row.get("metric") or text.UNNAMED_SERIES
+            warnings.append(text.SERIES_CONVERSION_UNAVAILABLE.format(label))
     return warnings
 
 
@@ -102,7 +103,7 @@ def _convert_series(row: dict, basis: dict, denominators_by_metric: dict) -> boo
                 "derived": False,
                 "confirmed": None,
                 "source": "",
-                "reason": "Umrechnung vorübergehend nicht verfügbar.",
+                "reason": text.CONVERSION_TEMPORARILY_UNAVAILABLE,
                 "accessions": [],
             }
 
@@ -140,14 +141,14 @@ def _convert_series(row: dict, basis: dict, denominators_by_metric: dict) -> boo
                         values.get(_prior(days, day_date) or date.min),
                         "%",
                         growth,
-                        "Kein Vorjahreswert",
+                        text.PRIOR_YEAR_VALUE_UNAVAILABLE,
                     ),
                     "quarter_growth": convert(
                         quarter_current,
                         quarter_prior,
                         "%",
                         growth,
-                        "Kein Vorquartalswert",
+                        text.PRIOR_QUARTER_VALUE_UNAVAILABLE,
                     ),
                     "asset_share": convert(
                         point,
@@ -156,25 +157,25 @@ def _convert_series(row: dict, basis: dict, denominators_by_metric: dict) -> boo
                         else None,
                         "%",
                         percentage,
-                        "Keine Bilanzsumme derselben Periode in dieser Währung",
+                        text.TOTAL_ASSETS_UNAVAILABLE_FOR_THE_SAME_PERIOD_AND_CURRENCY,
                     ),
                     "margin": convert(
                         point,
                         sales if currency else None,
                         "%",
                         percentage,
-                        "Kein Umsatz derselben Periode in dieser Währung"
+                        text.REVENUE_UNAVAILABLE_FOR_THE_SAME_PERIOD_AND_CURRENCY
                         if currency
-                        else "Marge erfordert einen Geldbetrag",
+                        else text.MARGIN_REQUIRES_A_MONETARY_VALUE,
                     ),
                     "per_share": convert(
                         point,
                         shares if currency else None,
                         f"{unit}/shares",
                         quotient,
-                        "Keine verwässerte Aktienanzahl derselben Periode"
+                        text.DILUTED_SHARE_COUNT_UNAVAILABLE_FOR_THE_SAME_PERIOD
                         if currency
-                        else "Umrechnung je Aktie erfordert einen Geldbetrag",
+                        else text.PER_SHARE_CONVERSION_REQUIRES_A_MONETARY_VALUE,
                     ),
                 }
             except Exception:

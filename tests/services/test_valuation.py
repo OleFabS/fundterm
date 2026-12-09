@@ -96,8 +96,8 @@ def test_negative_earnings_and_bank_ev_are_unavailable():
     source = FiledFundamentals(raw, "1231")
     val = Valuation(source, market("2024-04-14"), {}, bank=True)
     assert val.cell("pe", "2024-04-14")["value"] is None
-    assert val.cell("pe", "2024-04-14")["reason"] == "negativer Gewinn"
-    assert val.cell("ev_ebitda", "2024-04-14")["reason"] == "für Banken nicht anwendbar"
+    assert val.cell("pe", "2024-04-14")["reason"] == "Negative earnings"
+    assert val.cell("ev_ebitda", "2024-04-14")["reason"] == "Not applicable to banks"
 
 
 def test_foreign_multiples_use_ads_and_fx_with_provenance():
@@ -111,7 +111,7 @@ def test_foreign_multiples_use_ads_and_fx_with_provenance():
     priced = next(item for item in cell["inputs"] if item["key"] == "share_price")
     assert [item["value"] for item in priced["components"]] == [30, 30, 5]
     assert Valuation(source, market(day), fx, foreign=True).cell("pe", day)["reason"] == (
-        "ADR-Verhältnis nicht belegt"
+        "ADR ratio unavailable"
     )
 
 

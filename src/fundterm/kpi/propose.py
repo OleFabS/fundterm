@@ -7,6 +7,7 @@ from xml.etree.ElementTree import ParseError
 
 from pydantic import BaseModel, Field
 
+from fundterm import text
 from fundterm.kpi.documents import (
     PERIODIC_FORMS,
     Unsupported,
@@ -288,9 +289,9 @@ async def propose(
 
     def with_exclusions(reason: str) -> str:
         if excluded:
-            reason += " Aus GAAP-Posten im Financials-Tab ableitbar: " + ", ".join(excluded) + "."
+            reason += text.AVAILABLE_FROM_GAAP_ITEMS_IN_FINANCIALS + ", ".join(excluded) + "."
         if xbrl_excluded:
-            reason += " Aus XBRL verfügbar: " + ", ".join(dict.fromkeys(xbrl_excluded)) + "."
+            reason += text.AVAILABLE_FROM_XBRL + ", ".join(dict.fromkeys(xbrl_excluded)) + "."
         return reason
 
     def fallback(reason: str) -> ProposalResult:
@@ -315,13 +316,13 @@ async def propose(
                 return fallback(source.reason)
             document = await fetch_document(sec, source)
         except SecError as error:
-            return fallback(f"SEC-Dokument nicht verfügbar ({error})")
+            return fallback(text.SEC_DOCUMENT_UNAVAILABLE.format(error))
         if filing.base_form == "6-K" and classify_6k(document.text) == "not_results":
             continue
         if filing.base_form == "8-K" and MONTHLY_SALES.search(document.text[:500]):
             continue
         if not document.text.strip():
-            return fallback("Der Ergebnisbericht enthält keinen auswertbaren Text.")
+            return fallback(text.THE_EARNINGS_REPORT_CONTAINS_NO_USABLE_TEXT)
         try:
             answer = await provider.complete(
                 instructions=(
@@ -350,13 +351,9 @@ async def propose(
                 entries_by_name.setdefault(key, cleaned)
         entries = list(entries_by_name.values())
         if not entries:
-            return fallback("Das Sprachmodell hat keine operativen Kennzahlen vorgeschlagen.")
-        reason = with_exclusions(
-            f"Aus dem Ergebnisbericht ({filing.form}, {filing.filed}) ausgewählt."
-        )
+            return fallback(text.THE_MODEL_DID_NOT_SUGGEST_ANY_OPERATING_METRICS)
+        reason = with_exclusions(text.EARNINGS_REPORT_SELECTION.format(filing.form, filing.filed))
         if len(entries) > MAX_KPI_ENTRIES:
-            reason += (
-                f" Der Vorschlag wurde von {len(entries)} auf {MAX_KPI_ENTRIES} Kennzahlen gekürzt."
-            )
+            reason += text.KPI_PROPOSAL_TRUNCATED.format(len(entries), MAX_KPI_ENTRIES)
         return ProposalResult(entries=entries[:MAX_KPI_ENTRIES], source="model", reason=reason)
-    return fallback("Kein Ergebnisbericht gefunden.")
+    return fallback(text.NO_EARNINGS_REPORT_FOUND)

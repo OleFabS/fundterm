@@ -2,6 +2,8 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
+from fundterm import text
+
 
 class LlmError(RuntimeError):
     """A model call failed or returned a response that does not match the schema."""
@@ -30,6 +32,4 @@ def validate[Schema: BaseModel](schema: type[Schema], payload: Any, provider: st
     try:
         return schema.model_validate(payload)
     except Exception as error:
-        raise SchemaValidationError(
-            f"{provider} lieferte keine gültige Antwort im erwarteten Schema.", payload
-        ) from error
+        raise SchemaValidationError(text.MODEL_SCHEMA_MISMATCH.format(provider), payload) from error

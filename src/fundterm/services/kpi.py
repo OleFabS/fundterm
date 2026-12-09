@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 
+from fundterm import text
 from fundterm.db.repo import Repository
 from fundterm.kpi.documents import (
     Source,
@@ -237,7 +238,7 @@ class KpiService:
             spans = job_spans(document, filing.base_form)
             if not spans:
                 if periodic:
-                    job.errors.append(f"{filing.accession}: Kein auswertbarer Abschnitt gefunden.")
+                    job.errors.append(text.KPI_SECTION_UNAVAILABLE.format(filing.accession))
                 continue
             item = PlannedDocument(source, document, period, label, column, end, spans)
             if period in primary:
@@ -250,9 +251,9 @@ class KpiService:
                     fallback_ends[period] = end
         for period in job.periods:
             if period not in primary:
-                job.errors.append(f"Kein Ergebnisbericht für {period}.")
+                job.errors.append(text.EARNINGS_REPORT_UNAVAILABLE.format(period))
         if job.quarters and len(primary) < count:
-            job.errors.append(f"{len(primary)} von {count} Quartalen im Dokumentkopf erkannt.")
+            job.errors.append(text.KPI_HEADER_QUARTERS.format(len(primary), count))
         return primary, fallbacks
 
     async def _extract_period(
@@ -336,7 +337,7 @@ class KpiService:
                 )
                 continue
             if answer.value is None:
-                job.errors.append(f"{period} · {answer.name}: Das Modell nannte keinen Wert.")
+                job.errors.append(text.KPI_MODEL_VALUE_MISSING.format(period, answer.name))
                 await asyncio.to_thread(
                     self.repo.save_kpi,
                     job.cik,

@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, field_validator
 
+from fundterm import text
+
 
 class Identity(BaseModel):
     name: str
@@ -24,7 +26,7 @@ class Identity(BaseModel):
     @classmethod
     def valid_email(cls, value: str) -> str:
         if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", value):
-            raise ValueError("Bitte eine gültige E-Mail eingeben")
+            raise ValueError(text.ENTER_A_VALID_EMAIL_ADDRESS)
         return value
 
     @property
@@ -42,7 +44,7 @@ class LlmSettings(BaseModel):
     @classmethod
     def known_provider(cls, value: str | None) -> str | None:
         if value not in {None, "openai", "claude"}:
-            raise ValueError("Unbekannter LLM-Anbieter")
+            raise ValueError(text.UNKNOWN_LANGUAGE_MODEL_PROVIDER)
         return value
 
     @field_validator("base_url")
@@ -52,7 +54,7 @@ class LlmSettings(BaseModel):
             return None
         parsed = urlsplit(value.strip())
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ValueError("Ungültige Basis-URL")
+            raise ValueError(text.INVALID_BASE_URL)
         return value.strip()
 
     def public(self) -> dict:

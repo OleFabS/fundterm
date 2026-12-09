@@ -8,7 +8,7 @@ router = APIRouter(prefix="/api/settings")
 @router.get("")
 async def settings(request: Request) -> dict:
     identity = request.app.state.config.read()
-    return {"configured": identity is not None, **(identity.model_dump() if identity else {})}
+    return {"configured": identity is not None}
 
 
 @router.post("")

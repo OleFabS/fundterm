@@ -200,8 +200,8 @@ def _not_found(request):
     ("respond", "status", "text"),
     [
         (_server_error, 502, "HTTP 500"),
-        (_not_json, 502, "Ungültige JSON-Antwort"),
-        (_unreachable, 502, "nicht erreichbar"),
+        (_not_json, 502, "Invalid JSON response"),
+        (_unreachable, 502, "unreachable"),
         (_not_found, 404, "HTTP 404"),
     ],
     ids=["server-error", "invalid-json", "unreachable", "not-found"],

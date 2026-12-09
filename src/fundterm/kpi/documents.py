@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from fundterm import text
 from fundterm.kpi.text import (
     ORDINAL_QUARTER,
     ORDINAL_QUARTERS,
@@ -156,7 +157,7 @@ def choose_document(filing: Filing, documents: list[dict]) -> Source | Unsupport
             (document for document in candidates if document is not None), None
         )
         if chosen is None:
-            return Unsupported(filing.accession, "", "Kein Dokument im Filing-Index.")
+            return Unsupported(filing.accession, "", text.NO_DOCUMENT_IN_THE_FILING_INDEX)
     else:
         chosen = next(
             (
@@ -167,10 +168,10 @@ def choose_document(filing: Filing, documents: list[dict]) -> Source | Unsupport
             None,
         ) or (candidates[0] if candidates else None)
     if chosen is None:
-        return Unsupported(filing.accession, "", "Kein Dokument im Filing-Index.")
+        return Unsupported(filing.accession, "", text.NO_DOCUMENT_IN_THE_FILING_INDEX)
     url = chosen["url"]
     if url.lower().endswith(UNSUPPORTED_SUFFIXES):
-        return Unsupported(filing.accession, url, "PDF- oder Bilddokument wird nicht ausgewertet.")
+        return Unsupported(filing.accession, url, text.PDF_AND_IMAGE_DOCUMENTS_ARE_UNSUPPORTED)
     return Source(
         accession=filing.accession,
         form=filing.form,

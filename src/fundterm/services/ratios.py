@@ -6,6 +6,7 @@ from datetime import date
 from math import isfinite
 from typing import Any
 
+from fundterm import text
 from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.services.statement_values import Fact as Fact
 from fundterm.services.statement_values import Inputs as Inputs
@@ -14,42 +15,42 @@ from fundterm.services.statement_values import combine as combine
 from fundterm.services.statement_values import derive_statement_values
 from fundterm.services.statement_values import derived as derived
 
-BANK_REASON = "für Banken nicht anwendbar"
+BANK_REASON = text.NOT_APPLICABLE_TO_BANKS
 
 METRIC_NAMES = {
-    "revenue": "Umsatz",
-    "cost_of_revenue": "Umsatzkosten",
-    "gross_profit": "Bruttoergebnis",
-    "operating_income": "Operatives Ergebnis",
-    "net_income": "Nettogewinn",
-    "eps_diluted": "Verwässertes EPS",
-    "depreciation": "Abschreibungen",
-    "operating_cash_flow": "Operativer Cashflow",
-    "capital_expenditure": "Investitionsausgaben",
-    "interest_expense": "Zinsaufwand",
-    "pretax_income": "Vorsteuergewinn",
-    "income_tax": "Steuern",
-    "debt": "Finanzschulden",
-    "cash": "Zahlungsmittel",
-    "short_investments": "Kurzfristige Anlagen",
-    "cash_and_investments": "Zahlungsmittel und kurzfristige Anlagen",
-    "equity": "Eigenkapital",
-    "assets": "Bilanzsumme",
-    "current_assets": "Umlaufvermögen",
-    "current_liabilities": "Kurzfristige Verbindlichkeiten",
-    "receivables": "Forderungen",
-    "inventory": "Vorräte",
-    "payables": "Lieferantenverbindlichkeiten",
-    "diluted_shares": "Verwässerte Aktien",
-    "dividends_paid": "Gezahlte Dividenden",
-    "repurchases": "Aktienrückkäufe",
-    "fcf": "Free Cashflow",
+    "revenue": text.TOTAL_REVENUES,
+    "cost_of_revenue": text.COST_OF_REVENUES,
+    "gross_profit": text.GROSS_PROFIT,
+    "operating_income": text.OPERATING_PROFIT,
+    "net_income": text.NET_INCOME,
+    "eps_diluted": text.DILUTED_EPS,
+    "depreciation": text.DEPRECIATION_AND_AMORTIZATION,
+    "operating_cash_flow": text.OPERATING_CASH_FLOW,
+    "capital_expenditure": text.CAPITAL_EXPENDITURES,
+    "interest_expense": text.INTEREST_EXPENSE,
+    "pretax_income": text.PRETAX_INCOME,
+    "income_tax": text.INCOME_TAXES,
+    "debt": text.DEBT,
+    "cash": text.CASH_AND_CASH_EQUIVALENTS,
+    "short_investments": text.SHORT_TERM_INVESTMENTS,
+    "cash_and_investments": text.CASH_AND_SHORT_TERM_INVESTMENTS,
+    "equity": text.SHAREHOLDERS_EQUITY,
+    "assets": text.TOTAL_ASSETS,
+    "current_assets": text.CURRENT_ASSETS,
+    "current_liabilities": text.TOTAL_CURRENT_LIABILITIES,
+    "receivables": text.ACCOUNTS_RECEIVABLE,
+    "inventory": text.INVENTORY,
+    "payables": text.ACCOUNTS_PAYABLE,
+    "diluted_shares": text.DILUTED_SHARES,
+    "dividends_paid": text.DIVIDENDS_PAID,
+    "repurchases": text.SHARE_REPURCHASES,
+    "fcf": text.FREE_CASH_FLOW,
     "ebitda": "EBITDA",
-    "net_debt": "Nettoverschuldung",
-    "term_debt": "Langfristige Finanzschulden einschließlich laufender Anteile",
-    "short_borrowings": "Kurzfristige Kreditaufnahme",
+    "net_debt": text.NET_DEBT,
+    "term_debt": text.LONG_TERM_DEBT_INCLUDING_CURRENT_PORTION,
+    "short_borrowings": text.SHORT_TERM_BORROWINGS,
     "net_interest_income": "Nettozinsertrag",
-    "noninterest_income": "Zinsunabhängiger Ertrag",
+    "noninterest_income": text.NONINTEREST_INCOME,
     "invested_capital": "Investiertes Kapital",
     "tax_rate": "Effektiver Steuersatz",
 }
@@ -62,7 +63,7 @@ FLOW_KINDS = {
 
 def quotient(numerator: float, denominator: float) -> float:
     if denominator <= 0:
-        raise NotApplicable("Nenner ist null oder negativ")
+        raise NotApplicable(text.DENOMINATOR_IS_ZERO_OR_NEGATIVE)
     return numerator / denominator
 
 
@@ -76,7 +77,7 @@ def growth(current: float, prior: float) -> float:
 
 def cagr(current: float, prior: float) -> float:
     if current < 0:
-        raise NotApplicable("Endwert ist negativ")
+        raise NotApplicable(text.ENDING_VALUE_IS_NEGATIVE)
     return (quotient(current, prior) ** (1 / 3) - 1) * 100
 
 
@@ -95,9 +96,9 @@ class Ratio:
 CATALOG = (
     Ratio(
         "gross_margin",
-        "Rentabilität",
-        "Bruttomarge",
-        "Bruttoergebnis geteilt durch Umsatz",
+        text.PROFITABILITY,
+        text.GROSS_MARGIN,
+        text.GROSS_PROFIT_DIVIDED_BY_REVENUE,
         "%",
         ("gross_profit", "revenue"),
         percentage,
@@ -105,9 +106,9 @@ CATALOG = (
     ),
     Ratio(
         "operating_margin",
-        "Rentabilität",
-        "Operative Marge",
-        "Operatives Ergebnis geteilt durch Umsatz",
+        text.PROFITABILITY,
+        text.OPERATING_MARGIN,
+        text.OPERATING_PROFIT_DIVIDED_BY_REVENUE,
         "%",
         ("operating_income", "revenue"),
         percentage,
@@ -115,9 +116,9 @@ CATALOG = (
     ),
     Ratio(
         "ebitda_margin",
-        "Rentabilität",
-        "EBITDA-Marge",
-        "EBITDA geteilt durch Umsatz",
+        text.PROFITABILITY,
+        text.EBITDA_MARGIN,
+        text.EBITDA_DIVIDED_BY_REVENUE,
         "%",
         ("ebitda", "revenue"),
         percentage,
@@ -125,18 +126,18 @@ CATALOG = (
     ),
     Ratio(
         "net_margin",
-        "Rentabilität",
-        "Nettomarge",
-        "Nettogewinn geteilt durch Umsatz",
+        text.PROFITABILITY,
+        text.NET_MARGIN,
+        text.NET_INCOME_DIVIDED_BY_REVENUE,
         "%",
         ("net_income", "revenue"),
         percentage,
     ),
     Ratio(
         "fcf_margin",
-        "Rentabilität",
-        "FCF-Marge",
-        "Free Cashflow geteilt durch Umsatz",
+        text.PROFITABILITY,
+        text.FCF_MARGIN,
+        text.FREE_CASH_FLOW_DIVIDED_BY_REVENUE,
         "%",
         ("fcf", "revenue"),
         percentage,
@@ -145,7 +146,7 @@ CATALOG = (
     *(
         Ratio(
             f"{key}_{term}",
-            "Wachstum",
+            text.GROWTH,
             f"{name} · {label}",
             formula,
             "%",
@@ -154,52 +155,51 @@ CATALOG = (
             bank,
         )
         for key, name, metric, bank in (
-            ("revenue", "Umsatz", "revenue", True),
-            ("operating", "Operatives Ergebnis", "operating_income", False),
+            ("revenue", text.TOTAL_REVENUES, "revenue", True),
+            ("operating", text.OPERATING_PROFIT, "operating_income", False),
             ("eps", "EPS", "eps_diluted", True),
-            ("fcf", "Free Cashflow", "fcf", False),
+            ("fcf", text.FREE_CASH_FLOW, "fcf", False),
         )
         for term, years, label, formula, compute in (
             (
                 "growth",
                 1,
-                "zum Vorjahr",
-                "Aktueller Wert minus Vorjahreswert, geteilt durch Vorjahreswert",
+                text.YEAR_OVER_YEAR,
+                text.CURRENT_VALUE_MINUS_PRIOR_YEAR_VALUE_DIVIDED_BY_PRIOR_YEAR,
                 growth,
             ),
             (
                 "cagr",
                 3,
-                "3-Jahres-CAGR",
-                "Kubikwurzel aus aktuellem Wert geteilt durch Wert vor drei Jahren, minus eins",
+                text.THREE_YEAR_CAGR,
+                text.CUBE_ROOT_OF_CURRENT_VALUE_DIVIDED_BY_THE_VALUE_THREE_YEARS,
                 cagr,
             ),
         )
     ),
     Ratio(
         "roe",
-        "Kapitalrendite",
+        text.RETURNS,
         "ROE",
-        "Nettogewinn geteilt durch Eigenkapital am Stichtag",
+        text.NET_INCOME_DIVIDED_BY_EQUITY_AT_PERIOD_END,
         "%",
         ("net_income_run", "equity"),
         percentage,
     ),
     Ratio(
         "roa",
-        "Kapitalrendite",
+        text.RETURNS,
         "ROA",
-        "Nettogewinn geteilt durch Bilanzsumme am Stichtag",
+        text.NET_INCOME_DIVIDED_BY_TOTAL_ASSETS_AT_PERIOD_END,
         "%",
         ("net_income_run", "assets"),
         percentage,
     ),
     Ratio(
         "roic",
-        "Kapitalrendite",
+        text.RETURNS,
         "ROIC",
-        "Operatives Ergebnis nach effektivem Steuersatz geteilt durch "
-        "investiertes Kapital am Stichtag",
+        text.OPERATING_PROFIT_AFTER_EFFECTIVE_TAXES_DIVIDED_BY_INVESTED,
         "%",
         ("operating_income_run", "tax_rate_run", "invested_capital"),
         lambda operating, tax, capital: percentage(operating * (1 - tax), capital),
@@ -207,9 +207,9 @@ CATALOG = (
     ),
     Ratio(
         "net_debt_ebitda",
-        "Verschuldung und Liquidität",
-        "Nettoverschuldung/EBITDA",
-        "Nettoverschuldung geteilt durch EBITDA",
+        text.LEVERAGE_AND_LIQUIDITY,
+        text.NET_DEBT_EBITDA,
+        text.NET_DEBT_DIVIDED_BY_EBITDA,
         "×",
         ("net_debt", "ebitda_run"),
         quotient,
@@ -217,9 +217,9 @@ CATALOG = (
     ),
     Ratio(
         "debt_equity",
-        "Verschuldung und Liquidität",
-        "Verschuldungsgrad",
-        "Finanzschulden geteilt durch Eigenkapital",
+        text.LEVERAGE_AND_LIQUIDITY,
+        text.DEBT_EQUITY,
+        text.DEBT_DIVIDED_BY_EQUITY,
         "×",
         ("debt", "equity"),
         quotient,
@@ -227,9 +227,9 @@ CATALOG = (
     ),
     Ratio(
         "interest_coverage",
-        "Verschuldung und Liquidität",
-        "Zinsdeckung",
-        "Operatives Ergebnis geteilt durch Zinsaufwand",
+        text.LEVERAGE_AND_LIQUIDITY,
+        text.INTEREST_COVERAGE,
+        text.OPERATING_PROFIT_DIVIDED_BY_INTEREST_EXPENSE,
         "×",
         ("operating_income", "interest_expense"),
         quotient,
@@ -237,9 +237,9 @@ CATALOG = (
     ),
     Ratio(
         "current_ratio",
-        "Verschuldung und Liquidität",
+        text.LEVERAGE_AND_LIQUIDITY,
         "Current Ratio",
-        "Umlaufvermögen geteilt durch kurzfristige Verbindlichkeiten",
+        text.CURRENT_ASSETS_DIVIDED_BY_CURRENT_LIABILITIES,
         "×",
         ("current_assets", "current_liabilities"),
         quotient,
@@ -247,9 +247,9 @@ CATALOG = (
     ),
     Ratio(
         "asset_turnover",
-        "Effizienz",
-        "Kapitalumschlag",
-        "Umsatz geteilt durch Bilanzsumme am Stichtag",
+        text.EFFICIENCY,
+        text.ASSET_TURNOVER,
+        text.REVENUE_DIVIDED_BY_TOTAL_ASSETS_AT_PERIOD_END,
         "×",
         ("revenue_run", "assets"),
         quotient,
@@ -257,67 +257,67 @@ CATALOG = (
     ),
     Ratio(
         "dso",
-        "Effizienz",
+        text.EFFICIENCY,
         "DSO",
-        "Forderungen mal 365 geteilt durch Umsatz",
-        "Tage",
+        text.ACCOUNTS_RECEIVABLE_MULTIPLIED_BY_365_DIVIDED_BY_REVENUE,
+        text.DAYS,
         ("receivables", "revenue_run"),
         lambda stock, flow: quotient(stock * 365, flow),
         False,
     ),
     Ratio(
         "dio",
-        "Effizienz",
+        text.EFFICIENCY,
         "DIO",
-        "Vorräte mal 365 geteilt durch Umsatzkosten",
-        "Tage",
+        text.INVENTORY_MULTIPLIED_BY_365_DIVIDED_BY_COST_OF_REVENUES,
+        text.DAYS,
         ("inventory", "cost_of_revenue_run"),
         lambda stock, flow: quotient(stock * 365, flow),
         False,
     ),
     Ratio(
         "dpo",
-        "Effizienz",
+        text.EFFICIENCY,
         "DPO",
-        "Lieferantenverbindlichkeiten mal 365 geteilt durch Umsatzkosten",
-        "Tage",
+        text.ACCOUNTS_PAYABLE_MULTIPLIED_BY_365_DIVIDED_BY_COST_OF_REVENUES,
+        text.DAYS,
         ("payables", "cost_of_revenue_run"),
         lambda stock, flow: quotient(stock * 365, flow),
         False,
     ),
     Ratio(
         "diluted_shares",
-        "Aktionäre",
-        "Verwässerte Aktienanzahl",
-        "Gewichtete durchschnittliche verwässerte Aktienanzahl",
-        "Aktien",
+        text.SHAREHOLDERS,
+        text.DILUTED_SHARES_OUTSTANDING,
+        text.WEIGHTED_AVERAGE_DILUTED_SHARE_COUNT,
+        text.SHARES,
         ("diluted_shares",),
         float,
     ),
     Ratio(
         "share_growth",
-        "Aktionäre",
-        "Verwässerte Aktien · zum Vorjahr",
-        "Aktuelle Aktienanzahl minus Vorjahreswert, geteilt durch Vorjahreswert",
+        text.SHAREHOLDERS,
+        text.DILUTED_SHARES_YEAR_OVER_YEAR,
+        text.CURRENT_SHARE_COUNT_MINUS_PRIOR_YEAR_COUNT_DIVIDED_BY_PRIOR,
         "%",
         ("diluted_shares", "diluted_shares_1y"),
         growth,
     ),
     Ratio(
         "payout_ratio",
-        "Aktionäre",
-        "Ausschüttungsquote",
-        "Gezahlte Dividenden geteilt durch Nettogewinn",
+        text.SHAREHOLDERS,
+        text.PAYOUT_RATIO,
+        text.DIVIDENDS_PAID_DIVIDED_BY_NET_INCOME,
         "%",
         ("dividends_paid", "net_income"),
         percentage,
     ),
     Ratio(
         "repurchases",
-        "Aktionäre",
-        "Aktienrückkäufe",
-        "Zahlungen für Aktienrückkäufe in der Berichtswährung",
-        "Währung",
+        text.SHAREHOLDERS,
+        text.SHARE_REPURCHASES,
+        text.PAYMENTS_FOR_SHARE_REPURCHASES_IN_REPORTING_CURRENCY,
+        text.CURRENCY,
         ("repurchases",),
         float,
     ),
@@ -327,7 +327,7 @@ CATALOG = (
 def input_name(key: str) -> str:
     metric, _, suffix = key.rpartition("_")
     if suffix in {"run", "1y", "3y"}:
-        suffix = {"run": "", "1y": " (Vorjahr)", "3y": " (vor drei Jahren)"}[suffix]
+        suffix = {"run": "", "1y": text.PRIOR_YEAR, "3y": text.THREE_YEARS_AGO}[suffix]
         return METRIC_NAMES.get(metric, metric) + suffix
     return METRIC_NAMES.get(key, key)
 
@@ -348,7 +348,7 @@ def calculate(ratio: Ratio, inputs: Inputs, bank: bool = False) -> dict[str, Any
         try:
             value = ratio.compute(*(fact["value"] for fact in used))
             if not isfinite(value):
-                raise NotApplicable("Ergebnis ist nicht endlich")
+                raise NotApplicable(text.RESULT_IS_NOT_FINITE)
         except NotApplicable as error:
             reason, value = str(error), None
     return {
@@ -366,15 +366,15 @@ def enrich(values: Inputs) -> Inputs:
         "invested_capital",
         ("equity", "net_debt"),
         lambda a, b: a + b,
-        "Eigenkapital plus Nettoverschuldung",
+        text.EQUITY_PLUS_NET_DEBT,
     )
     combine(
         values,
         "tax_rate",
         ("income_tax", "pretax_income"),
         quotient,
-        "Steuern geteilt durch Vorsteuergewinn",
-        "Anteil",
+        text.INCOME_TAXES_DIVIDED_BY_PRETAX_INCOME,
+        text.SHARE,
     )
     return values
 
@@ -466,11 +466,11 @@ class RatioPeriods:
                             fact["value"] * count for fact, count in zip(facts, days, strict=True)
                         )
                         flows[metric] = derived(
-                            value / sum(days), facts, "Nach Quartalstagen gewichteter Durchschnitt"
+                            value / sum(days), facts, text.AVERAGE_WEIGHTED_BY_DAYS_IN_EACH_QUARTER
                         )
                     else:
                         flows[metric] = derived(
-                            sum(fact["value"] for fact in facts), facts, "Summe aus vier Quartalen"
+                            sum(fact["value"] for fact in facts), facts, text.SUM_OF_FOUR_QUARTERS
                         )
         # A reported year bridged with current and comparative year-to-date flows.
         latest = max((item for item in self.ends("annual") if item < end), default="")
@@ -497,7 +497,7 @@ class RatioPeriods:
                         flows[metric] = derived(
                             base["value"] + new["value"] - old["value"],
                             [base, new, old],
-                            "Geschäftsjahr plus laufendes minus vergleichbares Vorjahres-YTD",
+                            text.FISCAL_YEAR_PLUS_CURRENT_YEAR_TO_DATE_MINUS_COMPARABLE_PRIOR,
                         )
         return flows
 

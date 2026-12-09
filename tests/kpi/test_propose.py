@@ -372,7 +372,7 @@ def test_proposal_limits_distinct_cleaned_entries_and_explains_truncation():
     assert len(result.entries) == 150
     assert result.entries[0].name == "Unique active buyers"
     assert result.entries[-1].name == "Metric code M148"
-    assert "von 151 auf 150 Kennzahlen gekürzt" in result.reason
+    assert "shortened from 151 to 150 metrics" in result.reason
 
 
 def test_proposal_names_keep_comparison_scope_and_denominator():

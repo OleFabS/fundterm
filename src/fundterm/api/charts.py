@@ -4,6 +4,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request
 
+from fundterm import text
 from fundterm.api.company import financial_data, service
 from fundterm.api.kpi import stored_kpi_entries, stored_kpi_values
 from fundterm.services.chart_conversions import add_conversions
@@ -37,34 +38,36 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
         optional(
             company_segments(provider, issuer["ticker"]),
             {"blocks": []},
-            "Segmente vorübergehend nicht verfügbar.",
+            text.SEGMENTS_TEMPORARILY_UNAVAILABLE,
         ),
         optional(
             stored_kpi_values(provider, issuer["cik"]),
             [],
-            "KPI-Werte vorübergehend nicht verfügbar.",
+            text.KPI_VALUES_TEMPORARILY_UNAVAILABLE,
         ),
         optional(
             stored_kpi_entries(provider, issuer["cik"]),
             [],
-            "KPI-Liste vorübergehend nicht verfügbar.",
+            text.KPI_LIST_TEMPORARILY_UNAVAILABLE,
         ),
         optional(
             chart_ratio_rows(provider, issuer),
             ({}, {}),
-            "Kennzahlen vorübergehend nicht verfügbar.",
+            text.RATIOS_TEMPORARILY_UNAVAILABLE,
         ),
     )
     catalog = build_catalog(
         issuer, financials, segments, kpis, ratios, basis=basis, kpi_entries=entries or []
     )
-    return {**catalog, "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]]))}
+    return text.display_payload(
+        {**catalog, "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]]))}
+    )
 
 
 @router.get("/company/{ticker}/chart-series/daily")
 async def chart_daily(ticker: str, key: str, request: Request, start: date | None = None) -> dict:
     if key not in VALUATIONS:
-        raise HTTPException(422, "Unbekanntes historisches Multiple")
+        raise HTTPException(422, text.UNKNOWN_HISTORICAL_MULTIPLE)
     result = await daily_ratios(service(request), ticker, key, start)
     points = [point(row, source="Yahoo") for row in result["points"]]
     add_conversions(

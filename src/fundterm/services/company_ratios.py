@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Literal
 
+from fundterm import text
 from fundterm.services.company import CompanyService
 from fundterm.services.forward_ratios import (
     FORWARD_CATALOG,
@@ -87,7 +88,7 @@ def ratio_rows(
     quotes = {day: valuation.inputs(day) for day in columns}
     rows = []
     for ratio in CATALOG:
-        unit = periods.currency if ratio.unit == "Währung" else ratio.unit
+        unit = periods.currency if ratio.unit == text.CURRENCY else ratio.unit
         rows.append(
             {
                 **definition(ratio),

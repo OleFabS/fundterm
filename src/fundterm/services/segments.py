@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from itertools import chain, combinations
 from xml.etree.ElementTree import ParseError
 
+from fundterm import text
 from fundterm.providers.sec.client import SecError
 from fundterm.providers.sec.instances import precision
 from fundterm.providers.sec.normalize import (
@@ -22,6 +23,7 @@ from fundterm.services.company import COMPANY_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
 SEGMENTS_VERSION = 11
+# These titles and generated row labels also form persisted chart selection IDs.
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
     ("revenue", "product"): "Umsatz nach Produkt/Plattform",
@@ -35,19 +37,19 @@ def _incomplete_breakdown_warning(mismatches: list[dict]) -> str | None:
         year = value["fiscal_year"]
         end = datetime.fromisoformat(value["end"]).strftime("%d.%m.%Y")
         if value["period"] == "ltm":
-            label = f"LTM bis {end}"
+            label = text.LTM_THROUGH.format(end)
         elif value["period"] == "annual":
-            label = f"GJ {year}" if year else f"GJ bis {end}"
+            label = text.FISCAL_YEAR.format(year) if year else text.FISCAL_YEAR_ENDING.format(end)
         elif year and value.get("fiscal_quarter"):
             label = f"Q{value['fiscal_quarter']} {year}"
         else:
-            label = f"Quartal bis {end}"
+            label = text.QUARTER_ENDING.format(end)
         if label not in labels:
             labels.append(label)
     if not labels:
         return None
-    periods = " und ".join(filter(None, (", ".join(labels[:-1]), labels[-1])))
-    return f"Die Firma berichtet für {periods} keine vollständige Aufteilung."
+    periods = text.AND.join(filter(None, (", ".join(labels[:-1]), labels[-1])))
+    return text.INCOMPLETE_SEGMENT_BREAKDOWN.format(periods)
 
 
 def _segment_fact_rank(fact: dict) -> tuple:
@@ -1218,7 +1220,7 @@ def build_segments(
                     ),
                     "derivation": {
                         "operation": "subtract",
-                        "formula": "Konzernumsatz − übrige Member",
+                        "formula": text.CONSOLIDATED_REVENUE_MINUS_OTHER_MEMBERS,
                         "periods": [],
                         "tags": [value["tag"], *(part["tag"] for part in parts)],
                     },
@@ -1353,10 +1355,8 @@ def build_segments(
             )
             breakdown_warning = _incomplete_breakdown_warning([*mismatches, *hierarchy_mismatches])
             warnings = [
-                "Mehr als 14 Member; Aufteilungen wurden nicht geprüft." if oversized else None,
-                "Segmentfakten in einer Periode mit abgeleiteter Überleitung verworfen."
-                if result and rejected_bridge
-                else None,
+                text.SEGMENT_LIMIT_EXCEEDED if oversized else None,
+                text.SEGMENTS_EXCLUDED if result and rejected_bridge else None,
                 breakdown_warning,
             ]
             blocks.append(
@@ -1481,7 +1481,7 @@ async def company_segments(
             if cached is not None:
                 return served(cached, stale=True)
             if isinstance(error, ParseError):
-                raise SecError("Ungültige XBRL-Datei von SEC.") from error
+                raise SecError(text.INVALID_XBRL_FILE_FROM_THE_SEC) from error
             raise
         result = {"version": SEGMENTS_VERSION, "blocks": blocks, "source": "SEC"}
         now = company.clock()

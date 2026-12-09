@@ -66,7 +66,7 @@ def test_prose_in_sec_exhibits(filing, quote, value, unit, status):
     evidence = verify(cost_document(filing), quote=quote, value=value, unit=unit, period=period)
     assert evidence.status == status, evidence.reason
     if status == UNCONFIRMED:
-        assert "Mehrquartalszeitraum" in evidence.reason
+        assert "spanning multiple quarters" in evidence.reason
 
 
 @pytest.mark.parametrize(
@@ -102,7 +102,7 @@ def test_cost_q3_ytd_comp_sales_prose_in_10q():
     )
     evidence = verify(document, quote="$14,553 or 8%", value=8, unit="%", period="2026-Q3")
     assert evidence.status == UNCONFIRMED
-    assert "Mehrquartalszeitraum" in evidence.reason
+    assert "spanning multiple quarters" in evidence.reason
 
 
 def test_compact_dated_week_headers():

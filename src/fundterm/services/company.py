@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import UTC, date, datetime
 from xml.etree.ElementTree import ParseError
 
+from fundterm import text
 from fundterm.db.cache import SingleFlight
 from fundterm.db.repo import Cached, Repository
 from fundterm.providers.base import (
@@ -315,7 +316,7 @@ class CompanyService:
         try:
             return await asyncio.to_thread(parse_instance, xml, filing) if xml else {}
         except ParseError as error:
-            raise SecError("Ungültige XBRL-Instanz von SEC.") from error
+            raise SecError(text.INVALID_XBRL_INSTANCE_FROM_THE_SEC) from error
 
     async def _facts(self, cik: str, *, stored: bool) -> dict:
         if stored:

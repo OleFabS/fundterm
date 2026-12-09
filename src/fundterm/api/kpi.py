@@ -3,6 +3,7 @@ import asyncio
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from fundterm import text
 from fundterm.api.company import service
 from fundterm.kpi.extract import JOB_PROMPT_VERSION
 from fundterm.kpi.propose import (
@@ -45,9 +46,7 @@ class ExtractRequest(BaseModel):
 
 def _check_entry_limit(entries: list[KpiEntry] | None) -> None:
     if entries is not None and len(entries) > MAX_KPI_ENTRIES:
-        raise HTTPException(
-            422, f"Die KPI-Liste darf höchstens {MAX_KPI_ENTRIES} Kennzahlen enthalten."
-        )
+        raise HTTPException(422, text.KPI_LIST_LIMIT.format(MAX_KPI_ENTRIES))
 
 
 @router.get("")
@@ -89,7 +88,7 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
     company = service(request)
     provider = build(request.app.state.config.read_llm())
     if provider is None:
-        raise HTTPException(428, "Kein Sprachmodell eingerichtet.")
+        raise HTTPException(428, text.NO_LANGUAGE_MODEL_CONFIGURED)
     issuer = await company.company(ticker)
     cik = issuer["cik"]
     coverage = await segment_coverage(company, cik, issuer["filings"])
@@ -122,17 +121,17 @@ async def start_extraction(ticker: str, body: ExtractRequest, request: Request) 
     company = service(request)
     provider = build(request.app.state.config.read_llm())
     if provider is None:
-        raise HTTPException(428, "Kein Sprachmodell eingerichtet.")
+        raise HTTPException(428, text.NO_LANGUAGE_MODEL_CONFIGURED)
     issuer = await company.company(ticker)
     cik = issuer["cik"]
     entries = [entry.model_dump() for entry in body.entries] if body.entries else None
     if entries is None:
         entries = await asyncio.to_thread(company.repo.kpi_list, cik)
     if not entries:
-        raise HTTPException(409, "KPI-Liste ist noch nicht bestätigt.")
+        raise HTTPException(409, text.CONFIRM_THE_KPI_LIST_FIRST)
     kpis = [entry["name"] for entry in entries if not body.only or entry["name"] in body.only]
     if not kpis:
-        raise HTTPException(422, "Keine passende Kennzahl in der Liste.")
+        raise HTTPException(422, text.NO_MATCHING_METRIC_IN_THE_KPI_LIST)
     service_ = kpi_service(request)
     job = Job(
         ticker=issuer["ticker"],
@@ -163,5 +162,5 @@ async def source_text(ticker: str, accession: str, request: Request) -> dict:
     documents = await asyncio.to_thread(company.repo.kpi_documents, issuer["cik"])
     document = documents.get(accession)
     if document is None:
-        raise HTTPException(404, "Dokument ist nicht gespeichert.")
+        raise HTTPException(404, text.DOCUMENT_IS_NOT_STORED)
     return {"text": document["text"]}

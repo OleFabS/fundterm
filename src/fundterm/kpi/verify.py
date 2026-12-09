@@ -22,6 +22,7 @@ from itertools import takewhile
 
 from rapidfuzz import fuzz, process
 
+from fundterm import text as messages
 from fundterm.kpi.documents import (
     DURATION,
     PERIOD_END,
@@ -354,14 +355,14 @@ def _column_matches(
             )
         ]
         if len(candidates) != 1:
-            return "Die Tabellenzeile nennt keine Spalte."
+            return messages.THE_TABLE_ROW_DOES_NOT_IDENTIFY_A_COLUMN
         column = candidates[0]
     matching_cells = [row.column_of(number.start) for number in matching]
     if len(set(matching_cells)) != len(matching_cells):
-        return "Der Wert ist in der Tabellenzelle nicht eindeutig."
+        return messages.THE_VALUE_IS_AMBIGUOUS_IN_THE_TABLE_CELL
     weekly = _weekly_columns(document, row, matching_cells, column, period_end)
     if weekly is not None:
-        return "" if weekly else "Der Wert steht nicht in der angeforderten Quartalsspalte."
+        return "" if weekly else messages.THE_VALUE_IS_OUTSIDE_THE_REQUESTED_QUARTER_COLUMN
 
     wanted = normalize_whitespace(column).casefold()
     region = ""
@@ -373,11 +374,11 @@ def _column_matches(
         # quarterly_year_end checks that the filing places this year under Worldwide.
         region, _, wanted = wanted.partition(" | ")
     if re.fullmatch(r"fy\s*\d{2,4}", wanted):
-        return "Der Spaltenkopf bezeichnet ein Geschäftsjahr."
+        return messages.THE_COLUMN_HEADER_REFERS_TO_A_FISCAL_YEAR
     if "forecast" in wanted or (
         not (period_end and YEAR.fullmatch(wanted)) and not header_names_period(column, period)
     ):
-        return f"Der Spaltenkopf „{column}“ nennt nicht die Periode {period}."
+        return messages.KPI_COLUMN_PERIOD_MISMATCH.format(column, period)
 
     # Currency and percent signs can occupy their own cells in SEC HTML.
     data_cells = [
@@ -411,7 +412,7 @@ def _column_matches(
                         return ""
             elif not region and index < len(data_cells) and data_cells[index] in matching_cells:
                 return ""
-    return f"Der Wert steht nicht unter „{column}“ in der Periode {period}."
+    return messages.KPI_VALUE_COLUMN_MISMATCH.format(column, period)
 
 
 def _source_sentence(document: Document, start: int, end: int) -> tuple[int, int]:
@@ -446,14 +447,14 @@ def _comparative_quote(
         lead = document.text[previous_end : number.start]
         trail = document.text[number.end : next_start]
         if COMPARATIVE.search(lead) or COMPARATIVE.search(trail):
-            return "Die Zahl ist im Zitat als Vergleichsperiode gekennzeichnet."
+            return messages.THE_QUOTE_IDENTIFIES_THE_NUMBER_AS_BELONGING_TO_A_COMPARISON
         # A run of adjacent figures needs columns even when the quote clips the run.
         if (index and found[index - 1].unit == number.unit and not lead.strip(" $€£(")) or (
             index + 1 < len(found)
             and found[index + 1].unit == number.unit
             and not trail.strip(" $€£(")
         ):
-            return "Für die nebeneinanderstehenden Zahlen ist keine Spalte belegt."
+            return messages.THERE_IS_NO_COLUMN_EVIDENCE_FOR_THE_ADJACENT_NUMBERS
     return ""
 
 
@@ -772,14 +773,19 @@ def _flat_adjusted_amount(
         if period_end
         else quarter_end_of(date) != (fiscal_quarter(period) or period)
     ):
-        return Evidence(UNCONFIRMED, start, end, "Die Tabelle nennt das angefragte Quartal nicht.")
+        return Evidence(
+            UNCONFIRMED, start, end, messages.THE_TABLE_DOES_NOT_IDENTIFY_THE_REQUESTED_QUARTER
+        )
     if column and normalize_whitespace(column).casefold() not in {
         header["basis"].casefold(),
         header["year"],
         f"{header['basis'].casefold()} {header['year']}",
     }:
         return Evidence(
-            UNCONFIRMED, start, end, "Der Spaltenkopf nennt nicht die FX-neutrale Quartalsspalte."
+            UNCONFIRMED,
+            start,
+            end,
+            messages.THE_HEADER_DOES_NOT_IDENTIFY_THE_FX_NEUTRAL_QUARTER_COLUMN,
         )
     scale = heading_scale(header["scale"])
     if scale is None:
@@ -788,7 +794,7 @@ def _flat_adjusted_amount(
     figures = numbers(text, start=left, end=right, table_scale=scale)
     if len(figures) != 1 or not matches(value, figures[0]):
         return Evidence(
-            UNCONFIRMED, start, end, "Die Zahl steht nicht in der FX-neutralen Quartalsspalte."
+            UNCONFIRMED, start, end, messages.THE_NUMBER_IS_OUTSIDE_THE_FX_NEUTRAL_QUARTER_COLUMN
         )
     return Evidence(CONFIRMED, start, end)
 
@@ -870,20 +876,24 @@ def _flat_growth_evidence(
         return None
     start, end, columns, periods, figures = candidates[0]
     if current not in periods:
-        return Evidence(UNCONFIRMED, start, end, "Die Tabelle nennt das angefragte Quartal nicht.")
+        return Evidence(
+            UNCONFIRMED, start, end, messages.THE_TABLE_DOES_NOT_IDENTIFY_THE_REQUESTED_QUARTER
+        )
     index = periods.index(current)
     if column and normalize_whitespace(column).casefold() not in {
         columns[index].casefold(),
         current.casefold(),
     }:
-        return Evidence(UNCONFIRMED, start, end, "Der Spaltenkopf nennt ein anderes Quartal.")
+        return Evidence(
+            UNCONFIRMED, start, end, messages.THE_COLUMN_HEADER_REFERS_TO_ANOTHER_QUARTER
+        )
 
     figure = list(re.finditer(FLAT_GROWTH_PERCENT, figures))[index]
     body = figure["body"].strip("()+-")
     sign = -1 if figure["body"].startswith(("(", "-")) else 1
     printed = Number(sign * parse_body(body) / 100, "%", 0, 0, place=printed_place(body, "%"))
     if not matches(value / 100, printed):
-        return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht in der Quartalsspalte.")
+        return Evidence(UNCONFIRMED, start, end, messages.THE_NUMBER_IS_OUTSIDE_THE_QUARTER_COLUMN)
     return Evidence(CONFIRMED, start, end)
 
 
@@ -1374,7 +1384,7 @@ def verify(
         if len(scoped_rows) != 1:
             return Evidence(
                 UNCONFIRMED,
-                reason="Der Abschnitt und seine KPI-Spalte sind nicht eindeutig belegt.",
+                reason=messages.THE_SOURCE_DOES_NOT_IDENTIFY_A_UNIQUE_SECTION_AND_KPI_COLUMN,
             )
         located, metric_columns = scoped_rows[0]
     else:
@@ -1426,9 +1436,9 @@ def verify(
         if span is None:
             return Evidence(
                 UNCONFIRMED,
-                reason="Zitat nicht im Dokument gefunden."
+                reason=messages.QUOTE_NOT_FOUND_IN_THE_DOCUMENT
                 if quote
-                else "Die Zeile steht nicht im Dokument.",
+                else messages.THE_ROW_WAS_NOT_FOUND_IN_THE_DOCUMENT,
             )
         start, end = span
 
@@ -1437,11 +1447,13 @@ def verify(
         candidate.start("label") < end and start < candidate.end()
         for _, candidate in _flat_comparison_matches(document)
     ):
-        return Evidence(UNCONFIRMED, start, end, "Das Zitat belegt keine eindeutige Tabellenzeile.")
+        return Evidence(
+            UNCONFIRMED, start, end, messages.THE_QUOTE_DOES_NOT_IDENTIFY_A_UNIQUE_TABLE_ROW
+        )
     if located is None and any(
         item.start < end and start < item.end and item is not row for item in document.rows
     ):
-        return Evidence(UNCONFIRMED, start, end, "Das Zitat überschreitet eine Tabellenzeile.")
+        return Evidence(UNCONFIRMED, start, end, messages.THE_QUOTE_SPANS_MORE_THAN_ONE_TABLE_ROW)
     label = _label_cell(row) if row is not None else None
     sentence = _source_sentence(document, start, end) if row is None else (start, end)
     acronym = _kpi_acronym(kpi_name)
@@ -1452,27 +1464,29 @@ def verify(
         missing = _uncovered(required, _row_context(document, located, label, acronym))
         if missing:
             words = ", ".join(sorted(missing))
-            return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
+            return Evidence(UNCONFIRMED, start, end, messages.KPI_EVIDENCE_MISSING.format(words))
     rate_units = {"%", "bps"}
     if (
         expected_unit
         and unit != expected_unit
         and (unit in rate_units or expected_unit in rate_units)
     ):
-        return Evidence(UNCONFIRMED, start, end, "Die Einheit passt nicht zur KPI-Liste.")
+        return Evidence(UNCONFIRMED, start, end, messages.THE_UNIT_DIFFERS_FROM_THE_KPI_LIST)
     if label is None:
         found = numbers(document.text, start=start, end=end, heading_start=sentence[0])
     else:
         assert row is not None
         found = _row_figures(document, row, label, start, end)
     if not found:
-        return Evidence(UNCONFIRMED, start, end, "An der Fundstelle steht keine Zahl.")
+        return Evidence(UNCONFIRMED, start, end, messages.THE_SOURCE_EXCERPT_CONTAINS_NO_NUMBER)
     if unit == "%":
         value /= 100
     found = _figures_for_unit(document, found, unit, row, label)
     matching = [number for number in found if matches(value, number)]
     if not matching:
-        return Evidence(UNCONFIRMED, start, end, "Die Zahl steht nicht an der Fundstelle.")
+        return Evidence(
+            UNCONFIRMED, start, end, messages.THE_NUMBER_DOES_NOT_APPEAR_IN_THE_SOURCE_EXCERPT
+        )
 
     if row is not None and label is not None and (rate_basis or scope):
         matching = [
@@ -1485,7 +1499,9 @@ def verify(
             and (not rate_basis or context & RATE_BASES == rate_basis)
         ]
         if not matching:
-            return Evidence(UNCONFIRMED, start, end, "Abschnitt oder Währungsbasis passt nicht.")
+            return Evidence(
+                UNCONFIRMED, start, end, messages.THE_SECTION_OR_CURRENCY_BASIS_DOES_NOT_MATCH
+            )
 
     if located is None and required:
         contexts = []
@@ -1509,11 +1525,13 @@ def verify(
                 continue
             contexts.append(context)
         if not contexts:
-            return Evidence(UNCONFIRMED, start, end, "Die Rate hat eine andere Währungsbasis.")
+            return Evidence(
+                UNCONFIRMED, start, end, messages.THE_RATE_USES_A_DIFFERENT_CURRENCY_BASIS
+            )
         missing = min((_uncovered(required, context) for context in contexts), key=len)
         if missing:
             words = ", ".join(sorted(missing))
-            return Evidence(UNCONFIRMED, start, end, f"Im KPI-Beleg fehlen: {words}.")
+            return Evidence(UNCONFIRMED, start, end, messages.KPI_EVIDENCE_MISSING.format(words))
     if row is not None:
         if section_row:
             cells = [row.column_of(number.start) for number in matching]
@@ -1522,7 +1540,7 @@ def verify(
                 if len(cells) == 1
                 and cells[0] is not None
                 and metric_columns[0].overlaps(row.cells[cells[0]])
-                else "Der Wert steht nicht unter dem angeforderten KPI-Spaltenkopf."
+                else messages.THE_VALUE_IS_OUTSIDE_THE_REQUESTED_KPI_COLUMN
             )
         else:
             detail = _column_matches(row, document, column, period, matching, period_end)
@@ -1538,10 +1556,12 @@ def verify(
                 for number in matching
             )
         ):
-            return Evidence(UNCONFIRMED, start, end, "Die Fundstelle bezeichnet einen Rückgang.")
+            return Evidence(
+                UNCONFIRMED, start, end, messages.THE_SOURCE_EXCERPT_DESCRIBES_A_DECLINE
+            )
         # Also rejects actuals in sentences such as "above our guidance of $X".
         if all(_forecast_governs(document.text, *sentence, number.start) for number in matching):
-            return Evidence(UNCONFIRMED, start, end, "Die Zahl steht in einer Prognose.")
+            return Evidence(UNCONFIRMED, start, end, messages.THE_NUMBER_APPEARS_IN_A_FORECAST)
         if NON_QUARTERLY.search(document.text, *sentence) or any(
             match["weeks"].casefold() not in QUARTER_WEEKS
             for match in WEEK_DURATION.finditer(document.text, *sentence)
@@ -1550,7 +1570,7 @@ def verify(
                 UNCONFIRMED,
                 start,
                 end,
-                "Die Zahl steht in einem Jahres- oder Mehrquartalszeitraum.",
+                messages.THE_NUMBER_REFERS_TO_A_FULL_YEAR_OR_A_PERIOD_SPANNING,
             )
         if require_quarterly_prose and not (
             re.search(
@@ -1559,7 +1579,9 @@ def verify(
                 re.IGNORECASE,
             )
         ):
-            return Evidence(UNCONFIRMED, start, end, "Im Jahresbericht fehlt der Quartalsbezug.")
+            return Evidence(
+                UNCONFIRMED, start, end, messages.THE_ANNUAL_REPORT_DOES_NOT_IDENTIFY_THE_QUARTER
+            )
         detail = _comparative_quote(document, *sentence, value, unit)
         if detail:
             return Evidence(UNCONFIRMED, start, end, detail)
@@ -1569,7 +1591,7 @@ def verify(
             UNCONFIRMED,
             start,
             end,
-            "Der Wert weicht um mehr als 0,5 % vom XBRL-Wert ab.",
+            messages.THE_VALUE_DIFFERS_FROM_THE_XBRL_VALUE_BY_MORE_THAN_0_5,
         )
     if row is None and kpi_name:
         for number in matching:
@@ -1590,7 +1612,12 @@ def verify(
             if has_precise_table or _precise_prose_value(
                 document, kpi_name, period, period_end, number
             ):
-                return Evidence(UNCONFIRMED, start, end, "gerundet, genauer Wert im Dokument")
+                return Evidence(
+                    UNCONFIRMED,
+                    start,
+                    end,
+                    messages.ROUNDED_WITH_A_MORE_PRECISE_VALUE_IN_THE_DOCUMENT,
+                )
     return Evidence(CONFIRMED, start, end)
 
 

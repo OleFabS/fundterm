@@ -98,7 +98,7 @@ def test_arqq_recovers_annual_and_half_year_filings(tmp_path):
     rows = {row["metric"]: row for row in ltm["values"]}
     assert rows["revenue"]["value"] == 1_086_000
     assert rows["revenue"]["derived"]
-    assert rows["revenue"]["derivation"]["formula"] == "GJ 2025 + 6M 2026 − 6M 2025"
+    assert rows["revenue"]["derivation"]["formula"] == "FY 2025 + 6M 2026 − 6M 2025"
     assert rows["revenue"]["accessions"] == [annual["accessionNumber"], half["accessionNumber"]]
     assert rows["assets"]["value"] == 36_236_000
     assert rows["assets"]["accessions"] == [half["accessionNumber"]]
@@ -140,7 +140,7 @@ def test_nflx_quarterly_ltm_and_missing_comparative():
     assert rows["revenue"]["value"] == 49_734_633_000
     assert rows["operating_cash_flow"]["value"] == 12_307_938_000
     assert rows["assets"]["value"] == 58_681_954_000
-    assert rows["revenue"]["derivation"]["formula"] == "GJ 2025 + 9M 2026 − 9M 2025"
+    assert rows["revenue"]["derivation"]["formula"] == "FY 2025 + 9M 2026 − 9M 2025"
     assert "eps_basic" not in rows
     revenues = payload["facts"]["us-gaap"]["Revenues"]["units"]["USD"]
     revenues[:] = [row for row in revenues if row["end"] != "2025-09-30"]

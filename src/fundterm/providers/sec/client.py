@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from fundterm import text
 from fundterm.config import Identity
 from fundterm.providers.sec.filings import archive_dir, parse_index
 
@@ -32,7 +33,7 @@ class RateGate:
         remaining = self._blocked_until - self.clock()
         if remaining > 0:
             raise SecError(
-                "SEC pausiert Anfragen für zehn Minuten. Bitte später erneut versuchen.",
+                text.THE_SEC_PAUSED_REQUESTS_FOR_TEN_MINUTES_TRY_AGAIN_LATER,
                 503,
                 max(1, int(remaining + 0.999)),
             )
@@ -81,7 +82,7 @@ class SecClient:
             raise SecError("Invalid SEC document URL", 400)
         identity = self.identity()
         if identity is None:
-            raise SecError("Einrichtung nötig: Name und E-Mail für SEC hinterlegen.", 428)
+            raise SecError(text.SET_UP_SEC_ACCESS_FIRST, 428)
         await self.gate.acquire()
         try:
             response = await self.http.get(
@@ -92,7 +93,7 @@ class SecClient:
                 },
             )
         except httpx.RequestError as error:
-            raise SecError("SEC ist derzeit nicht erreichbar.") from error
+            raise SecError(text.THE_SEC_IS_CURRENTLY_UNREACHABLE) from error
         if response.status_code in {403, 429}:
             self.gate.block()
             raise SecError(
@@ -112,7 +113,7 @@ class SecClient:
             # Companyfacts can be several megabytes; parse off the event loop.
             return await asyncio.to_thread(response.json)
         except ValueError as error:
-            raise SecError("Ungültige JSON-Antwort von SEC.") from error
+            raise SecError(text.INVALID_JSON_RESPONSE_FROM_THE_SEC) from error
 
     async def tickers(self) -> dict:
         return await self.json("https://www.sec.gov/files/company_tickers_exchange.json")

@@ -3,6 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from fundterm import text as messages
 from fundterm.llm.base import LlmError, validate
 
 
@@ -102,13 +103,13 @@ class OpenAICompatible:
                 extra_body=request_extras(self.base_url),
             )
         except Exception as error:
-            raise LlmError(f"{self.name} ist nicht erreichbar: {error}") from error
+            raise LlmError(messages.MODEL_UNREACHABLE.format(self.name, error)) from error
         choice = response.choices[0] if response.choices else None
         content = choice.message.content if choice else None
         if not content:
-            raise LlmError(f"{self.name} lieferte eine leere Antwort.")
+            raise LlmError(messages.MODEL_EMPTY_RESPONSE.format(self.name))
         try:
             payload = json.loads(content)
         except ValueError as error:
-            raise LlmError(f"{self.name} lieferte kein gültiges JSON.") from error
+            raise LlmError(messages.MODEL_INVALID_JSON.format(self.name)) from error
         return validate(schema, payload, self.name)

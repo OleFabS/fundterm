@@ -4,6 +4,7 @@ from collections.abc import Callable
 from math import isclose
 from typing import Any
 
+from fundterm import text
 from fundterm.services.statement_templates import REMAINDERS, StatementRow
 
 Fact = dict[str, Any]
@@ -62,21 +63,21 @@ def derive_statement_values(values: Inputs) -> Inputs:
         "gross_profit",
         ("revenue", "cost_of_revenue"),
         lambda a, b: a - b,
-        "Umsatz minus Umsatzkosten",
+        text.REVENUE_MINUS_COST_OF_REVENUES,
     )
     combine(
         values,
         "net_fee_income",
         ("fee_income", "fee_expense"),
         lambda a, b: a - b,
-        "Provisionserträge minus Provisionsaufwand",
+        text.FEE_INCOME_MINUS_FEE_EXPENSE,
     )
     combine(
         values,
         "operating_expenses",
         ("gross_profit", "operating_income"),
         lambda a, b: a - b,
-        "Bruttoergebnis minus Betriebsergebnis",
+        text.GROSS_PROFIT_MINUS_OPERATING_PROFIT,
     )
     capex = values.get("capital_expenditure", {})
     yahoo_capex = capex.get("source") == "Yahoo"
@@ -85,23 +86,23 @@ def derive_statement_values(values: Inputs) -> Inputs:
         "fcf",
         ("operating_cash_flow", "capital_expenditure"),
         lambda a, b: a - (abs(b) if yahoo_capex else b),
-        "Operativer Cashflow minus Investitionsausgaben (Betrag)"
+        text.OPERATING_CASH_FLOW_MINUS_ABSOLUTE_CAPITAL_EXPENDITURES
         if yahoo_capex and capex["value"] < 0
-        else "Operativer Cashflow minus Investitionsausgaben",
+        else text.OPERATING_CASH_FLOW_MINUS_CAPITAL_EXPENDITURES,
     )
     combine(
         values,
         "ebitda",
         ("operating_income", "depreciation"),
         lambda a, b: a + b,
-        "Operatives Ergebnis plus Abschreibungen",
+        text.OPERATING_PROFIT_PLUS_DEPRECIATION_AND_AMORTIZATION,
     )
     combine(
         values,
         "revenue",
         ("net_interest_income", "noninterest_income"),
         lambda a, b: a + b,
-        "Nettozinsertrag plus zinsunabhängiger Ertrag",
+        text.NET_INTEREST_INCOME_PLUS_NONINTEREST_INCOME,
     )
     if "debt" not in values:
         long_term = values.get("noncurrent_debt")
@@ -110,7 +111,7 @@ def derive_statement_values(values: Inputs) -> Inputs:
             values["noncurrent_debt"] = derived(
                 long_term["value"] + bond["value"],
                 [long_term, bond],
-                "Langfristige Kredite plus langfristige Anleihen",
+                text.LONG_TERM_LOANS_PLUS_LONG_TERM_BONDS,
             )
         if "term_debt" in values:
             if "short_borrowings" in values:
@@ -119,7 +120,7 @@ def derive_statement_values(values: Inputs) -> Inputs:
                     "debt",
                     ("term_debt", "short_borrowings"),
                     lambda a, b: a + b,
-                    "Langfristige Finanzschulden plus kurzfristige Kreditaufnahme",
+                    text.LONG_TERM_DEBT_PLUS_SHORT_TERM_BORROWINGS,
                 )
             else:
                 values["debt"] = values["term_debt"]
@@ -131,7 +132,7 @@ def derive_statement_values(values: Inputs) -> Inputs:
                     "total_current_debt",
                     ("current_debt", "short_borrowings"),
                     lambda a, b: a + b,
-                    "Laufende Anteile plus kurzfristige Kreditaufnahme",
+                    text.CURRENT_PORTION_PLUS_SHORT_TERM_BORROWINGS,
                 )
             else:
                 total_current = current or values.get("short_borrowings")
@@ -142,28 +143,28 @@ def derive_statement_values(values: Inputs) -> Inputs:
                 "debt",
                 ("total_current_debt", "noncurrent_debt"),
                 lambda a, b: a + b,
-                "Kurzfristige plus langfristige Finanzschulden",
+                text.SHORT_TERM_PLUS_LONG_TERM_DEBT,
             )
     combine(
         values,
         "short_investments",
         ("ifrs_cash_assets_pnl", "ifrs_cash_assets_oci", "ifrs_cash_assets_ac"),
         lambda a, b, c: a + b + c,
-        "Kurzfristige Finanzanlagen nach IFRS-Bewertungskategorien",
+        text.SHORT_TERM_INVESTMENTS_BY_IFRS_MEASUREMENT_CATEGORY,
     )
     combine(
         values,
         "cash_and_investments",
         ("cash", "short_investments"),
         lambda a, b: a + b,
-        "Zahlungsmittel plus kurzfristige Anlagen",
+        text.CASH_PLUS_SHORT_TERM_INVESTMENTS,
     )
     combine(
         values,
         "net_debt",
         ("debt", "cash_and_investments"),
         lambda a, b: a - b,
-        "Finanzschulden minus Zahlungsmittel und kurzfristige Anlagen",
+        text.DEBT_MINUS_CASH_AND_SHORT_TERM_INVESTMENTS,
     )
     return values
 

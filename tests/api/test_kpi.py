@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "filings"
 NFLX = "1065280"
 UBER = "1543151"
 NVDA = "1045810"
-UNAVAILABLE = "Kein Sprachmodell eingerichtet."
+UNAVAILABLE = "No language model configured."
 
 
 class NoCalls:
@@ -693,4 +693,4 @@ def test_kpi_entry_limit_returns_localized_error(client, operation):
     entries = [{"name": f"Betriebskennzahl {index}"} for index in range(151)]
     rejected = client.post(f"/api/company/MELI/kpis/{operation}", json={"entries": entries})
     assert rejected.status_code == 422
-    assert rejected.json()["detail"] == "Die KPI-Liste darf höchstens 150 Kennzahlen enthalten."
+    assert rejected.json()["detail"] == "The KPI list can contain up to 150 metrics."

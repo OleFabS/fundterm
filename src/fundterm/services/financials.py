@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from fundterm import text
 from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS
 from fundterm.providers.sec.normalize import duration, fiscal_period, normalize
 from fundterm.services.statement_templates import bank_issuer, statement_templates
@@ -41,7 +42,7 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
             "derived": True,
             "derivation": {
                 "operation": "ltm",
-                "formula": f"Stichtagswert {end}",
+                "formula": text.VALUE_AT_PERIOD_END.format(end),
                 "periods": [[row["end"], row["end"]]],
                 "tags": [row["tag"]],
             },
@@ -75,7 +76,7 @@ def trailing_twelve_months(rows: list[dict]) -> dict | None:
                 ),
                 "derivation": {
                     "operation": "ltm",
-                    "formula": f"GJ {year} + {months}M {year + 1} − {months}M {year}",
+                    "formula": text.LTM_BRIDGE.format(year, months, year + 1, months, year),
                     "periods": [[row["start"], row["end"]] for row in inputs],
                     "tags": [row["tag"] for row in inputs],
                 },
@@ -114,9 +115,9 @@ def ltm_share_rows(rows: list[dict], end: str) -> list[dict]:
         )
         template = inputs[-1] if inputs else max(history, key=lambda row: row["end"])
         reason = (
-            "Aktienzahl für das letzte Quartal fehlt."
+            text.LATEST_QUARTERLY_SHARE_COUNT_UNAVAILABLE
             if count
-            else "Vier aufeinanderfolgende Quartalswerte fehlen."
+            else text.FOUR_CONSECUTIVE_QUARTERLY_VALUES_ARE_REQUIRED
         )
         result.append(
             {
@@ -135,9 +136,9 @@ def ltm_share_rows(rows: list[dict], end: str) -> list[dict]:
                 else [],
                 "derivation": {
                     "operation": "ltm",
-                    "formula": "Aktienzahl des letzten Quartals"
+                    "formula": text.LATEST_QUARTERLY_SHARE_COUNT
                     if count
-                    else "Summe der letzten vier Quartale",
+                    else text.SUM_OF_THE_LAST_FOUR_QUARTERS,
                     "periods": [[row.get("start") or row["end"], row["end"]] for row in inputs],
                     "tags": [row["tag"] for row in inputs if row.get("tag")],
                 }
@@ -181,10 +182,8 @@ def financials(
         "ltm": ltm,
         "source": "SEC",
         "foreign_issuer": foreign,
-        "quarterly_note": "Quartalswerte aus Yahoo bzw. 6-K folgen in einem späteren Meilenstein."
-        if foreign
-        else None,
-        "hint": None if rows else "Keine auswertbaren XBRL-Finanzdaten bei der SEC.",
+        "quarterly_note": text.NO_QUARTERLY_DATA if foreign else None,
+        "hint": None if rows else text.NO_USABLE_XBRL_FINANCIAL_DATA_FROM_THE_SEC,
     }
 
 
@@ -217,6 +216,6 @@ def with_quarterly(
             key=lambda row: (row["end"], row["metric"], row["period"], row["unit"]),
         ),
         "hint": None if quarterly else sec["hint"],
-        "quarterly_note": None if quarterly else "Keine Quartalswerte bei Yahoo verfügbar.",
+        "quarterly_note": None if quarterly else text.NO_QUARTERLY_VALUES_FROM_YAHOO,
         "quarterly_stale": yahoo["stale"],
     }

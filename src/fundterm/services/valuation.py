@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 from math import prod
 from typing import TYPE_CHECKING
 
+from fundterm import text
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecError
 from fundterm.providers.sec.concepts import BANK_CONCEPTS, CONCEPTS, SUPPORT_CONCEPTS, Concept
@@ -49,41 +50,41 @@ SHARES = Concept(
 FUNDAMENTAL_CONCEPTS = (*CONCEPTS, *SUPPORT_CONCEPTS, *BANK_CONCEPTS, SHARES)
 METRIC_NAMES.update(
     {
-        "share_price": "Kurs je Stammaktie in Berichtswährung",
-        "market_cap": "Marktkapitalisierung",
+        "share_price": text.PRICE_PER_ORDINARY_SHARE_IN_REPORTING_CURRENCY,
+        "market_cap": text.MARKET_CAP,
         "enterprise_value": "Enterprise Value",
-        "shares_outstanding": "Ausstehende Stammaktien",
-        "dividends_per_quote": "Dividenden je Kurseinheit (LTM)",
-        "yahoo_close": "Yahoo-Schlusskurs",
-        "fx": "Wechselkurs",
-        "security_ratio": "Stammaktien je Kurseinheit",
-        "trading_close": "Schlusskurs in Kurswährung",
-        "split_factor": "Seitherige Splits",
+        "shares_outstanding": text.ORDINARY_SHARES_OUTSTANDING,
+        "dividends_per_quote": text.DIVIDENDS_PER_TRADED_SHARE_LTM,
+        "yahoo_close": text.YAHOO_CLOSING_PRICE,
+        "fx": text.EXCHANGE_RATE,
+        "security_ratio": text.ORDINARY_SHARES_PER_TRADED_SHARE,
+        "trading_close": text.CLOSING_PRICE_IN_TRADING_CURRENCY,
+        "split_factor": text.SUBSEQUENT_SPLITS,
     }
 )
 
 
 def earnings_multiple(price: float, earnings: float) -> float:
     if earnings < 0:
-        raise NotApplicable("negativer Gewinn")
+        raise NotApplicable(text.NEGATIVE_EARNINGS)
     return quotient(price, earnings)
 
 
 VALUATION_CATALOG = (
     Ratio(
         "pe",
-        "Bewertung",
-        "KGV",
-        "Kurs je Stammaktie geteilt durch veröffentlichtes verwässertes LTM-EPS",
+        text.VALUATION,
+        text.P_E,
+        text.PRICE_PER_ORDINARY_SHARE_DIVIDED_BY_REPORTED_DILUTED_LTM_EPS,
         "×",
         ("share_price", "eps_diluted"),
         earnings_multiple,
     ),
     Ratio(
         "ev_ebitda",
-        "Bewertung",
+        text.VALUATION,
         "EV/EBITDA",
-        "Enterprise Value geteilt durch veröffentlichtes LTM-EBITDA",
+        text.ENTERPRISE_VALUE_DIVIDED_BY_REPORTED_LTM_EBITDA,
         "×",
         ("enterprise_value", "ebitda"),
         quotient,
@@ -91,9 +92,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "ev_sales",
-        "Bewertung",
-        "EV/Umsatz",
-        "Enterprise Value geteilt durch veröffentlichten LTM-Umsatz",
+        text.VALUATION,
+        text.EV_SALES,
+        text.ENTERPRISE_VALUE_DIVIDED_BY_REPORTED_LTM_REVENUE,
         "×",
         ("enterprise_value", "revenue"),
         quotient,
@@ -101,9 +102,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "price_sales",
-        "Bewertung",
-        "KUV",
-        "Marktkapitalisierung geteilt durch veröffentlichten LTM-Umsatz",
+        text.VALUATION,
+        text.P_S,
+        text.MARKET_CAP_DIVIDED_BY_REPORTED_LTM_REVENUE,
         "×",
         ("market_cap", "revenue"),
         quotient,
@@ -111,18 +112,18 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "price_book",
-        "Bewertung",
-        "KBV",
-        "Marktkapitalisierung geteilt durch zuletzt veröffentlichtes Eigenkapital",
+        text.VALUATION,
+        text.P_B,
+        text.MARKET_CAP_DIVIDED_BY_LATEST_REPORTED_EQUITY,
         "×",
         ("market_cap", "equity"),
         quotient,
     ),
     Ratio(
         "fcf_yield",
-        "Bewertung",
-        "FCF-Rendite",
-        "Veröffentlichter LTM-Free-Cashflow geteilt durch Marktkapitalisierung",
+        text.VALUATION,
+        text.FCF_YIELD,
+        text.REPORTED_LTM_FREE_CASH_FLOW_DIVIDED_BY_MARKET_CAP,
         "%",
         ("fcf", "market_cap"),
         percentage,
@@ -130,9 +131,9 @@ VALUATION_CATALOG = (
     ),
     Ratio(
         "dividend_yield",
-        "Bewertung",
-        "Dividendenrendite",
-        "Yahoo-Dividenden je Kurseinheit der letzten zwölf Monate geteilt durch Schlusskurs",
+        text.VALUATION,
+        text.DIVIDEND_YIELD,
+        text.YAHOO_DIVIDENDS_PER_TRADED_SHARE_OVER_THE_LAST_TWELVE_MONTHS,
         "%",
         ("dividends_per_quote", "yahoo_close"),
         percentage,
@@ -399,7 +400,7 @@ class Valuation:
             parts.append(
                 {
                     "value": shares,
-                    "unit": "Aktien",
+                    "unit": text.SHARES,
                     "source": security.source,
                     "filed": security.filed,
                 }
@@ -411,7 +412,7 @@ class Valuation:
             **derived(
                 quote["value"] * rate / shares,
                 parts,
-                "Umrechnung in Berichtswährung je Stammaktie",
+                text.CONVERSION_TO_REPORTING_CURRENCY_PER_ORDINARY_SHARE,
                 unit,
             ),
             "end": quote.get("end"),
@@ -463,7 +464,7 @@ class Valuation:
                         "source": "Yahoo · Splits",
                     },
                 ],
-                "Yahoo-Schlusskurs mal nachfolgende Splits",
+                text.YAHOO_CLOSING_PRICE_MULTIPLIED_BY_SUBSEQUENT_SPLITS,
             )
             if factor != 1
             else close
@@ -477,7 +478,7 @@ class Valuation:
             values["dividends_per_quote"] = {
                 "value": sum(item["value"] for item in dividends),
                 "unit": currency,
-                "source": "Yahoo · Dividenden",
+                "source": text.YAHOO_DIVIDENDS,
                 "end": seen,
                 "derived": True,
                 "components": [
@@ -533,7 +534,7 @@ class Valuation:
         }
         value = fact["value"] * factor if shares else fact["value"] / factor
         return {
-            **derived(value, [fact, split], "Umrechnung auf Aktienbasis des Stichtags"),
+            **derived(value, [fact, split], text.ADJUSTED_FOR_SPLITS_THROUGH_THE_VALUATION_DATE),
             "end": fact.get("end"),
         }
 
@@ -541,21 +542,21 @@ class Valuation:
         values = {**self._fundamentals_at(day), **self.quote(day)}
         close = values.get("trading_close")
         if close is None:
-            return values, "Historischer Schlusskurs fehlt"
+            return values, text.HISTORICAL_CLOSING_PRICE_UNAVAILABLE
         security = next((item for item in reversed(self.security) if item.filed <= day), None)
         if self.foreign and security is None:
-            return values, "ADR-Verhältnis nicht belegt"
+            return values, text.ADR_RATIO_UNAVAILABLE
         reporting_currency = (values.get("revenue") or values.get("equity") or {}).get(
             "unit", self.fundamentals.currency
         )
         if not reporting_currency:
-            return values, "Berichtswährung fehlt"
+            return values, text.REPORTING_CURRENCY_UNAVAILABLE
         currency = close["unit"]
         converted = self._share_conversion(
             close, currency, reporting_currency, close["end"], security
         )
         if converted is None:
-            return values, f"Wechselkurs {currency}/{reporting_currency} fehlt"
+            return values, text.EXCHANGE_RATE_UNAVAILABLE.format(currency, reporting_currency)
         values["share_price"] = converted
         if eps := values.get("eps_diluted"):
             values["eps_diluted"] = self._reported_basis(eps, close["end"])
@@ -564,7 +565,7 @@ class Valuation:
             values["market_cap"] = derived(
                 values["share_price"]["value"] * shares["value"],
                 [values["share_price"], shares],
-                "Kurs je Stammaktie mal ausstehende Stammaktien",
+                text.PRICE_PER_ORDINARY_SHARE_MULTIPLIED_BY_ORDINARY_SHARES,
                 reporting_currency,
             )
         combine(
@@ -572,8 +573,7 @@ class Valuation:
             "enterprise_value",
             ("market_cap", "debt", "cash_and_investments"),
             lambda cap, debt, liquid: cap + debt - liquid,
-            "Marktkapitalisierung plus Finanzschulden minus "
-            "Zahlungsmittel und kurzfristige Anlagen",
+            text.MARKET_CAP_PLUS_DEBT_MINUS_CASH_AND_SHORT_TERM_INVESTMENTS,
         )
         return values, None
 

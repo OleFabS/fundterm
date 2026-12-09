@@ -170,7 +170,7 @@ def test_a_failed_conversion_does_not_remove_reported_values_or_other_conversion
     assert failed["conversions"]["margin"]["value"] == 100
     assert profit["points"]["quarter"][1]["conversions"]["growth"]["value"] == 100
     assert len(catalog["warnings"]) == 1
-    assert "Umsatz" in catalog["warnings"][0]
+    assert "Total Revenues" in catalog["warnings"][0]
     assert "internal detail" not in catalog["warnings"][0]
 
 

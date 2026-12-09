@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
+from fundterm import text
 from fundterm.kpi.documents import (
     DATED_END,
     classify_6k,
@@ -146,11 +147,11 @@ async def date_quarter_rows(
             return end, {
                 "filed": filing["filingDate"],
                 "accessions": [filing["accessionNumber"]],
-                "availability": "Eingang des 6-K mit Quartalszahlen",
+                "availability": text.FORM_6_K_WITH_QUARTERLY_RESULTS_FILED,
             }
         return end, {
             "filed": (date.fromisoformat(end) + timedelta(days=60)).isoformat(),
-            "availability": "Kein passendes 6-K gefunden · Periodenende plus 60 Tage",
+            "availability": text.NO_MATCHING_FORM_6_K_FOUND_PERIOD_END_PLUS_60_DAYS,
         }
 
     dates = dict(

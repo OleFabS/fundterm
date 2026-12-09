@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
+from fundterm import text as messages
 from fundterm.llm.base import LlmError, validate
 
 
@@ -49,16 +50,16 @@ class Ollama:
                 response.raise_for_status()
                 body = response.json()
         except httpx.TimeoutException as error:
-            raise LlmError(f"{self.name} hat nicht rechtzeitig geantwortet.") from error
+            raise LlmError(messages.MODEL_TIMEOUT.format(self.name)) from error
         except (httpx.HTTPError, ValueError) as error:
-            raise LlmError(f"{self.name} ist nicht erreichbar: {error}") from error
+            raise LlmError(messages.MODEL_UNREACHABLE.format(self.name, error)) from error
         message = body.get("message") or {}
         content = message.get("content") or ""
         if not content.strip():
             reason = body.get("done_reason") or "leer"
-            raise LlmError(f"{self.name} lieferte eine leere Antwort ({reason}).")
+            raise LlmError(messages.MODEL_EMPTY_RESPONSE_REASON.format(self.name, reason))
         try:
             parsed = json.loads(content)
         except ValueError as error:
-            raise LlmError(f"{self.name} lieferte kein gültiges JSON.") from error
+            raise LlmError(messages.MODEL_INVALID_JSON.format(self.name)) from error
         return validate(schema, parsed, self.name)

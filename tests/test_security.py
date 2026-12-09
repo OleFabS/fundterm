@@ -42,7 +42,7 @@ def test_config_survives_restart(tmp_path):
         client.post("/api/settings", json={"name": "Alice", "email": "alice@example.org"})
     assert (tmp_path / "config.json").stat().st_mode & 0o777 == 0o600
     with TestClient(create_app(tmp_path), base_url="http://127.0.0.1") as client:
-        assert client.get("/api/settings").json()["name"] == "Alice"
+        assert client.get("/api/settings").json() == {"configured": True}
 
 
 def test_localhost_host_is_accepted(client):

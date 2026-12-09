@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from math import prod
 from typing import TYPE_CHECKING
 
+from fundterm import text
 from fundterm.providers.base import ProviderError
 from fundterm.services.market import ANALYST_TTL
 from fundterm.services.ratios import (
@@ -25,11 +26,11 @@ if TYPE_CHECKING:
 
 METRIC_NAMES.update(
     {
-        "forward_price": "Kurs je Einheit des EPS-Konsens",
-        "forward_eps": "Zeitgewichteter EPS-Konsens für die nächsten zwölf Monate",
-        "forward_sales": "Zeitgewichteter Umsatzkonsens für die nächsten zwölf Monate",
-        "eps_growth_consensus": "EPS-Konsenswachstum vom laufenden zum nächsten Geschäftsjahr",
-        "forward_pe": "Forward-KGV",
+        "forward_price": text.PRICE_PER_UNIT_OF_EPS_CONSENSUS,
+        "forward_eps": text.TIME_WEIGHTED_EPS_CONSENSUS_FOR_THE_NEXT_TWELVE_MONTHS,
+        "forward_sales": text.TIME_WEIGHTED_REVENUE_CONSENSUS_FOR_THE_NEXT_TWELVE_MONTHS,
+        "eps_growth_consensus": text.CONSENSUS_EPS_GROWTH_FROM_THE_CURRENT_FISCAL_YEAR_TO_THE_NEXT,
+        "forward_pe": text.FORWARD_P_E,
     }
 )
 
@@ -37,8 +38,8 @@ FORWARD_CATALOG = (
     Ratio(
         "forward_pe",
         "Forward",
-        "Forward-KGV",
-        "Kurs geteilt durch den zeitgewichteten EPS-Konsens der nächsten zwölf Monate",
+        text.FORWARD_P_E,
+        text.PRICE_DIVIDED_BY_TIME_WEIGHTED_EPS_CONSENSUS_FOR_THE_NEXT,
         "×",
         ("forward_price", "forward_eps"),
         earnings_multiple,
@@ -46,9 +47,8 @@ FORWARD_CATALOG = (
     Ratio(
         "forward_ev_sales",
         "Forward",
-        "Forward-EV/Umsatz",
-        "Enterprise Value geteilt durch den zeitgewichteten Umsatzkonsens "
-        "der nächsten zwölf Monate",
+        text.FORWARD_EV_SALES,
+        text.ENTERPRISE_VALUE_DIVIDED_BY_TIME_WEIGHTED_REVENUE_CONSENSUS,
         "×",
         ("enterprise_value", "forward_sales"),
         quotient,
@@ -58,7 +58,7 @@ FORWARD_CATALOG = (
         "peg",
         "Forward",
         "PEG",
-        "Forward-KGV geteilt durch das geschätzte EPS-Wachstum in Prozent",
+        text.FORWARD_P_E_DIVIDED_BY_ESTIMATED_EPS_GROWTH_IN_PERCENT,
         "×",
         ("forward_pe", "eps_growth_consensus"),
         quotient,
@@ -89,7 +89,7 @@ def weighted(estimates: list[Fact], snapshot: dict) -> Fact | None:
     return derived(
         sum(part["value"] * part["weight"] for part in parts),
         parts,
-        "Konsens laufendes und folgendes Geschäftsjahr, zeitgewichtet",
+        text.TIME_WEIGHTED_CONSENSUS_FOR_THE_CURRENT_AND_NEXT_FISCAL_YEARS,
     )
 
 
@@ -121,7 +121,7 @@ def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
                 else derived(
                     price["value"] * split,
                     [price, {"value": split, "unit": "×", "source": "Yahoo · Splits"}],
-                    "Kurs auf Aktienbasis des Konsens",
+                    text.PRICE_ON_THE_CONSENSUS_SHARE_BASIS,
                 )
             )
         current, following = eps["components"]
@@ -129,7 +129,7 @@ def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
             values["eps_growth_consensus"] = derived(
                 growth(following["value"], current["value"]),
                 [current, following],
-                "EPS-Wachstum laufendes zu folgendem Geschäftsjahr",
+                text.EPS_GROWTH_FROM_THE_CURRENT_FISCAL_YEAR_TO_THE_NEXT,
                 "%",
             )
         except NotApplicable:
@@ -137,7 +137,7 @@ def forward_cells(valuation: Valuation, snapshot: dict) -> dict[str, dict]:
     if sales := weighted(snapshot.get("revenue", []), snapshot):
         ev = values.get("enterprise_value")
         if ev and ev["unit"] != sales["unit"]:
-            reason = "Währung des Umsatzkonsens passt nicht zur Berichtswährung"
+            reason = text.REVENUE_CONSENSUS_CURRENCY_DIFFERS_FROM_REPORTING_CURRENCY
         else:
             values["forward_sales"] = sales
     cells = {}

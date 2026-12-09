@@ -386,4 +386,4 @@ def test_foreign_quarter_availability_requires_matching_earnings_and_falls_back(
         date_quarter_rows(Service(), {**company, "filings": filings[:1]}, [quarter], [])
     )
     assert rows[0]["filed"] == "2026-11-29"
-    assert "60 Tage" in rows[0]["availability"]
+    assert "60 days" in rows[0]["availability"]

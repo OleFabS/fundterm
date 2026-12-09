@@ -132,5 +132,5 @@ def test_quarter_uses_ltm_for_turnover_and_propagates_derived_q4():
         assert turnover["derived"]
     margin = next(i for i in CATALOG if i.key == "gross_margin")
     assert calculate(margin, periods.inputs("quarter", end))["value"] == 40
-    assert calculate(margin, {}, bank=True)["reason"] == "für Banken nicht anwendbar"
+    assert calculate(margin, {}, bank=True)["reason"] == "Not applicable to banks"
     assert calculate(margin, {})["value"] is None

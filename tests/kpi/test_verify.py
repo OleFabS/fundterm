@@ -71,14 +71,14 @@ def test_prior_year_column_of_the_same_row_is_rejected(nflx):
         column="Q3'26",
     )
     assert evidence.status == "unbestaetigt"
-    assert "nicht unter" in evidence.reason
+    assert "does not appear under" in evidence.reason
 
 
 def test_prior_year_value_without_a_column_is_rejected(nflx):
     row = next(row for row in nflx.rows if row.text.startswith("Revenue | $"))
     evidence = verify(nflx, quote=row.text, value=11_510_000_000, period="2026-Q3")
     assert evidence.status == "unbestaetigt"
-    assert "nicht unter" in evidence.reason
+    assert "does not appear under" in evidence.reason
 
 
 def test_claiming_the_prior_year_column_for_the_current_period_is_rejected(nflx):
@@ -92,7 +92,7 @@ def test_claiming_the_prior_year_column_for_the_current_period_is_rejected(nflx)
         column="Q3'25",
     )
     assert evidence.status == "unbestaetigt"
-    assert "Periode" in evidence.reason
+    assert "2026-Q3" in evidence.reason
 
 
 def test_uber_row_rejects_the_prior_year_column(uber):
@@ -131,7 +131,7 @@ def test_a_blank_top_left_header_cell_does_not_shift_the_columns():
     )
     assert correct.status == "bestaetigt", correct.reason
     assert shifted.status == "unbestaetigt"
-    assert "nicht unter" in shifted.reason
+    assert "does not appear under" in shifted.reason
 
 
 def test_a_prior_year_figure_in_prose_is_not_confirmed():
@@ -171,7 +171,7 @@ def test_a_forecast_figure_in_prose_is_not_confirmed(sentence):
     document_ = parse(f"<p>{sentence}</p>")
     evidence = verify(document_, quote="$13.4 billion", value=13_400_000_000, period="2026-Q4")
     assert evidence.status == "unbestaetigt"
-    assert "Prognose" in evidence.reason
+    assert "forecast" in evidence.reason
 
 
 FX_KPI = "Revenue F/X Neutral Y/Y % Growth"
@@ -282,7 +282,7 @@ def test_quote_not_in_the_document_is_rejected(nflx):
         nflx, quote="Revenue grew to 99,999 million", value=99_999_000_000, period="2026-Q3"
     )
     assert evidence.status == "unbestaetigt"
-    assert "nicht im Dokument" in evidence.reason
+    assert "not found in the document" in evidence.reason
 
 
 def test_wrong_number_for_a_real_row_is_rejected(uber):
@@ -293,7 +293,7 @@ def test_wrong_number_for_a_real_row_is_rejected(uber):
         period="2026-Q3",
     )
     assert evidence.status == "unbestaetigt"
-    assert "nicht an der Fundstelle" in evidence.reason
+    assert "does not appear in the source excerpt" in evidence.reason
 
 
 def test_million_heading_scales_a_bare_table_cell(nflx):
@@ -473,7 +473,7 @@ def test_jpm_prose_fallback_checks_the_sentence():
     assert document_period(jpm)[0] == "2026-Q3"
     prior = verify(jpm, quote="$3.4 billion", value=3_400_000_000, period="2026-Q3")
     assert prior.status == "unbestaetigt"
-    assert "Vergleichsperiode" in prior.reason
+    assert "comparison period" in prior.reason
 
 
 @pytest.mark.parametrize(
@@ -557,7 +557,7 @@ def test_pfe_annual_caption_is_not_a_quarterly_header():
         period_end="2025-12-31",
     )
     assert evidence.status == "unbestaetigt"
-    assert "nicht unter" in evidence.reason
+    assert "does not appear under" in evidence.reason
 
 
 def test_walmart_percentage_points_and_forecast():
@@ -569,7 +569,7 @@ def test_walmart_percentage_points_and_forecast():
         assert verify(filing, value=other, **kwargs).status == "unbestaetigt"
     forecast = verify(filing, quote="4.9% to 5.2%", value=4.9, period="Q3 FY27", unit="%")
     assert forecast.status == "unbestaetigt"
-    assert "Prognose" in forecast.reason
+    assert "forecast" in forecast.reason
 
 
 def test_asml_percentage_unit_comes_from_a_printed_row_label():
@@ -613,7 +613,7 @@ def test_jpm_q4_accepts_quarterly_nii_and_rejects_full_year_figures():
         period="2025-Q4",
     )
     assert annual.status == "unbestaetigt"
-    assert "Mehrquartalszeitraum" in annual.reason
+    assert "spanning multiple quarters" in annual.reason
 
     supplement = document("kpi_jpm_q4_nii.html")
     annual_nii = verify(
@@ -631,7 +631,7 @@ def test_prose_rejects_other_non_quarterly_periods(duration):
     source = parse(f"<p>For the {duration} December 31, revenue was $2 billion.</p>")
     evidence = verify(source, quote="revenue was $2 billion", value=2e9, period="2025-Q4")
     assert evidence.status == "unbestaetigt"
-    assert "Mehrquartalszeitraum" in evidence.reason
+    assert "spanning multiple quarters" in evidence.reason
 
 
 def test_preceding_rows_keeps_shared_whitespace_offset():
@@ -878,7 +878,7 @@ def test_missing_column_requires_one_period_header(headers):
     )
     evidence = verify(source, row_label="Revenue", value=10, period="Q4'25")
     assert evidence.status == UNCONFIRMED
-    assert "keine Spalte" in evidence.reason
+    assert "does not identify a column" in evidence.reason
 
 
 def test_short_label_may_omit_generic_words_but_not_the_segment():
@@ -1620,7 +1620,7 @@ def test_rounded_meli_gmv_needs_the_precise_quarterly_amount():
         period_end="2026-09-30",
     )
     assert evidence.status == UNCONFIRMED
-    assert evidence.reason == "gerundet, genauer Wert im Dokument"
+    assert evidence.reason == "Rounded, with a more precise value in the document"
     assert (
         verify(
             source,
@@ -1697,7 +1697,7 @@ def test_rounded_rate_is_unconfirmed_if_the_table_has_a_precise_rate():
         period="2026-Q3",
     )
     assert evidence.status == UNCONFIRMED
-    assert evidence.reason == "gerundet, genauer Wert im Dokument"
+    assert evidence.reason == "Rounded, with a more precise value in the document"
 
 
 @pytest.mark.parametrize(

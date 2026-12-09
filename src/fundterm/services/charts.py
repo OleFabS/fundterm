@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from datetime import date
 from math import isfinite
 
+from fundterm import text
 from fundterm.kpi.documents import quarter_end_of
 from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.financials import ltm_share_rows
@@ -22,7 +23,7 @@ def point(row: dict, *, source: str = "SEC", **details: object) -> dict:
     end = date.fromisoformat(row["end"]).isoformat()
     value = row["value"]
     if value is not None and (not isinstance(value, (int, float)) or not isfinite(value)):
-        raise ValueError("Ungültiger Reihenwert")
+        raise ValueError(text.INVALID_SERIES_VALUE)
     return {
         "end": end,
         "calendar_quarter": quarter_end_of(end),
@@ -41,7 +42,7 @@ def _optional_values(warnings: list[str], section: str) -> Iterator[None]:
     try:
         yield
     except Exception:
-        warning = f"{section} teilweise nicht verfügbar."
+        warning = text.SECTION_PARTIALLY_UNAVAILABLE.format(section)
         if warning not in warnings:
             warnings.append(warning)
 
@@ -199,7 +200,7 @@ def build_catalog(
     blocks = segments.get("blocks") or []
     counts = Counter(block.get("title") for block in blocks if isinstance(block, dict))
     for block in blocks:
-        with _optional_values(warnings, "Segmente"):
+        with _optional_values(warnings, text.SEGMENTS):
             group = block["title"]
             group_key = _identity(
                 *(
@@ -210,7 +211,7 @@ def build_catalog(
             for item in [*block["rows"], block["total"]]:
                 total = item is block["total"]
                 for value in item["values"]:
-                    with _optional_values(warnings, "Segmente"):
+                    with _optional_values(warnings, text.SEGMENTS):
                         unit = value.get("unit") or ""
                         parts = ["segment", group, item["label"], unit, "total" if total else "row"]
                         if counts[group] > 1:
@@ -219,9 +220,9 @@ def build_catalog(
                         row = series(
                             key,
                             "segment",
-                            item["label"],
+                            text.segment_label(item["label"]),
                             unit,
-                            group=group,
+                            group=text.segment_label(group),
                             group_key=group_key,
                             total=total,
                         )
@@ -289,7 +290,7 @@ def build_catalog(
 
     for cadence, rows in ratios.items():
         for item in rows:
-            with _optional_values(warnings, "Kennzahlen"):
+            with _optional_values(warnings, text.RATIOS):
                 row = series(
                     f"ratio:{item['key']}",
                     "ratio",
@@ -302,7 +303,7 @@ def build_catalog(
                     daily=item["key"] in VALUATIONS,
                 )
                 for value in item.get("cells") or []:
-                    with _optional_values(warnings, "Kennzahlen"):
+                    with _optional_values(warnings, text.RATIOS):
                         inputs = value.get("inputs", [])
                         sources = dict.fromkeys(
                             part["source"] for part in inputs if part.get("source")

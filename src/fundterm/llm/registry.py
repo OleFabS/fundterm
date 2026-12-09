@@ -2,6 +2,7 @@ import os
 from dataclasses import dataclass
 from importlib.util import find_spec
 
+from fundterm import text
 from fundterm.config import LlmSettings
 from fundterm.llm.base import LlmProvider
 from fundterm.llm.openai_compat import OpenAICompatible
@@ -34,9 +35,9 @@ def ollama_root(base_url: str) -> str:
 
 def claude_unavailable_reason() -> str | None:
     if os.environ.get("FUNDTERM_DEV") != "1":
-        return "Claude Code gespeichert, Server läuft ohne FUNDTERM_DEV=1."
+        return text.CLAUDE_DEV_DISABLED
     if find_spec("fundterm.llm.dev_claude") is None:
-        return "Claude Code ist nur im Entwicklungscheckout verfügbar."
+        return text.CLAUDE_CODE_IS_AVAILABLE_ONLY_IN_THE_DEVELOPMENT_CHECKOUT
     return None
 
 
@@ -50,11 +51,11 @@ def available_choices() -> list[Choice]:
 
 def unavailable_reason(settings: LlmSettings) -> str | None:
     if settings.provider is None:
-        return "Kein Anbieter eingerichtet."
+        return text.NO_PROVIDER_CONFIGURED
     if settings.provider == "claude":
         return claude_unavailable_reason()
     if settings.provider == "openai" and not settings.model:
-        return "Für den Anbieter ist noch kein Modell ausgewählt."
+        return text.SELECT_A_MODEL_FOR_THE_PROVIDER
     return None
 
 

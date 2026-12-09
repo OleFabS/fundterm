@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from fundterm import text
 from fundterm.config import LlmSettings
 from fundterm.llm.base import LlmError
 from fundterm.llm.registry import (
@@ -59,13 +60,13 @@ def validated_url(base_url: str) -> str:
             return base_url
     except ValueError:
         pass
-    raise HTTPException(422, "Ungültige Basis-URL.")
+    raise HTTPException(422, text.INVALID_BASE_URL)
 
 
 def draft_settings(update: LlmUpdate, current: LlmSettings) -> LlmSettings:
     model = (update.model or "").strip() or None
     if model and update.provider is None:
-        raise HTTPException(422, "Wähle zuerst einen Anbieter für das Modell.")
+        raise HTTPException(422, text.SELECT_A_MODEL_PROVIDER_FIRST)
     base_url = (update.base_url or "").strip() or None
     if base_url:
         validated_url(base_url)
@@ -103,16 +104,16 @@ async def endpoint_json(
             body = response.json()
     except httpx.HTTPStatusError as error:
         raise HTTPException(
-            502, f"Der Anbieter antwortet mit HTTP {error.response.status_code}."
+            502, text.PROVIDER_HTTP_STATUS.format(error.response.status_code)
         ) from error
     except httpx.TimeoutException as error:
-        raise HTTPException(504, "Der Anbieter hat nicht rechtzeitig geantwortet.") from error
+        raise HTTPException(504, text.THE_PROVIDER_TIMED_OUT) from error
     except (httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
         raise HTTPException(
-            502, "Der Anbieter ist nicht erreichbar oder liefert kein gültiges JSON."
+            502, text.THE_PROVIDER_IS_UNREACHABLE_OR_RETURNED_INVALID_JSON
         ) from error
     if not isinstance(body, dict):
-        raise HTTPException(502, "Der Anbieter liefert ein unerwartetes Antwortformat.")
+        raise HTTPException(502, text.THE_PROVIDER_RETURNED_AN_UNEXPECTED_RESPONSE_FORMAT)
     return body
 
 
@@ -128,7 +129,7 @@ async def llm_models(request: Request, base_url: str | None = None) -> dict:
     body = await endpoint_json("GET", endpoint, None if ollama else key)
     items = body.get("models" if ollama else "data")
     if not isinstance(items, list):
-        raise HTTPException(502, "Der Anbieter liefert keine gültige Modellliste.")
+        raise HTTPException(502, text.THE_PROVIDER_RETURNED_AN_INVALID_MODEL_LIST)
     field = "name" if ollama else "id"
     models = {
         item[field]
@@ -174,5 +175,5 @@ async def test_llm_connection(update: LlmUpdate, request: Request) -> dict:
             )
             valid_reply = bool(body.get("choices"))
         if not valid_reply:
-            raise HTTPException(502, "Der Anbieter hat keine Modellantwort geliefert.")
+            raise HTTPException(502, text.THE_PROVIDER_RETURNED_NO_MODEL_RESPONSE)
     return {"ok": True}

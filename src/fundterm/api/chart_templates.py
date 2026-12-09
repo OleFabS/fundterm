@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from fundterm import text
 from fundterm.api.company import service
 from fundterm.providers.sec.tickers import normalize_ticker
 
@@ -46,19 +47,19 @@ class Setup(BaseModel):
     def validate_tickers(cls, tickers: list[str]) -> list[str]:
         tickers = [normalize_ticker(ticker) for ticker in tickers]
         if any(not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,15}", ticker) for ticker in tickers):
-            raise ValueError("Ungültiger Ticker")
+            raise ValueError(text.INVALID_TICKER)
         if len(set(tickers)) != len(tickers):
-            raise ValueError("Ticker müssen eindeutig sein")
+            raise ValueError(text.TICKERS_MUST_BE_UNIQUE)
         return tickers
 
     @model_validator(mode="after")
     def validate_setup(self) -> "Setup":
         if self.start and self.end and self.start > self.end:
-            raise ValueError("Das Startdatum liegt nach dem Enddatum")
+            raise ValueError(text.START_DATE_IS_AFTER_END_DATE)
         if any(set(item.companies or {}) - set(self.tickers) for item in self.selections):
-            raise ValueError("Reiheneinstellungen erfordern eine ausgewählte Firma")
+            raise ValueError(text.SERIES_SETTINGS_REQUIRE_A_SELECTED_COMPANY)
         if len({item.id for item in self.selections}) != len(self.selections):
-            raise ValueError("Reihen müssen eindeutig sein")
+            raise ValueError(text.SERIES_MUST_BE_UNIQUE)
         return self
 
 

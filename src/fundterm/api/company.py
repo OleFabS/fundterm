@@ -2,6 +2,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from fundterm import text
 from fundterm.db.repo import Repository
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import SecClient, SecError
@@ -24,7 +25,7 @@ def freshness(result: dict) -> dict:
 def service(request: Request) -> CompanyService:
     state = request.app.state
     if state.config.read() is None:
-        raise HTTPException(428, "Einrichtung nötig: Name und E-Mail für SEC hinterlegen.")
+        raise HTTPException(428, text.SET_UP_SEC_ACCESS_FIRST)
     if state.company_service is None:
         state.company_service = CompanyService(
             Repository(state.directory / "fundterm.duckdb"), SecClient(state.config.read)
@@ -52,7 +53,7 @@ async def company(ticker: str, request: Request) -> dict:
 @router.get("/company/{ticker}/financials")
 async def company_financials(ticker: str, request: Request) -> dict:
     provider = service(request)
-    return await financial_data(provider, await provider.company(ticker))
+    return text.display_payload(await financial_data(provider, await provider.company(ticker)))
 
 
 async def financial_data(provider: CompanyService, result: dict) -> dict:
@@ -71,7 +72,7 @@ async def financial_data(provider: CompanyService, result: dict) -> dict:
         return {
             **sec,
             **freshness(result),
-            "quarterly_note": "Yahoo-Quartalswerte nicht verfügbar.",
+            "quarterly_note": text.QUARTERLY_DATA_FROM_YAHOO_IS_UNAVAILABLE,
         }
     return {
         **with_quarterly(
@@ -94,13 +95,13 @@ async def ratio_overview(ticker: str, request: Request) -> dict:
 @router.get("/company/{ticker}/ratios/daily")
 async def ratio_daily(ticker: str, request: Request, key: str, start: date | None = None) -> dict:
     if key not in VALUATIONS:
-        raise HTTPException(422, "Unbekanntes historisches Multiple")
+        raise HTTPException(422, text.UNKNOWN_HISTORICAL_MULTIPLE)
     return await daily_ratios(service(request), ticker, key, start)
 
 
 @router.get("/company/{ticker}/segments")
 async def segments(ticker: str, request: Request) -> dict:
-    return await company_segments(service(request), ticker)
+    return text.display_payload(await company_segments(service(request), ticker), segments=True)
 
 
 @router.get("/company/{ticker}/filings")

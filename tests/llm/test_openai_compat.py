@@ -78,14 +78,16 @@ def completion(content: str) -> dict:
 
 def run(provider: OpenAICompatible):
     return asyncio.run(
-        provider.complete(instructions="Extrahiere.", text="Umsatz 1,234", schema=Answer)
+        provider.complete(instructions="Extrahiere.", text="Total Revenues 1,234", schema=Answer)
     )
 
 
 def test_valid_response_becomes_the_model():
-    with FakeEndpoint(completion('{"value": 1234000000.0, "quote": "Umsatz 1,234"}')) as endpoint:
+    with FakeEndpoint(
+        completion('{"value": 1234000000.0, "quote": "Total Revenues 1,234"}')
+    ) as endpoint:
         answer = run(OpenAICompatible(endpoint.base_url, "fake"))
-    assert answer == Answer(value=1234000000.0, quote="Umsatz 1,234")
+    assert answer == Answer(value=1234000000.0, quote="Total Revenues 1,234")
 
 
 def test_request_carries_flat_schema_and_no_reasoning():
@@ -96,7 +98,7 @@ def test_request_carries_flat_schema_and_no_reasoning():
     assert body["response_format"]["type"] == "json_schema"
     assert body["response_format"]["json_schema"]["schema"] == strict_schema(Answer)
     assert body["messages"][0]["role"] == "system"
-    assert body["messages"][1]["content"] == "Umsatz 1,234"
+    assert body["messages"][1]["content"] == "Total Revenues 1,234"
     assert "secret" not in json.dumps(body)
 
 
@@ -107,19 +109,19 @@ def test_response_missing_a_field_is_a_validation_error_not_a_partial_value():
 
 
 def test_invalid_json_is_rejected():
-    with FakeEndpoint(completion("Der Umsatz betrug 1.234 Euro.")) as endpoint:
-        with pytest.raises(LlmError, match="kein gültiges JSON"):
+    with FakeEndpoint(completion("Der Total Revenues betrug 1.234 Euro.")) as endpoint:
+        with pytest.raises(LlmError, match="invalid JSON"):
             run(OpenAICompatible(endpoint.base_url, "fake"))
 
 
 def test_empty_response_is_rejected():
     with FakeEndpoint(completion("")) as endpoint:
-        with pytest.raises(LlmError, match="leere Antwort"):
+        with pytest.raises(LlmError, match="empty response"):
             run(OpenAICompatible(endpoint.base_url, "fake"))
 
 
 def test_unreachable_endpoint_is_a_readable_error():
-    with pytest.raises(LlmError, match="nicht erreichbar"):
+    with pytest.raises(LlmError, match="unreachable"):
         run(OpenAICompatible("http://127.0.0.1:9/v1", "fake"))
 
 
