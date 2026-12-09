@@ -331,10 +331,11 @@ tbody tr:last-child > * { border-bottom: 0; }
 .financial-grid thead th { white-space: nowrap; background: var(--bg); }
 .financial-grid th:first-child {
   z-index: 1;
-  min-inline-size: 15rem;
-  max-inline-size: 21rem;
+  min-inline-size: clamp(15rem, 27vw, 23rem);
+  max-inline-size: 23rem;
   border-inline-end: 1px solid var(--border);
 }
+.financial-grid .financial-header-unit { display: inline; color: var(--muted); }
 .financial-grid th[scope="row"] { padding-inline-start: calc(.5rem + var(--row-depth, 0) * 1.1rem); }
 .financial-row-heading { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr); align-items: center; gap: .35rem; }
 .financial-row-action .control { width: 1.3rem; min-height: 1.3rem; padding: 0; margin: 0; }

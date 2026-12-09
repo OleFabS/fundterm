@@ -15,22 +15,27 @@ const themes = {
   light: { background: "#ffffff", text: "#19241c", muted: "#46574b", grid: "#dce5d8" },
 };
 export type ChartTheme = keyof typeof themes;
-export const provenanceLegend = "● Berichtet / bestätigt    ○ Abgeleitet    ◌ Unbestätigt";
+export const provenanceLegend = "● Berichtet / bestätigt    † Abgeleitet (heller Balken / ○)    ◌ Unbestätigt";
 export const sourceLine = "Quelle: SEC-Filings, Yahoo · fundterm";
 const axisNumber = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 });
 
-function item(point: PlottedPoint | undefined, color: string, background: string, latestBar: boolean) {
+const barGap = .75;
+const categoryGap = .16;
+const maxBarWidth = 42;
+
+function item(point: PlottedPoint | undefined, color: string, background: string, bar: boolean, latest: boolean) {
   if (point?.value == null) return { value: null };
-  const flagged = point.derived || point.confirmed === false;
+  const unconfirmed = point.confirmed === false;
+  const outlined = unconfirmed || (!bar && point.derived);
   return {
     value: point.value,
-    symbolSize: flagged ? 10 : 6,
+    symbolSize: outlined || point.derived ? 10 : 6,
     itemStyle: {
-      color: flagged && !latestBar ? background : color,
-      opacity: latestBar ? .8 : 1,
+      color: outlined ? background : color,
+      opacity: bar && point.derived && !unconfirmed ? .82 : latest && bar ? .92 : 1,
       borderColor: color,
-      borderWidth: flagged && !latestBar ? 2 : 0,
-      borderType: point.confirmed === false ? "dashed" : "solid",
+      borderWidth: outlined ? 2 : 0,
+      borderType: unconfirmed ? "dashed" : "solid",
     },
   };
 }
@@ -82,7 +87,7 @@ function exportGraphics(data: ChartData, title: string, settings: ExportSettings
 
 export function chartOptions(data: ChartData, title: string, {
   theme: themeName = "dark", width = 900, image,
-}: { theme?: ChartTheme; width?: number; image?: ExportSettings } = {}): EChartsCoreOption {
+}: { theme?: ChartTheme; width?: number; image?: ExportSettings } = {}) {
   const theme = themes[themeName];
   const numberFormat = (decimals: number | undefined) => new Intl.NumberFormat("de-DE", {
     minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 4,
@@ -91,41 +96,66 @@ export function chartOptions(data: ChartData, title: string, {
   const active = data.lines.filter(line => !line.display?.hidden);
   const axes: { key: string; unit: string; inverse: boolean; color?: string; format: Intl.NumberFormat }[] = [];
   const bars = active.filter(line => line.style === "bar");
-  const stacked = bars.some(line => line.stack);
-  const groups = new Set(bars.map(line => line.stack && !line.display?.ownAxis
-    ? JSON.stringify([line.stack, line.unit, line.scale, line.display?.inverse]) : line.id)).size;
+  const axisKey = (line: ChartData["lines"][number]) => line.display?.ownAxis
+    ? line.id : JSON.stringify([line.unit, line.scale, line.display?.inverse ?? false]);
+  const groupKey = (line: ChartData["lines"][number]) => line.stack
+    ? JSON.stringify([line.stack, axisKey(line)]) : line.id;
+  const groups = [...new Set(bars.map(groupKey))];
   const categoryCount = Math.max(1, data.categories.length);
   const rightMargin = data.periodEnds ? 68 : 58;
   const axisGap = () => Math.min(60, Math.max(0, width * .4 - rightMargin) / Math.max(axes.length - 1, 1));
   const plotRight = () => rightMargin + axisGap() * Math.max(axes.length - 1, 0);
-  const dense = data.periodEnds && (width - rightMargin) / categoryCount < 60;
-  const fontSize = image?.labelSize ?? (dense ? 9 : 11);
+  const fontSize = image?.labelSize ?? 11;
+  const smallFont = Math.min(8, fontSize);
+  const compactFont = Math.min(7, smallFont);
 
   function barLabel(line: ChartData["lines"][number], index: number, label: string) {
     if (!data.periodEnds) return label;
+    const point = line.points[index];
+    if (point?.value == null) return "";
+    const value = point.value;
     const categoryWidth = (width - 18 - plotRight()) / categoryCount;
-    const barWidth = Math.min(42, categoryWidth * .78 / (1.3 * groups - .3));
+    const barWidth = Math.min(maxBarWidth,
+      categoryWidth * (1 - categoryGap) / (groups.length + (groups.length - 1) * barGap));
+    const stride = barWidth * (1 + barGap);
+    const slot = groups.indexOf(groupKey(line));
     const digits = label.replace(/[.,]/g, "").length;
-    const labelWidth = fontSize * (digits * .57 + (label.length - digits) * .32);
-    if (labelWidth <= barWidth * 1.3) return label;
-    if (labelWidth > categoryWidth || axes.length > 1 || line.display?.inverse || stacked) return "";
-    // A wide label can sit above adjacent bars when its bar is the tallest in the group.
-    const tallest = bars.reduce((best, bar) =>
-      (bar.points[index]?.value ?? -Infinity) > (best.points[index]?.value ?? -Infinity) ? bar : best,
-    );
-    return line === tallest ? label : "";
+    const labelWidth = digits * .57 + (label.length - digits) * .32;
+    const inverse = line.display?.inverse;
+    function fits(size: number) {
+      const reach = (labelWidth * size + barWidth) / 2 + 1;
+      if (reach > categoryWidth) return false;
+      return bars.every(other => {
+        const otherSlot = groups.indexOf(groupKey(other));
+        if (otherSlot === slot && other !== line && bars.indexOf(other) > bars.indexOf(line)) {
+          const stackedValue = other.points[index]?.value;
+          if (stackedValue && Math.sign(stackedValue) === Math.sign(value)) return false;
+        }
+        // Check the adjacent categories as well as neighboring bars in this category.
+        return [-1, 0, 1].every(offset => {
+          if (offset === 0 && otherSlot === slot) return true;
+          const otherValue = other.points[index + offset]?.value;
+          if (otherValue == null || Math.abs(offset * categoryWidth + (otherSlot - slot) * stride) >= reach) return true;
+          return !line.stack && !other.stack && !inverse && axisKey(other) === axisKey(line)
+            && Math.max(0, otherValue) < Math.max(0, value);
+        });
+      });
+    }
+    if (fits(fontSize)) return label;
+    if (fits(smallFont)) return `{small|${label}}`;
+    return fits(compactFont) ? `{compact|${label}}` : "";
   }
 
   const lines = active.map(line => {
     const color = line.display?.color ?? seriesColor(data.lines.indexOf(line));
     const formatted = formats.get(line)!;
     const inverse = line.display?.inverse ?? false;
-    const axisKey = line.display?.ownAxis ? line.id : JSON.stringify([line.unit, line.scale, inverse]);
-    let axis = axes.findIndex(item => item.key === axisKey);
+    const key = axisKey(line);
+    let axis = axes.findIndex(item => item.key === key);
     if (axis < 0) {
       axis = axes.length;
       axes.push({
-        key: axisKey, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
+        key, unit: [line.scale, line.unit].filter(Boolean).join(" "), inverse,
         color: line.display?.ownAxis ? color : undefined,
         format: line.decimals == null ? axisNumber : new Intl.NumberFormat("de-DE", {
           maximumFractionDigits: Math.max(1, line.decimals),
@@ -140,10 +170,11 @@ export function chartOptions(data: ChartData, title: string, {
       name: line.name, id: line.id, type: line.style, yAxisIndex: axis,
       itemStyle: { color },
       data: line.points.map((point, index) =>
-        item(point, color, theme.background, line.style === "bar" && index === data.latestPeriodIndex)),
+        item(point, color, theme.background, line.style === "bar", index === data.latestPeriodIndex)),
       label: {
         show: line.display?.labels ?? false, position: inverse ? "bottom" : "top", distance: 4,
         color: image?.labelColor || theme.text, fontSize,
+        rich: { small: { fontSize: smallFont }, compact: { fontSize: compactFont } },
         formatter: ({ value, dataIndex }: { value?: number; dataIndex: number }) => {
           if (value == null) return "";
           const label = formatted.format(value);
@@ -158,8 +189,8 @@ export function chartOptions(data: ChartData, title: string, {
       },
     };
     return line.style === "bar" ? {
-      ...common, stack: line.stack ? JSON.stringify([line.stack, axis]) : undefined, stackStrategy: "samesign", barMaxWidth: 42,
-      ...(data.periodEnds && { barGap: "30%", barCategoryGap: "22%" }),
+      ...common, stack: line.stack ? JSON.stringify([line.stack, axis]) : undefined, stackStrategy: "samesign", barMaxWidth: maxBarWidth,
+      ...(data.periodEnds && { barGap: `${barGap * 100}%`, barCategoryGap: `${categoryGap * 100}%` }),
     } : {
       ...common, symbol: "circle", showSymbol: true, showAllSymbol: true, connectNulls: false,
       lineStyle: { color, width: line.observation ? 0 : 2 },
@@ -200,7 +231,7 @@ export function chartOptions(data: ChartData, title: string, {
               point?.confirmed === true && "bestätigt",
             ].filter(Boolean).join(", ");
             const value = point?.value == null ? point?.reason ?? "kein Wert"
-              : `${formats.get(line)!.format(point.value)} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
+              : `${formats.get(line)!.format(point.value)}${point.derived ? " †" : ""} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
             return tooltip([
               `${line.name} · ${value}`, status, point?.end,
               point?.estimated_end && "Periodenende geschätzt", point?.source, point?.document,
@@ -210,5 +241,5 @@ export function chartOptions(data: ChartData, title: string, {
       },
     },
     series: lines,
-  };
+  } satisfies EChartsCoreOption;
 }

@@ -35,9 +35,28 @@ export function sectionOf(row: ChartSeries): FinancialSection {
 }
 
 export function tableRows(rows: ChartSeries[], section: FinancialSection) {
-  return rows.filter(row => sectionOf(row) === section)
-    .sort((a, b) => section === "kpis" || section === "ratios" ? 0
-      : (a.order ?? orderedMetrics.indexOf(metric(a))) - (b.order ?? orderedMetrics.indexOf(metric(b))));
+  const ordered = rows.filter(row => sectionOf(row) === section);
+  if (section === "kpis" || section === "ratios") return ordered;
+  ordered.sort((a, b) => (a.order ?? orderedMetrics.indexOf(metric(a))) - (b.order ?? orderedMetrics.indexOf(metric(b))));
+  const ids = new Set(ordered.map(row => row.id));
+  const children = new Map<string, ChartSeries[]>();
+  for (const row of ordered) {
+    if (!row.parent || !ids.has(row.parent)) continue;
+    const siblings = children.get(row.parent) ?? [];
+    siblings.push(row);
+    children.set(row.parent, siblings);
+  }
+  const tree: ChartSeries[] = [];
+  const visited = new Set<string>();
+  function visit(row: ChartSeries) {
+    if (visited.has(row.id)) return;
+    visited.add(row.id);
+    tree.push(row);
+    children.get(row.id)?.forEach(visit);
+  }
+  ordered.filter(row => !row.parent || !ids.has(row.parent)).forEach(visit);
+  ordered.forEach(visit);
+  return tree;
 }
 
 const periodMonth = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
@@ -49,7 +68,8 @@ export function periodLabel(end: string, cadence: RatioCadence) {
 export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): TablePeriod[] {
   const statements = rows.filter(row => row.kind === "financial");
   const dates = (period: RatioCadence) => [...new Set(statements.flatMap(row =>
-    row.points[period].filter(point => point.value != null).map(point => point.end),
+    row.points[period].filter(point => point.value != null || (period === "ltm" && point.reason))
+      .map(point => point.end),
   ))].sort();
   const periods = dates(cadence).map(end => ({
     id: end, end, cadence, label: periodLabel(end, cadence),
@@ -59,6 +79,21 @@ export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): Table
     if (latest) periods.push({ id: "LTM", end: latest, cadence: "ltm", label: "LTM" });
   }
   return periods;
+}
+
+export function periodRange(periods: TablePeriod[], filters: Filters) {
+  const ordinary = periods.filter(period => period.id !== "LTM");
+  const limit = filters.cadence === "annual" ? 10 : filters.cadence === "quarter" ? 12 : ordinary.length;
+  return {
+    from: filters.start || ordinary.slice(-limit)[0]?.end || periods[0]?.end || "",
+    to: filters.end || periods.at(-1)?.end || "",
+  };
+}
+
+export function financialUnit(row: ChartSeries, filters: Filters) {
+  const unit = filters.common && row.kind === "financial" ? "%" : row.unit;
+  const scalable = /^[A-Z]{3}$/.test(unit) || unit === "shares" || unit === "count";
+  return { unit, scale: scalable && filters.scale !== "1" ? scales[filters.scale] : "" };
 }
 
 export function financialDecimals(unit: string, adjustment: number) {
@@ -82,14 +117,13 @@ export function periodPoints(row: ChartSeries, columns: TablePeriod[], filters: 
       (row.observation ? indexed.get(`${column.cadence}:${quarter}`) : undefined);
     const common = filters.common && row.kind === "financial";
     const conversion = common ? point?.conversions[section === "balance" ? "asset_share" : "margin"] : undefined;
-    const unit = common ? "%" : row.unit;
-    const scaled = /^[A-Z]{3}$/.test(unit) && filters.scale !== "1";
+    const { unit, scale } = financialUnit(row, filters);
     const value = common ? conversion?.value ?? null : point?.value ?? null;
     return {
-      point, unit, decimals: financialDecimals(unit, filters.decimals), value: value == null ? null : value / (scaled ? Number(filters.scale) : 1),
+      point, unit, decimals: financialDecimals(unit, filters.decimals), value: value == null ? null : value / (scale ? Number(filters.scale) : 1),
       growth: filters.growth ? point?.conversions[filters.growth] : undefined,
       provenance: conversion ?? point,
-      scale: scaled ? scales[filters.scale] : "",
+      scale,
     };
   });
 }

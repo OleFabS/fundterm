@@ -193,7 +193,7 @@ it("opens statement rows expanded and supports all-row and per-row toggles", asy
       .map(input => input.getAttribute("aria-label"));
     const collapseAll = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')]
       .find(button => /^Alle (ein|aus)klappen$/.test(button.textContent ?? ""))!;
-    const expected = ["Umsatz", rd.name, costs.name, history.name];
+    const expected = ["Umsatz", costs.name, rd.name, history.name];
     expect(labels()).toEqual(expected);
     expect(collapseAll().textContent).toBe("Alle einklappen");
     expect(Array.from(container.querySelectorAll(".financial-total")).map(item => item.textContent).join(" ")).toContain(costs.name);
@@ -213,7 +213,7 @@ it("opens statement rows expanded and supports all-row and per-row toggles", asy
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "1");
       range.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(labels()).toEqual(["Umsatz", rd.name, costs.name]);
+    expect(labels()).toEqual(["Umsatz", costs.name, rd.name]);
     await click(container, '[role="tabpanel"] input[aria-label="Forschung und Entwicklung"]');
     const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
     await act(async () => {
@@ -241,4 +241,19 @@ it("opens statement rows expanded and supports all-row and per-row toggles", asy
     expect(csv).toContain(rd.name);
     expect(csv).not.toContain(history.name);
   }, { ...catalog, series: [costs, history, empty, rd, revenue] });
+});
+
+it("shows the common unit in the header and keeps exceptions beside their row names", async () => {
+  const eps = row("financial:eps_basic:USD/shares", "EPS", [1.25], "USD/shares");
+  const shares = row("financial:basic_shares:shares", "Aktienzahl", [2_521_000_000], "shares");
+  await withFinancials(async container => {
+    const panel = container.querySelector('[role="tabpanel"]')!;
+    expect(panel.querySelector("thead th")?.textContent).toBe("GuV · Mio. USD");
+    const cells = [...panel.querySelectorAll("tbody th")];
+    expect(cells.find(cell => cell.textContent === "Umsatz")).toBeDefined();
+    expect(cells.find(cell => cell.textContent?.includes("EPS"))?.textContent).toContain("USD/shares");
+    const count = cells.find(cell => cell.textContent?.includes("Aktienzahl"))!;
+    expect(count.textContent).toContain("Mio. shares");
+    expect(count.parentElement?.textContent).toContain("2.521");
+  }, { ...catalog, series: [...catalog.series, eps, shares] });
 });

@@ -2,7 +2,7 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
 import { ratioProvenance } from "../../pages/company/RatiosTab";
 import { STATUS_LABEL } from "../../pages/company/kpiData";
-import { financialDecimals, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
+import { currencyOf, financialDecimals, financialUnit, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
 export type TableRow = { series: ChartSeries; parent?: string };
 type Cell = ReturnType<typeof periodPoints>[number];
@@ -24,7 +24,11 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   const display = cell.value == null ? "–" : financialNumber(cell.value, decimals, cell.unit);
   const marker = `${info?.derived ? " †" : ""}${info?.confirmed === false ? " ?" : ""}`;
   const basis = point?.basis_end && (point.basis_start ? `${point.basis_start} bis ${point.basis_end}` : point.basis_end);
-  if (!info) return <span className="missing" aria-label="Kein Wert vorhanden">{display}</span>;
+  if (cell.value == null) {
+    const reason = info?.reason ?? point?.reason ?? "Kein Wert vorhanden";
+    return <span className="missing" aria-label={reason} title={reason}>{display}</span>;
+  }
+  if (!info) return <span>{display}</span>;
   const facts = [
     info.source, [point?.namespace, point?.tag].filter(Boolean).join(":"), point?.axis, point?.member,
     [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
@@ -56,6 +60,12 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
   const expandable = new Set(rows.flatMap(row => row.parent && parents.has(row.parent) ? [row.parent] : []));
   const isExpanded = (id: string) => expansion.all !== expansion.exceptions.has(id);
   const allExpanded = [...expandable].every(isExpanded);
+  const unitLabel = (series: ChartSeries) => {
+    const { unit, scale } = financialUnit(series, filters);
+    return [scale, unit].filter(Boolean).join(" ");
+  };
+  const commonSeries = rows.find(({ series }) => currencyOf(series.unit) === series.unit)?.series;
+  const headerUnit = commonSeries ? unitLabel(commonSeries) : "";
   function toggleRow(id: string) {
     setExpansion(current => {
       const exceptions = new Set(current.exceptions);
@@ -81,14 +91,14 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
     </div>}
     <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
       <table>
-        <thead><tr><th scope="col">{title}</th>{columns.map(column =>
+        <thead><tr><th scope="col">{title}{headerUnit && <small className="financial-header-unit"> · {headerUnit}</small>}</th>{columns.map(column =>
           <th key={column.id} scope="col" title={column.end}>{column.label}</th>,
         )}</tr></thead>
         <tbody>{rows.map(({ series }) => {
           const depth = rowDepth(series.id);
           if (depth == null) return null;
           const cells = periodPoints(series, columns, filters);
-          const unit = filters.common && series.kind === "financial" ? "%" : series.unit;
+          const unit = unitLabel(series);
           return <Fragment key={series.id}>
             <tr className={isTotal(series) ? "financial-total" : undefined}
               onDragOver={reorder ? event => event.preventDefault() : undefined}
@@ -121,7 +131,9 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
                   </span>
                   <label className="financial-row-label">
                     <input type="checkbox" checked={selected.includes(series.id)} style={{ accentColor: colors.get(series.id) }} onChange={() => toggle(series.id)} aria-label={series.name} />
-                    <span>{series.name} <small>{[cells[0]?.scale, unit].filter(Boolean).join(" ")}</small></span>
+                    <span><span className="financial-row-name">{series.name}</span>
+                      {unit && unit !== headerUnit && <> <small>{unit}</small></>}
+                    </span>
                   </label>
                 </div>
                 {rowDetail?.(series)}

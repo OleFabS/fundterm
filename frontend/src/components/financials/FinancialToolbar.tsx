@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ChartSeries } from "../../api/client";
 import { cadences, label, searchSeries } from "../../pages/charts/chartData";
-import { currencyOf, scales, sections, sectionOf, type Filters, type TablePeriod } from "./workspaceData";
+import { currencyOf, periodRange, scales, sections, sectionOf, type Filters, type TablePeriod } from "./workspaceData";
 
 export function FinancialToolbar({ filters, update, periods, rows, selected, toggle, reset, download }: {
   filters: Filters; update: (patch: Partial<Filters>) => void; periods: TablePeriod[]; rows: ChartSeries[];
@@ -11,8 +11,7 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
   const currencies = [...new Set(rows.flatMap(row => currencyOf(row.unit) ?? []))].sort();
   const dates = [...new Set(periods.map(period => period.end))].sort();
   const last = Math.max(0, dates.length - 1);
-  const from = filters.start || dates[0] || "";
-  const to = filters.end || dates[last] || "";
+  const { from, to } = periodRange(periods, filters);
   const lower = dates.findIndex(day => day >= from);
   const upper = dates.filter(day => day <= to).length - 1;
   const fromIndex = lower === -1 ? last : lower;

@@ -4,7 +4,7 @@ import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
-  currencyOf, defaultFilters, periodColumns, periodPoints, sections, tableRows, type FinancialSection, type Filters,
+  currencyOf, defaultFilters, periodColumns, periodPoints, periodRange, sections, tableRows, type FinancialSection, type Filters,
 } from "../../components/financials/workspaceData";
 import { DailyRatioChart, RatiosTab } from "./RatiosTab";
 import { SegmentTables } from "./SegmentTable";
@@ -32,7 +32,8 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const notes = catalog.data?.financial_notes;
   const currencyRows = allRows.filter(row => !filters.currency || !currencyOf(row.unit) || currencyOf(row.unit) === filters.currency);
   const periods = periodColumns(allRows, filters.cadence);
-  const visible = periods.filter(period => (!filters.start || period.end >= filters.start) && (!filters.end || period.end <= filters.end));
+  const { from, to } = periodRange(periods, filters);
+  const visible = periods.filter(period => period.end >= from && period.end <= to);
   const selected = selection.map(item => item.id);
   const colors = new Map(selection.map(item => [item.id, item.color]));
   const selectedRows = selection.flatMap(item => {
@@ -46,14 +47,16 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const sectionRows = tableRows(currencyRows, section);
   const statement = section !== "ratios" && section !== "kpis";
   const rows = statement ? sectionRows.filter(row =>
-    periodPoints(row, columns, filters).some(cell => cell.point?.value != null),
+    periodPoints(row, columns, filters).some(cell => cell.point?.value != null || cell.point?.reason),
   ) : sectionRows;
   const byId = new Map(sectionRows.map(row => [row.id, row]));
   const visibleIds = new Set(rows.map(row => row.id));
 
   function statementParent(row: ChartSeries) {
-    for (let parent = row.parent; parent; parent = byId.get(parent)?.parent) {
+    const seen = new Set([row.id]);
+    for (let parent = row.parent; parent && !seen.has(parent); parent = byId.get(parent)?.parent) {
       if (visibleIds.has(parent)) return parent;
+      seen.add(parent);
     }
   }
 

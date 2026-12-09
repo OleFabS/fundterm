@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { ChartPoint, ChartSeries } from "../../api/client";
-import { defaultFilters, periodColumns, periodLabel, periodPoints } from "./workspaceData";
+import { defaultFilters, periodColumns, periodLabel, periodPoints, periodRange } from "./workspaceData";
 
 function point(end: string, value: number): ChartPoint {
   return {
@@ -54,7 +54,24 @@ it("defaults currency to millions, keeps per-share precision, and adjusts decima
   expect(cell(currency, { ...defaultFilters, decimals: 1 }).decimals).toBe(1);
   expect(cell(eps, { ...defaultFilters, scale: "1000000000", decimals: 3 }))
     .toMatchObject({ value: 5.25, scale: "", decimals: 2 });
-  expect(cell(shares)).toMatchObject({ value: 1_234_000, scale: "", decimals: 0 });
+  expect(cell(shares)).toMatchObject({ value: 1.234, scale: "Mio.", decimals: 0 });
   expect(cell(ratio)).toMatchObject({ value: 12.5, scale: "", decimals: 1 });
   expect(cell(ratio, { ...defaultFilters, decimals: -1 }).decimals).toBe(0);
+});
+
+it("defaults to ten fiscal years plus LTM or twelve quarters and retains earlier dates for the slider", () => {
+  const statement = series("USD", {
+    annual: Array.from({ length: 16 }, (_, index) => point(`${2010 + index}-12-31`, 1)),
+    quarter: Array.from({ length: 5 }, (_, index) => ["03-31", "06-30", "09-30", "12-31"]
+      .map(day => point(`${2021 + index}-${day}`, 1))).flat(),
+    ltm: [point("2026-09-30", 1)],
+  });
+  const annual = periodColumns([statement], "annual");
+  expect(annual).toHaveLength(17);
+  expect(periodRange(annual, defaultFilters)).toEqual({ from: "2016-12-31", to: "2026-09-30" });
+  expect(periodRange(annual, { ...defaultFilters, start: "2010-12-31" }).from).toBe("2010-12-31");
+  const quarterly = periodColumns([statement], "quarter");
+  expect(quarterly).toHaveLength(20);
+  expect(periodRange(quarterly, { ...defaultFilters, cadence: "quarter" }))
+    .toEqual({ from: "2023-03-31", to: "2025-12-31" });
 });
