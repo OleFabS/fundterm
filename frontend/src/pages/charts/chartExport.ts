@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import type { chartData } from "./chartData";
 import { chartOptions, init } from "./chartOptions";
 
@@ -32,10 +33,10 @@ export async function exportPng(
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("PNG kann hier nicht erstellt werden.");
+    if (!context) throw new Error(copy.pngExportIsUnavailableHere);
     context.drawImage(image, 0, 0, width, height);
     return await new Promise((resolve, reject) => canvas.toBlob(
-      blob => blob ? resolve(blob) : reject(new Error("PNG konnte nicht erstellt werden.")), "image/png",
+      blob => blob ? resolve(blob) : reject(new Error(copy.couldNotCreatePng)), "image/png",
     ));
   } finally {
     URL.revokeObjectURL(url);

@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { ChartLink } from "../charts/ChartLink";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,19 +17,19 @@ export function SegmentTables({ ticker, cik, renderBlocks }: {
     queryKey: ["segments", ticker], queryFn: ({ signal }) => api.segments(ticker, signal),
   });
 
-  if (result.isPending) return <p role="status">SEC-Segmente werden geladen …</p>;
-  if (result.isError) return <p role="alert">SEC-Segmente: {result.error.message}</p>;
-  if (result.data.blocks.length === 0) return <p className="notice">Keine SEC-Segmentdaten verfügbar.</p>;
+  if (result.isPending) return <p role="status">{copy.loadingSecSegments}</p>;
+  if (result.isError) return <p role="alert">{copy.secSegments} {result.error.message}</p>;
+  if (result.data.blocks.length === 0) return <p className="notice">{copy.noSecSegmentDataAvailable}</p>;
 
   const latest = result.data.blocks.flatMap(block => block.total.values)
     .reduce((end, value) => value.end > end ? value.end : end, "");
-  return <section className="financials segment-tables" aria-label="SEC-Segmente">
-    {result.data.stale && <p className="notice" role="status">SEC-Segmente aus dem Cache.</p>}
+  return <section className="financials segment-tables" aria-label={copy.secSegmentsLabel}>
+    {result.data.stale && <p className="notice" role="status">{copy.usingCachedSecSegmentData}</p>}
     {renderBlocks ? renderBlocks(result.data.blocks) : <>
     <div className="financial-toolbar">
-      <div className="segmented" role="group" aria-label="Zeitraum der Segmente">
-        <button type="button" className="control" aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>Jährlich</button>
-        <button type="button" className="control" aria-pressed={cadence === "quarter"} onClick={() => setCadence("quarter")}>Quartalsweise</button>
+      <div className="segmented" role="group" aria-label={copy.segmentPeriod}>
+        <button type="button" className="control" aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>{copy.annual}</button>
+        <button type="button" className="control" aria-pressed={cadence === "quarter"} onClick={() => setCadence("quarter")}>{copy.quarterly}</button>
       </div>
     </div>
     {result.data.blocks.map(block => <SegmentTable
@@ -70,10 +71,10 @@ function SegmentTable({ block, cadence, cik, latest, ticker }: {
   return <section className="segment-block" aria-label={block.title}>
     <h2>{block.title}</h2>
     {block.warning && <p className="notice">{block.warning}</p>}
-    {ordered.length === 0 ? <p className="notice">Keine Werte für diesen Zeitraum verfügbar.</p> :
+    {ordered.length === 0 ? <p className="notice">{copy.noValuesAvailableForThisPeriod}</p> :
       <div className="table-scroll" tabIndex={0} aria-label={block.title}>
         <table>
-          <thead><tr><th scope="col">Kennzahl</th>{ordered.map(([key, column]) =>
+          <thead><tr><th scope="col">{copy.metric}</th>{ordered.map(([key, column]) =>
             <th key={key} scope="col">{periodLabel(column, cadence)}<small>{column.end}</small></th>,
           )}</tr></thead>
           <tbody>{rowUnits.map(({ row, unit, cells }) => <tr key={JSON.stringify([row.member, unit])}>
@@ -88,14 +89,14 @@ function SegmentTable({ block, cadence, cik, latest, ticker }: {
               const value = cells.get(key);
                     const parent = value?.parent === undefined ? row.parent : value.parent;
               const detail = value && <>
-                {value.axis && <div>Achse: {value.axis}</div>}
-                {value.member && <div>Member: {value.member}</div>}
-                      {parent && <div>Unterzeile von {memberLabels.get(parent) ?? parent}</div>}
+                {value.axis && <div>{copy.axis} {value.axis}</div>}
+                {value.member && <div>{copy.member} {value.member}</div>}
+                      {parent && <div>{copy.childOf} {memberLabels.get(parent) ?? parent}</div>}
                 {value.fixed_member && <div>{value.fixed_axis}: {value.fixed_member}</div>}
                 {value.accessions.filter(Boolean).map(accession =>
                   <div key={accession}><a target="_blank" rel="noreferrer" href={
                     `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll("-", "")}/${accession}-index.html`
-                  }>SEC-Filing {accession}</a></div>,
+                  }>{copy.secFiling} {accession}</a></div>,
                 )}
               </>;
               return <td key={key}><FinancialCell value={value && { ...value, tag: value.tag.split(":").at(-1) ?? value.tag }} detail={detail} /></td>;

@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartData } from "./chartData";
 import { download, exportPng, exportSvg } from "./chartExport";
@@ -40,7 +41,7 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
       const svg = exportSvg(data, imageTitle, tickers, image);
       return { image, svg, error: "" };
     } catch (error) {
-      return { image: null, svg: "", error: error instanceof Error ? error.message : "Vorschau konnte nicht erstellt werden." };
+      return { image: null, svg: "", error: error instanceof Error ? error.message : copy.couldNotCreatePreview };
     }
   }, [data, imageTitle, tickers, settings, customColor, color]);
 
@@ -68,17 +69,17 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
         download(new Blob([preview.svg], { type: "image/svg+xml" }), "svg");
       } else if (action === "clipboard") {
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-          throw new Error("Dieser Browser unterstützt keine Bilder in der Zwischenablage.");
+          throw new Error(copy.thisBrowserDoesNotSupportCopyingImagesToTheClipboard);
         }
         await navigator.clipboard.write([new ClipboardItem({
           "image/png": exportPng(data, imageTitle, tickers, preview.image),
         })]);
-        setMessage("Bild kopiert.");
+        setMessage(copy.imageCopied);
       } else {
         download(await exportPng(data, imageTitle, tickers, preview.image), "png");
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Export fehlgeschlagen.");
+      setMessage(error instanceof Error ? error.message : copy.exportFailed);
     } finally {
       setBusy(false);
     }
@@ -87,63 +88,63 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
   const size = preview.image ? pngSize(preview.image) : null;
   return <dialog ref={dialog} onClose={close} className="chart-export-dialog" aria-labelledby="chart-export-title">
     <header>
-      <h2 id="chart-export-title">Chart exportieren</h2>
-      <button className="control" type="button" aria-label="Export schließen" onClick={() => dialog.current?.close()}>×</button>
+      <h2 id="chart-export-title">{copy.exportChart}</h2>
+      <button className="control" type="button" aria-label={copy.closeExportDialog} onClick={() => dialog.current?.close()}>×</button>
     </header>
     <div className="chart-export-body">
       <div className="chart-export-controls">
-        <label className="chart-export-title">Bildtitel
+        <label className="chart-export-title">{copy.imageTitle}
           <input value={customTitle} placeholder={title} maxLength={140} onChange={event => setTitle(event.target.value)} />
         </label>
         <div className="chart-export-row">
-          <label><input type="checkbox" checked={settings.showTitle} onChange={event => update({ showTitle: event.target.checked })} /> Titel zeigen</label>
-          <label><input type="checkbox" checked={settings.showLegend} onChange={event => update({ showLegend: event.target.checked })} /> Legende zeigen</label>
+          <label><input type="checkbox" checked={settings.showTitle} onChange={event => update({ showTitle: event.target.checked })} /> {copy.showTitle}</label>
+          <label><input type="checkbox" checked={settings.showLegend} onChange={event => update({ showLegend: event.target.checked })} /> {copy.showLegend}</label>
         </div>
         <fieldset>
-          <legend>Bildgröße</legend>
+          <legend>{copy.imageSize}</legend>
           <div className="segmented">
-            <button type="button" className="control" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>Frei</button>
+            <button type="button" className="control" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>{copy.custom}</button>
             {presets.map(([name, width, height]) => <button key={name} type="button" className="control" aria-pressed={preset === name}
               onClick={() => { setPreset(name); update({ width, height }); }}>{name}</button>)}
           </div>
           <div className="chart-export-row">
-            <label>Breite (px) <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
+            <label>{copy.widthPx} <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
               value={settings.width || ""} onChange={event => update({ width: Number(event.target.value) })} /></label>
-            <label>Höhe (px) <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
+            <label>{copy.heightPx} <input type="number" min={minDimension} max={maxDimension} disabled={preset !== "custom"}
               value={settings.height || ""} onChange={event => update({ height: Number(event.target.value) })} /></label>
           </div>
         </fieldset>
         <fieldset>
-          <legend>Auflösung</legend>
+          <legend>{copy.resolution}</legend>
           <div className="chart-export-row">{([1, 2, 3] as const).map(resolution =>
             <label key={resolution}><input type="radio" name="chart-resolution" value={resolution}
               checked={settings.resolution === resolution} onChange={() => update({ resolution })} /> {resolution}×</label>,
           )}</div>
           {size && <small>PNG {size.width} × {size.height} px</small>}
         </fieldset>
-        <label className="chart-export-title">Größe der Wertbeschriftung · {settings.labelSize} px
-          <input type="range" min="8" max="16" value={settings.labelSize} aria-label="Größe der Wertbeschriftung"
+        <label className="chart-export-title">{copy.valueLabelSize} {settings.labelSize} px
+          <input type="range" min="8" max="16" value={settings.labelSize} aria-label={copy.valueLabelSizeLabel}
             onChange={event => update({ labelSize: Number(event.target.value) })} />
         </label>
         <div className="chart-export-row">
-          <label><input type="checkbox" checked={!customColor} onChange={event => setCustomColor(!event.target.checked)} /> Automatische Beschriftungsfarbe</label>
-          <input type="color" aria-label="Farbe der Wertbeschriftung" disabled={!customColor} value={color}
+          <label><input type="checkbox" checked={!customColor} onChange={event => setCustomColor(!event.target.checked)} /> {copy.automaticLabelColor}</label>
+          <input type="color" aria-label={copy.valueLabelColor} disabled={!customColor} value={color}
             onChange={event => setColor(event.target.value)} />
         </div>
         <div className="chart-export-row">
-          <button type="button" className="control" onClick={reset} disabled={busy}>Zurücksetzen</button>
-          <button type="button" className="control" onClick={() => void run("clipboard")} disabled={busy || !preview.image}>In Zwischenablage kopieren</button>
+          <button type="button" className="control" onClick={reset} disabled={busy}>{copy.reset}</button>
+          <button type="button" className="control" onClick={() => void run("clipboard")} disabled={busy || !preview.image}>{copy.copyToClipboard}</button>
         </div>
         <div className="chart-export-row">
           <label>Format <select value={format} onChange={event => setFormat(event.target.value as typeof format)}>
             <option value="png">PNG</option><option value="svg">SVG</option>
           </select></label>
-          <button type="button" className="control" onClick={() => void run(format)} disabled={busy || !preview.image}>Exportieren</button>
+          <button type="button" className="control" onClick={() => void run(format)} disabled={busy || !preview.image}>{copy.export}</button>
         </div>
         {message && <p role="status">{message}</p>}
       </div>
       <div className="chart-export-preview">
-        {preview.svg ? <img alt="Exportvorschau" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />
+        {preview.svg ? <img alt={copy.exportPreview} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />
           : <p role="status">{preview.error}</p>}
       </div>
     </div>

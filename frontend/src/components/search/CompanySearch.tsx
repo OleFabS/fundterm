@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -32,8 +33,8 @@ export function CompanySearch() {
 
   return <div className="search">
     <input
-      aria-label="Ticker oder Unternehmen suchen"
-      placeholder="Ticker oder Unternehmen suchen"
+      aria-label={copy.searchCompaniesOrTickers}
+      placeholder={copy.searchCompaniesOrTickers}
       role="combobox"
       aria-autocomplete="list"
       aria-expanded={open}
@@ -59,7 +60,7 @@ export function CompanySearch() {
         }
       }}
     />
-    {open && <ul id="company-suggestions" role="listbox" aria-label="Unternehmen">
+    {open && <ul id="company-suggestions" role="listbox" aria-label={copy.companies}>
       {results.map((result, index) => <li
         id={`company-suggestion-${index}`} key={result.ticker} role="option"
         aria-selected={index === active}
@@ -67,7 +68,7 @@ export function CompanySearch() {
       ><strong>{result.ticker}</strong> {result.name}</li>)}
     </ul>}
     {focused && term && !open && <div className="search-status" role="status">
-      {search.isError ? search.error.message : search.isPending ? "Suche läuft …" : "Keine Treffer."}
+      {search.isError ? search.error.message : search.isPending ? copy.searching : copy.noResults}
     </div>}
   </div>;
 }

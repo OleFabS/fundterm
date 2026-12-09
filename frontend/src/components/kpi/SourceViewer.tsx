@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import type { KpiValue } from "../../api/client";
 import { highlight } from "../../pages/company/kpiData";
 
@@ -13,13 +14,13 @@ export function SourceViewer({ text, value, onClose }: {
   const parts = highlight(text, value);
   return <section className="source-viewer" aria-labelledby="source-title">
     <div className="source-head">
-      <h2 id="source-title">Fundstelle</h2>
-      <button type="button" className="control" onClick={onClose}>Schließen</button>
+      <h2 id="source-title">{copy.sourceExcerpt}</h2>
+      <button type="button" className="control" onClick={onClose}>{copy.close}</button>
     </div>
     <p className="description">
-      {value.name} · {value.period} · {value.status === "bestaetigt" ? "belegt" : "nicht bestätigt"}
+      {value.name} · {value.period} · {value.status === "bestaetigt" ? copy.verified : copy.unconfirmed}
     </p>
-    <pre className="source-text" tabIndex={0} aria-label="Dokumenttext">
+    <pre className="source-text" tabIndex={0} aria-label={copy.documentText}>
       {parts.before}
       {parts.quote && <mark>{parts.quote}</mark>}
       {parts.after}

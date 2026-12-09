@@ -19,7 +19,7 @@ export function secFixtures(startConfigured: boolean): Plugin {
             response.end(JSON.stringify(payload));
           } catch {
             response.writeHead(400, { "Content-Type": "application/json" });
-            response.end(JSON.stringify({ detail: "Ungültige Fixture-Anfrage." }));
+            response.end(JSON.stringify({ detail: "Invalid fixture request." }));
           }
         });
       });

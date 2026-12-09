@@ -5,9 +5,9 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { FinancialsTab } from "./FinancialsTab";
 
-vi.mock("./RatiosTab", () => ({ RatiosTab: () => <p>Kennzahlentabelle</p> }));
+vi.mock("./RatiosTab", () => ({ RatiosTab: () => <p>Ratios table</p> }));
 vi.mock("./SegmentTable", () => ({ SegmentTables: () => <p>Segmenttabelle</p> }));
-vi.mock("./KpiTab", () => ({ KpiTab: () => <button>Liste bearbeiten</button> }));
+vi.mock("./KpiTab", () => ({ KpiTab: () => <button>Edit list</button> }));
 
 it("opens all five sections inside Financials and keeps segment and KPI tools together", async () => {
   const container = document.createElement("div");
@@ -19,12 +19,12 @@ it("opens all five sections inside Financials and keeps segment and KPI tools to
       <FinancialsTab ticker="META" />
     </QueryClientProvider>));
     const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map(tab => tab.textContent)).toEqual(["GuV", "Bilanz", "Cashflow", "Kennzahlen", "Segmente & KPIs"]);
+    expect(tabs.map(tab => tab.textContent)).toEqual(["Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Segments & KPIs"]);
     await act(async () => tabs[3].click());
-    expect(container.textContent).toContain("Kennzahlentabelle");
+    expect(container.textContent).toContain("Ratios table");
     await act(async () => tabs[4].click());
     expect(container.textContent).toContain("Segmenttabelle");
-    expect(container.textContent).toContain("Liste bearbeiten");
+    expect(container.textContent).toContain("Edit list");
   } finally {
     await act(async () => root.unmount());
   }

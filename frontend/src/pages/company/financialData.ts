@@ -1,29 +1,30 @@
+import { copy } from "../../text";
 import type { Financials, FinancialValue, Statement } from "../../api/client";
 
 export const statements: Record<Statement, string> = {
-  income: "Gewinn- und Verlustrechnung",
-  balance: "Bilanz",
-  cashflow: "Kapitalflussrechnung",
+  income: copy.incomeStatement,
+  balance: copy.balanceSheet,
+  cashflow: copy.cashFlow,
 };
 
 const labels: Record<string, string> = {
-  revenue: "Umsatz",
-  cost_of_revenue: "Umsatzkosten",
-  gross_profit: "Bruttoergebnis",
-  operating_income: "Betriebsergebnis",
-  net_income: "Nettoergebnis",
-  eps_basic: "Ergebnis je Aktie (unverwässert)",
-  eps_diluted: "Ergebnis je Aktie (verwässert)",
-  assets: "Vermögen",
-  current_assets: "Kurzfristiges Vermögen",
-  liabilities: "Verbindlichkeiten",
-  current_liabilities: "Kurzfristige Verbindlichkeiten",
-  equity: "Eigenkapital",
-  cash: "Zahlungsmittel",
-  operating_cash_flow: "Operativer Cashflow",
-  investing_cash_flow: "Cashflow aus Investitionen",
-  financing_cash_flow: "Cashflow aus Finanzierung",
-  capital_expenditure: "Investitionsausgaben",
+  revenue: copy.totalRevenues,
+  cost_of_revenue: copy.costOfRevenues,
+  gross_profit: copy.grossProfit,
+  operating_income: copy.operatingProfit,
+  net_income: copy.netIncome,
+  eps_basic: copy.basicEps,
+  eps_diluted: copy.dilutedEps,
+  assets: copy.totalAssets,
+  current_assets: copy.currentAssets,
+  liabilities: copy.totalLiabilities,
+  current_liabilities: copy.currentLiabilities,
+  equity: copy.equity,
+  cash: copy.cashAndCashEquivalents,
+  operating_cash_flow: copy.operatingCashFlow,
+  investing_cash_flow: copy.investingCashFlow,
+  financing_cash_flow: copy.financingCashFlow,
+  capital_expenditure: copy.capitalExpenditures,
 };
 
 export const metricName = (metric: string) => labels[metric] ?? metric;
@@ -67,21 +68,21 @@ export function financialGrid(values: FinancialValue[], statement: Statement, ca
 export function periodLabel(value: Pick<FinancialValue, "end" | "period" | "fiscal_year" | "fiscal_quarter">, cadence: "annual" | "quarter") {
   if (value.period === "ltm") return "LTM";
   if (value.fiscal_year === null) return value.end;
-  if (cadence === "annual") return `GJ ${value.fiscal_year}`;
+  if (cadence === "annual") return `${copy.fy} ${value.fiscal_year}`;
   return value.fiscal_quarter ? `Q${value.fiscal_quarter} ${value.fiscal_year}` : value.end;
 }
 
 export function provenance(value: FinancialValue) {
   const derivation = value.derivation;
   const method = value.fiscal_quarter === 4
-    ? "abgeleitet: Geschäftsjahr minus 9 Monate"
-    : "abgeleitet: kumulierter Wert minus vorheriger kumulierter Wert";
+    ? copy.derivedFiscalYearMinusNineMonths
+    : copy.derivedCumulativeValueMinusPreviousCumulativeValue;
   return [
-    `Quelle: ${[value.source, [value.namespace, value.tag].filter(Boolean).join(":")].filter(Boolean).join(" · ")}`,
-    value.accessions.filter(Boolean).length ? `Einreichung: ${value.accessions.filter(Boolean).join(", ")}` : "",
-    value.filed ? `Eingereicht am ${value.filed}` : "",
-    derivation && (derivation.formula ? `abgeleitet: ${derivation.formula}` : method),
+    `${copy.source}: ${[value.source, [value.namespace, value.tag].filter(Boolean).join(":")].filter(Boolean).join(" · ")}`,
+    value.accessions.filter(Boolean).length ? `${copy.filing}: ${value.accessions.filter(Boolean).join(", ")}` : "",
+    value.filed ? `${copy.filedOn} ${value.filed}` : "",
+    derivation && (derivation.formula ? `${copy.derived}: ${derivation.formula}` : method),
     derivation?.periods?.map(([start, end], index) =>
-      `${derivation.tags?.[index] ?? ""} (${start} bis ${end})`).join(" − "),
+      `${derivation.tags?.[index] ?? ""} (${start} ${copy.toLowercase} ${end})`).join(" − "),
   ].filter(Boolean).join("\n");
 }

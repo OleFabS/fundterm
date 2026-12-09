@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, NavLink, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
@@ -11,8 +12,8 @@ import { OverviewTab } from "./OverviewTab";
 import { RatioOverview } from "./RatiosTab";
 
 const tabs = [
-  ["overview", "Übersicht"], ["financials", "Financials"],
-  ["analysts", "Analysten"], ["news", "News"], ["filings", "Filings"],
+  ["overview", copy.overview], ["financials", "Financials"],
+  ["analysts", copy.analysts], ["news", "News"], ["filings", "Filings"],
 ] as const;
 
 export function CompanyPage() {
@@ -20,7 +21,7 @@ export function CompanyPage() {
   const canonical = ticker.toUpperCase().replaceAll(".", "-");
   const base = `/company/${encodeURIComponent(canonical)}`;
   if (!tab || canonical !== ticker) return <Navigate to={`${base}/${encodeURIComponent(tab ?? "overview")}`} replace />;
-  if (tab !== "ratios" && tab !== "kpis" && !tabs.some(([key]) => key === tab)) return <h1>Tab nicht gefunden</h1>;
+  if (tab !== "ratios" && tab !== "kpis" && !tabs.some(([key]) => key === tab)) return <h1>{copy.tabNotFound}</h1>;
   return <CompanyView key={canonical} ticker={canonical} tab={tab} base={base} />;
 }
 
@@ -28,10 +29,10 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
   const company = useQuery({
     queryKey: ["company", ticker], queryFn: ({ signal }) => api.company(ticker, signal),
   });
-  if (company.isPending) return <p role="status">Unternehmen wird geladen …</p>;
+  if (company.isPending) return <p role="status">{copy.loadingCompany}</p>;
   if (company.isError) {
     if (company.error instanceof ApiError && company.error.status === 404) {
-      return <section><h1>Unternehmen nicht gefunden</h1><p className="description">Für {ticker} ist kein SEC-Ticker bekannt.</p></section>;
+      return <section><h1>{copy.companyNotFound}</h1><p className="description">{copy.unknownTicker(ticker)}</p></section>;
     }
     return <p role="alert">{company.error.message}</p>;
   }
@@ -46,7 +47,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
       </div>
       <WatchButton key={data.ticker} ticker={data.ticker} />
     </div>
-    <nav className="company-tabs" aria-label="Firmenseite">
+    <nav className="company-tabs" aria-label={copy.companyPage}>
       {tabs.map(([key, label]) => <NavLink key={key} to={`${base}/${key}`}>{label}</NavLink>)}
     </nav>
     {tab === "overview" && <><PricePanel ticker={ticker} /><RatioOverview ticker={ticker} /></>}
@@ -63,12 +64,12 @@ function CompanyOverview({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["financials", ticker], queryFn: ({ signal }) => api.financials(ticker, signal),
   });
-  if (result.isPending) return <p role="status">Finanzdaten werden geladen …</p>;
+  if (result.isPending) return <p role="status">{copy.loadingFinancialData}</p>;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const { data } = result;
   return <>
     {data.stale && <p className="notice" role="status">
-      SEC-Daten aus dem Cache · Stand {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
+ {copy.usingCachedSecData} {copy.lastUpdated} {new Date(data.fetched_at * 1000).toLocaleString("de-DE")}
     </p>}
     <OverviewTab data={data} />
   </>;

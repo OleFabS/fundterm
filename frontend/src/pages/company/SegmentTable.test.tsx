@@ -16,12 +16,12 @@ const value: SegmentValue = {
 describe("SEC segment tables", () => {
   it("shows the SEC breakdown notice with its fiscal periods", () => {
     const cache = new QueryClient();
-    const warning = "Die Firma berichtet für Q2 2026 und GJ 2026 keine vollständige Aufteilung.";
+    const warning = "Die Firma berichtet für Q2 2026 und FY 2026 keine vollständige Aufteilung.";
     cache.setQueryData<Segments>(["segments", "EXAMPLE"], {
       stale: false, fetched_at: 0,
       blocks: [{
         tag: value.tag, axis: value.axis!, fixed_axis: null, fixed_member: null,
-        title: "Umsatz nach Produkt/Plattform", warning, mismatches: [],
+        title: "Total Revenues nach Produkt/Plattform", warning, mismatches: [],
         rows: [{ member: value.member, parent: null, label: "Example", values: [value] }],
         total: { member: null, label: "Konzern gesamt", values: [] },
       }],
@@ -38,7 +38,7 @@ describe("SEC segment tables", () => {
       stale: false, fetched_at: 0,
       blocks: [{
         tag: "us-gaap:Revenues", axis: value.axis!, fixed_axis: null, fixed_member: null,
-        title: "Betriebsergebnis nach Segment", warning: null, mismatches: [],
+        title: "Operating Profit nach Segment", warning: null, mismatches: [],
         rows: [
           { member: "nvda:DataCenterMember", parent: null, label: "Data Center", values: [] },
           { member: "nvda:HyperscaleMember", parent: "nvda:DataCenterMember", label: "Hyperscale", values: [value] },
@@ -72,7 +72,7 @@ describe("SEC segment tables", () => {
       stale: false, fetched_at: 0,
       blocks: [{
         tag: value.tag, axis: value.axis!, fixed_axis: null, fixed_member: null,
-        title: "Betriebsergebnis nach Segment", warning: null, mismatches: [],
+        title: "Operating Profit nach Segment", warning: null, mismatches: [],
         rows: [{ member: "mobility", parent: null, label: "Mobility", values: [
           { ...value, period: "quarter", fiscal_quarter: 1 },
         ] }],
@@ -82,7 +82,7 @@ describe("SEC segment tables", () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={cache}><SegmentTables ticker="UBER" cik="0001543151" /></QueryClientProvider>,
     );
-    expect(html).toContain("Keine Werte für diesen Zeitraum verfügbar.");
+    expect(html).toContain("No values available for this period.");
     expect(html).not.toContain("<table>");
   });
 });

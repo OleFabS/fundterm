@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { guideNames, type ChartCadence, type ChartGuide, type ChartLine, type SeriesDisplay, type SeriesStyle } from "../../pages/charts/chartData";
 import { legendLabel } from "./seriesDisplay";
 
@@ -12,7 +13,7 @@ const iconPaths = {
   hidden: "M2 2l16 16 M7 5.5a8 8 0 0 1 3-.5c5 0 8 5 8 5a14 14 0 0 1-2 2.4 M12 14.7a9 9 0 0 1-2 .3c-5 0-8-5-8-5a14 14 0 0 1 2.7-3",
   remove: "M5 5l10 10 M15 5L5 15",
 };
-const chartStyles = [["line", "Linie"], ["bar", "Balken"], ["stack", "Gestapelte Balken"]] as const;
+const chartStyles = [["line", copy.line], ["bar", copy.bar], ["stack", copy.stackedBar]] as const;
 
 function LegendIcon({ name }: { name: keyof typeof iconPaths }) {
   return <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor"
@@ -28,7 +29,7 @@ export function ChartLegend({ lines, cadence, change, remove, clear }: {
   remove: (line: ChartLine) => void; clear: () => void;
 }) {
   return <div className="chart-legend">
-    <ul className="chart-series-legend" aria-label="Chart-Legende">{lines.map(line => {
+    <ul className="chart-series-legend" aria-label={copy.chartLegend}>{lines.map(line => {
       const display = line.display;
       if (!display) return null;
       const style = line.stack ? "stack" : line.style;
@@ -42,39 +43,39 @@ export function ChartLegend({ lines, cadence, change, remove, clear }: {
           <span><span className="chart-series-name">{line.name}</span>{label.slice(line.name.length)}</span>
         </div>
         <div className="chart-series-controls">
-          <div className="segmented" role="group" aria-label={`Charttyp für ${line.name}`}>
+          <div className="segmented" role="group" aria-label={`${copy.chartType} · ${line.name}`}>
             {chartStyles.map(([value, name]) => <button key={value} type="button" className="control" title={name}
-                aria-label={`${name} für ${line.name}`} aria-pressed={style === value}
+                aria-label={`${name} · ${line.name}`} aria-pressed={style === value}
                 onClick={() => change(line, { style: value })}><LegendIcon name={value} /></button>)}
           </div>
-          <details className="chart-menu"><summary className="control" title="Hilfslinien" aria-label={`Hilfslinien für ${line.name}`}>
+          <details className="chart-menu"><summary className="control" title={copy.graphingLines} aria-label={`${copy.graphingLines} · ${line.name}`}>
             <LegendIcon name="guides" />
           </summary>
             <div>{Object.entries(guideNames).map(([id, name]) =>
               <label key={id}><input type="checkbox" checked={display.guides.includes(id as ChartGuide)}
-                aria-label={`${name} für ${line.name}`} onChange={() => toggleGuide(id as ChartGuide)} /> {name}</label>,
+                aria-label={`${name} · ${line.name}`} onChange={() => toggleGuide(id as ChartGuide)} /> {name}</label>,
             )}</div>
           </details>
-          <details className="chart-menu"><summary className="control" title="Achse" aria-label={`Achse für ${line.name}`}>
+          <details className="chart-menu"><summary className="control" title={copy.axisLabel} aria-label={`${copy.axisLabel} · ${line.name}`}>
             <LegendIcon name="axis" />
           </summary>
             <div>
-              <label><input type="checkbox" aria-label={`Eigene Achse für ${line.name}`} checked={display.ownAxis}
-                onChange={() => change(line, { ownAxis: !display.ownAxis })} /> Eigene Achse</label>
-              <label><input type="checkbox" aria-label={`Werte umkehren für ${line.name}`} checked={display.inverse}
-                onChange={() => change(line, { inverse: !display.inverse })} /> Werte umkehren</label>
+              <label><input type="checkbox" aria-label={`${copy.ownAxis} · ${line.name}`} checked={display.ownAxis}
+                onChange={() => change(line, { ownAxis: !display.ownAxis })} /> {copy.ownAxis}</label>
+              <label><input type="checkbox" aria-label={`${copy.invertValues} · ${line.name}`} checked={display.inverse}
+                onChange={() => change(line, { inverse: !display.inverse })} /> {copy.invertValues}</label>
             </div>
           </details>
-          <button type="button" className="control" title="Wertbeschriftung" aria-pressed={display.labels}
-            aria-label={`Wertbeschriftung für ${line.name}`} onClick={() => change(line, { labels: !display.labels })}><LegendIcon name="labels" /></button>
-          <button type="button" className="control" title={display.hidden ? "Einblenden" : "Ausblenden"} aria-pressed={!display.hidden}
-            aria-label={`${line.name} ${display.hidden ? "einblenden" : "ausblenden"}`}
+          <button type="button" className="control" title={copy.valueLabels} aria-pressed={display.labels}
+            aria-label={`${copy.valueLabels} · ${line.name}`} onClick={() => change(line, { labels: !display.labels })}><LegendIcon name="labels" /></button>
+          <button type="button" className="control" title={display.hidden ? copy.show : copy.hide} aria-pressed={!display.hidden}
+            aria-label={`${display.hidden ? copy.show : copy.hide} ${line.name}`}
             onClick={() => change(line, { hidden: !display.hidden })}><LegendIcon name={display.hidden ? "hidden" : "visible"} /></button>
-          <button type="button" className="control" title="Entfernen" aria-label={`${line.name} entfernen`}
+          <button type="button" className="control" title={copy.remove} aria-label={`${copy.remove} ${line.name}`}
             onClick={() => remove(line)}><LegendIcon name="remove" /></button>
         </div>
       </li>;
     })}</ul>
-    <button className="control chart-clear" type="button" onClick={clear}>Alle entfernen</button>
+    <button className="control chart-clear" type="button" onClick={clear}>{copy.removeAllMetrics}</button>
   </div>;
 }

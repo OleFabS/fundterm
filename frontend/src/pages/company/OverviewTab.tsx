@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import type { Financials } from "../../api/client";
 import { FinancialCell } from "./FinancialCell";
 import { financialGrid, metricName, periodLabel } from "./financialData";
@@ -10,7 +11,7 @@ export function OverviewTab({ data }: { data: Financials }) {
     ["revenue", income], ["net_income", income], ["assets", balance], ["operating_cash_flow", cashflow],
   ] as const;
   return <section aria-labelledby="overview-title">
-    <h2 id="overview-title">SEC-Kennzahlen</h2>
+    <h2 id="overview-title">{copy.secFinancialMetrics}</h2>
     {data.hint ? <p className="notice">{data.hint}</p> : <dl className="summary-grid">
       {metrics.map(([metric, grid]) => {
         const rows = grid.rows.filter(([, row]) => row.metric === metric);

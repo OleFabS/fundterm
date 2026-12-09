@@ -28,7 +28,7 @@ it("shows a fallback after a render failure and recovers on navigation", async (
       root.render(<MemoryRouter initialEntries={["/broken"]}><RoutesUnderTest /></MemoryRouter>);
     });
     expect(onCaughtError).toHaveBeenCalledOnce();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Diese Seite konnte nicht angezeigt werden.");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("This page could not be displayed.");
     expect(container.textContent).not.toContain("Internal route error");
 
     await act(async () => container.querySelector("a")?.click());

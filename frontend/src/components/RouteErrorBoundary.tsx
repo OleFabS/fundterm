@@ -1,3 +1,4 @@
+import { copy } from "../text";
 import { Component, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -19,8 +20,8 @@ export class RouteErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
 
     return <section>
-      <h1 role="alert">Diese Seite konnte nicht angezeigt werden.</h1>
-      <Link className="control" to="/">Zur Startseite</Link>
+      <h1 role="alert">{copy.thisPageCouldNotBeDisplayed}</h1>
+      <Link className="control" to="/">{copy.backToHome}</Link>
     </section>;
   }
 }

@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import type { ChartData, ChartLine } from "../../pages/charts/chartData";
 import { ChartActions } from "../../pages/charts/ChartActions";
 import { ChartPreview } from "../../pages/charts/ChartPreview";
@@ -9,13 +10,13 @@ export function ChartWorkspace({ data, title, tickers, change, remove, clear }: 
 }) {
   if (!data.display) return null;
   const visible = data.lines.filter(line => !line.display?.hidden);
-  return <section className="chart-workspace" aria-label="Chart-Builder">
+  return <section className="chart-workspace" aria-label={copy.chartBuilder}>
     <div className="chart-workspace-header">
       <ChartActions data={data} title={title} tickers={tickers} />
     </div>
     {visible.some(line => line.points.some(point => point?.value != null))
       ? <ChartPreview data={data} title={title} />
-      : <p className="notice" role="status">Keine sichtbaren Werte im gewählten Zeitraum.</p>}
+      : <p className="notice" role="status">{copy.noVisibleValuesInTheSelectedDateRange}</p>}
     <ChartLegend lines={data.lines} cadence={data.display.cadence} change={change} remove={remove} clear={clear} />
   </section>;
 }

@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
@@ -29,25 +30,25 @@ export function TemplateControls({ setup, apply }: { setup: ChartSetup; apply: (
   }
 
   return <section className="builder-controls" aria-labelledby="builder-templates">
-    <h2 id="builder-templates">Vorlagen</h2>
+    <h2 id="builder-templates">{copy.templates}</h2>
     <form className="builder-fields" onSubmit={store}>
-      <label>Vorlagenname <input value={name} onChange={event => setName(event.target.value)} maxLength={80} /></label>
+      <label>{copy.templateName} <input value={name} onChange={event => setName(event.target.value)} maxLength={80} /></label>
       <button className="control" disabled={!name.trim() || !setup.tickers.length || !setup.selections.length || save.isPending}>
-        {templates.data?.some(template => template.name === name.trim()) ? "Vorlage aktualisieren" : "Vorlage speichern"}
+        {templates.data?.some(template => template.name === name.trim()) ? copy.updateTemplate : copy.saveTemplate}
       </button>
-      {save.isSuccess && <small role="status">Vorlage gespeichert.</small>}
+      {save.isSuccess && <small role="status">{copy.templateSaved}</small>}
       {save.isError && <small role="alert">{save.error.message}</small>}
     </form>
     {templates.isError && <p role="alert">{templates.error.message}</p>}
     {!!templates.data?.length && <div className="builder-fields">
-      <label>Gespeicherte Vorlage <select value={templateName} onChange={event => setTemplateName(event.target.value)}>
-        <option value="">Vorlage auswählen</option>
+      <label>{copy.savedTemplate} <select value={templateName} onChange={event => setTemplateName(event.target.value)}>
+        <option value="">{copy.selectATemplate}</option>
         {templates.data.map(template => <option key={template.name}>{template.name}</option>)}
       </select></label>
-      <button type="button" className="control" disabled={!selected} onClick={() => selected && apply(applyTemplate(selected))}>Vorlage laden</button>
-      <label>Anderer Ticker <input value={target} onChange={event => setTarget(event.target.value)} maxLength={16} /></label>
+      <button type="button" className="control" disabled={!selected} onClick={() => selected && apply(applyTemplate(selected))}>{copy.loadTemplate}</button>
+      <label>{copy.anotherTicker} <input value={target} onChange={event => setTarget(event.target.value)} maxLength={16} /></label>
       <button type="button" className="control" disabled={!selected || !validTarget} onClick={() => selected && apply(applyTemplate(selected, ticker))}>
-        Auf Firma anwenden
+ {copy.applyToCompany}
       </button>
     </div>}
   </section>;

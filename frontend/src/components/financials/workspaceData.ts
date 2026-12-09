@@ -1,13 +1,14 @@
+import { copy } from "../../text";
 import type { ChartPoint, ChartSeries, RatioCadence, Statement } from "../../api/client";
 
 export type FinancialSection = Statement | "ratios" | "kpis";
 export const sections: Record<FinancialSection, string> = {
-  income: "GuV", balance: "Bilanz", cashflow: "Cashflow", ratios: "Kennzahlen", kpis: "Segmente & KPIs",
+  income: copy.incomeStatement, balance: copy.balanceSheet, cashflow: copy.cashFlow, ratios: copy.ratios, kpis: copy.segmentsKpis,
 };
 
 export type TablePeriod = { id: string; end: string; label: string; cadence: RatioCadence };
 export type Scale = "1" | "1000" | "1000000" | "1000000000";
-export const scales: Record<Scale, string> = { "1": "Einheiten", "1000": "Tsd.", "1000000": "Mio.", "1000000000": "Mrd." };
+export const scales: Record<Scale, string> = { "1": copy.units, "1000": "Tsd.", "1000000": "Mio.", "1000000000": "Mrd." };
 export const defaultFilters = {
   cadence: "annual" as RatioCadence, start: "", end: "", currency: "", scale: "1000000" as Scale,
   decimals: 0, reverse: false, common: false, growth: "" as "" | "growth" | "quarter_growth",

@@ -9,7 +9,7 @@ import ChartsPage from "./ChartsPage";
 
 vi.mock("./ChartPreview", () => ({
   ChartPreview: ({ data }: { data: { categories: string[]; lines: unknown[] } }) =>
-    <div role="img">{data.categories.join(", ")} · {data.lines.length} Reihen</div>,
+    <div role="img">{data.categories.join(", ")} · {data.lines.length} Series</div>,
 }));
 
 it("selects a series from the catalog and compares a second fiscal calendar", async () => {
@@ -22,7 +22,7 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
   ]) {
     cache.setQueryData<ChartCatalog>(["chart-series", ticker], {
       ticker, fiscal_year_end, series: [{
-        id: "financial:revenue:USD", kind: "financial", name: "Umsatz", unit: "USD",
+        id: "financial:revenue:USD", kind: "financial", name: "Total Revenues", unit: "USD",
         points: { annual: [], ltm: [], quarter: [{
           end, calendar_quarter: "2025-Q1", value: 10, source: "SEC",
           derived: false, confirmed: null, reason: null, accessions: [], conversions: {},
@@ -36,25 +36,25 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
     await act(async () => root.render(<QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={["/charts?ticker=NFLX"]}><ChartsPage /></MemoryRouter>
     </QueryClientProvider>));
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Verfügbare Reihen"] button')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Available series"] button')!.click());
     expect(container.querySelector('[role="img"]')).toBeNull();
-    const ticker = container.querySelector<HTMLInputElement>('input[placeholder="z. B. NFLX"]')!;
+    const ticker = container.querySelector<HTMLInputElement>('input[placeholder="e.g. NFLX"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(ticker, "NVDA");
       ticker.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(container.textContent).toContain("Abweichende Geschäftsjahre");
-    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 2 Reihen");
+    expect(container.textContent).toContain("Fiscal years differ");
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 2 Series");
     const legend = container.querySelector(".chart-series-legend")!;
-    expect(legend.textContent).toContain("NFLX · Umsatz");
-    expect(legend.textContent).toContain("NVDA · Umsatz");
-    for (const name of ["Eigene Achse", "Durchschnitt", "Gestapelte Balken"]) {
-      expect(legend.querySelector(`[aria-label="${name} für NFLX · Umsatz"]`)).not.toBeNull();
+    expect(legend.textContent).toContain("NFLX · Total Revenues");
+    expect(legend.textContent).toContain("NVDA · Total Revenues");
+    for (const name of ["Own axis", "Mean", "Stacked Bar"]) {
+      expect(legend.querySelector(`[aria-label="${name} · NFLX · Total Revenues"]`)).not.toBeNull();
     }
     expect([...container.querySelectorAll("button")].some(button => button.textContent === "Download")).toBe(true);
-    await act(async () => legend.querySelector<HTMLButtonElement>('[aria-label="NFLX · Umsatz entfernen"]')!.click());
-    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Reihen");
+    await act(async () => legend.querySelector<HTMLButtonElement>('[aria-label="Remove NFLX · Total Revenues"]')!.click());
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Series");
   } finally {
     await act(async () => root.unmount());
     cache.clear();
@@ -68,11 +68,11 @@ it("loads a database template onto another company and displays the missing name
   const cache = new QueryClient();
   const id = "financial:revenue:USD";
   const template = {
-    name: "Umsatz und Streaming",
+    name: "Total Revenues und Streaming",
     setup: {
       tickers: ["NFLX"], cadence: "quarter" as const, start: "", end: "", title: "",
       selections: [
-        { id, label: "Umsatz", style: "bar" as const, transform: "value" as const, stack: false },
+        { id, label: "Total Revenues", style: "bar" as const, transform: "value" as const, stack: false },
         { id: "region", label: "Streaming · UCAN", style: "bar" as const, transform: "value" as const, stack: true },
       ],
     },
@@ -81,7 +81,7 @@ it("loads a database template onto another company and displays the missing name
   const templates = vi.spyOn(api, "chartTemplates").mockResolvedValue([template]);
   cache.setQueryData<ChartCatalog>(["chart-series", "AAPL"], {
     ticker: "AAPL", fiscal_year_end: "0926", series: [{
-      id, kind: "financial", name: "Umsatz", unit: "USD",
+      id, kind: "financial", name: "Total Revenues", unit: "USD",
       points: { annual: [], ltm: [], quarter: [{
         end: "2025-03-29", calendar_quarter: "2025-Q1", value: 10, source: "SEC",
         derived: false, confirmed: null, reason: null, accessions: [], conversions: {},
@@ -103,7 +103,7 @@ it("loads a database template onto another company and displays the missing name
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(target, "AAPL");
       target.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const button = Array.from(controls.querySelectorAll("button")).find(item => item.textContent?.includes("Auf Firma anwenden"))!;
+    const button = Array.from(controls.querySelectorAll("button")).find(item => item.textContent?.includes("Apply to company"))!;
     await act(async () => button.click());
     expect(container.querySelector('[role="img"]')).toBeNull();
     expect(container.textContent).toContain("AAPL · Streaming · UCAN");

@@ -13,7 +13,7 @@ export function marketFixture(ticker: string, panel: string): [number, unknown] 
     } satisfies Prices];
   }
   if (panel === "analysts") {
-    if (!nvda) return [503, { detail: "Yahoo-Analystendaten sind derzeit nicht verfügbar." }];
+    if (!nvda) return [503, { detail: "Yahoo analyst data is currently unavailable." }];
     return [200, {
       ...freshness,
       targets: { current: 138, low: 120, mean: 165, high: 210 },

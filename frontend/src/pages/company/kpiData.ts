@@ -1,11 +1,12 @@
+import { copy } from "../../text";
 import { useMemo } from "react";
 import type { KpiEntry, KpiValue } from "../../api/client";
 
 export const STATUS_LABEL: Record<string, string> = {
-  bestaetigt: "bestätigt",
-  unbestaetigt: "unbestätigt",
-  nicht_berichtet: "nicht berichtet",
-  fehlgeschlagen: "fehlgeschlagen",
+  bestaetigt: copy.confirmed,
+  unbestaetigt: copy.unconfirmed,
+  nicht_berichtet: copy.notReported,
+  fehlgeschlagen: copy.failed,
 };
 
 export type Cell = KpiValue | undefined;

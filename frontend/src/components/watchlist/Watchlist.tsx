@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
 import { api } from "../../api/client";
@@ -11,8 +12,8 @@ export function Watchlist() {
   return <aside className="watchlist" aria-labelledby="watchlist-title">
     <h2 id="watchlist-title">Watchlist</h2>
     {watchlist.isError && <p role="alert">{watchlist.error.message}</p>}
-    {watchlist.isPending && <p role="status">Wird geladen …</p>}
-    {watchlist.data?.length === 0 && <p>Über den Stern auf der Firmenseite hinzufügen.</p>}
+    {watchlist.isPending && <p role="status">{copy.loading}</p>}
+    {watchlist.data?.length === 0 && <p>{copy.useTheStarOnACompanyPageToAddIt}</p>}
     <ul>{watchlist.data?.map(ticker => <li key={ticker}>
       <NavLink end={false} to={`/company/${encodeURIComponent(ticker)}`}>{ticker}</NavLink>
     </li>)}</ul>
@@ -32,7 +33,7 @@ export function WatchButton({ ticker }: { ticker: string }) {
   const watched = watchlist.data?.includes(ticker) ?? false;
   return <div>
     <button type="button" className="control watch-button" aria-pressed={watched}
-      aria-label={watched ? "Aus Watchlist entfernen" : "Zur Watchlist hinzufügen"}
+      aria-label={watched ? copy.removeFromWatchlist : copy.addToWatchlist}
       disabled={!watchlist.data || mutation.isPending}
       onClick={() => mutation.mutate(!watched)}
     >{watched ? "★" : "☆"}</button>

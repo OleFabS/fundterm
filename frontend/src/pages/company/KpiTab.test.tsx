@@ -76,7 +76,7 @@ describe("KPI tab", () => {
       },
     });
     const html = render(<KpiTab ticker="UBER" />, cache);
-    expect(html).toContain("4 von 10 Modellaufrufen");
+    expect(html).toContain("4 of 10 model calls");
     expect(html).toContain("8-K 0001543151-26-000001");
     expect(html).toContain("2026-Q3");
   });
@@ -85,7 +85,7 @@ describe("KPI tab", () => {
     const cache = new QueryClient();
     cache.setQueryData(["kpis", "NVDA"], responses("NVDA", "kpis"));
     const html = render(<KpiTab ticker="NVDA" />, cache);
-    expect(html).toContain("Kein Sprachmodell eingerichtet");
+    expect(html).toContain("No language model configured");
     expect(html).toContain('href="/settings"');
   });
 
@@ -97,7 +97,7 @@ describe("KPI tab", () => {
     expect(html).toContain("kpi-value bestaetigt");
     expect(html).toContain("kpi-value unbestaetigt");
     expect(html).toContain("2026-Q3");
-    expect(html).toContain("8 Quartale extrahieren");
+    expect(html).toContain("Extract eight quarters");
   });
 
   it("offers the list proposal before anything is extracted", () => {
@@ -105,8 +105,8 @@ describe("KPI tab", () => {
     const view = responses("UBER", "kpis") as { entries: unknown[] };
     cache.setQueryData(["kpis", "UBER"], { ...(view as object), entries: [], values: [] });
     const html = render(<KpiTab ticker="UBER" />, cache);
-    expect(html).toContain("Kennzahlen für UBER festlegen");
-    expect(html).toContain("Liste vorschlagen");
-    expect(html).not.toContain("8 Quartale extrahieren");
+    expect(html).toContain("Configure metrics for UBER");
+    expect(html).toContain("Suggest metrics");
+    expect(html).not.toContain("Extract eight quarters");
   });
 });

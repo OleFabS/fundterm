@@ -20,7 +20,7 @@ describe("Company market tabs", () => {
   it("positions the price on the same scale as the target range", () => {
     const html = render(<TargetRange targets={{ low: 100, mean: 140, high: 200, current: 150 }} />);
     expect(html).toContain('class="target-current" style="left:50%"');
-    expect(html).toContain("Aktueller Kurs");
+    expect(html).toContain("Current Price");
   });
 
   it("shows a dash for a bank without a price target", () => {
@@ -48,7 +48,7 @@ describe("Company market tabs", () => {
     const html = render(<MemoryRouter initialEntries={["/company/NBIS/analysts"]}>
       <Routes><Route path="/company/:ticker/:tab" element={<CompanyPage />} /></Routes>
     </MemoryRouter>, cache);
-    expect(html).toContain("Analystendaten sind derzeit nicht verfügbar");
+    expect(html).toContain("Analyst data is currently unavailable");
     expect(html).toContain('href="/company/NBIS/news"');
     expect(html).toContain('href="/company/NBIS/filings"');
   });

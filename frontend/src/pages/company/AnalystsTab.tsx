@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type Analysts, type RatingKey } from "../../api/client";
@@ -9,24 +10,24 @@ const signed = new Intl.NumberFormat("de-DE", { signDisplay: "exceptZero", maxim
 const show = (value: number | null | undefined, format = number) => value == null ? "–" : format.format(value);
 
 const ratings: [RatingKey, string, string][] = [
-  ["strongBuy", "Starker Kauf", "#27836d"], ["buy", "Kauf", "#50b49a"],
-  ["hold", "Halten", "#a99b62"], ["sell", "Verkauf", "#da855c"],
-  ["strongSell", "Starker Verkauf", "#bc514e"],
+  ["strongBuy", copy.strongBuy, "#27836d"], ["buy", copy.buy, "#50b49a"],
+  ["hold", copy.hold, "#a99b62"], ["sell", copy.sell, "#da855c"],
+  ["strongSell", copy.strongSell, "#bc514e"],
 ];
 
 export function TargetRange({ targets }: { targets: Analysts["targets"] }) {
   const markers = [
-    ["Tief", targets.low], ["Konsens", targets.mean], ["Hoch", targets.high], ["Aktueller Kurs", targets.current],
+    [copy.low, targets.low], [copy.consensus, targets.mean], [copy.high, targets.high], [copy.currentPrice, targets.current],
   ] as const;
   const available = markers.filter((marker): marker is [typeof marker[0], number] => marker[1] !== null);
-  if (!available.length) return <p>Keine Kursziele verfügbar.</p>;
+  if (!available.length) return <p>{copy.noPriceTargetsAvailable}</p>;
   const min = Math.min(...available.map(([, value]) => value));
   const max = Math.max(...available.map(([, value]) => value));
-  return <div className="target-range" aria-label="Kursziele und aktueller Kurs">
+  return <div className="target-range" aria-label={copy.priceTargetsAndCurrentPrice}>
     {markers.map(([label, value]) => <div className="target-row" key={label}>
       <span>{label}</span>
       <div className="target-track" aria-hidden="true">
-        {value != null && <span className={label === "Aktueller Kurs" ? "target-current" : ""}
+        {value != null && <span className={label === copy.currentPrice ? "target-current" : ""}
           style={{ left: `${max > min ? 100 * (value - min) / (max - min) : 50}%` }} />}
       </div>
       <strong>{show(value)}</strong>
@@ -35,11 +36,11 @@ export function TargetRange({ targets }: { targets: Analysts["targets"] }) {
 }
 
 function ConsensusTable({ consensus }: { consensus: Analysts["consensus"] }) {
-  const metrics = [["eps", "Gewinn je Aktie"], ["revenue", "Umsatz"]] as const;
-  const periods = [["current_year", "Laufendes GJ"], ["next_year", "Nächstes GJ"]] as const;
-  return <div className="table-scroll" tabIndex={0} aria-label="Konsensschätzungen">
+  const metrics = [["eps", copy.earningsPerShare], ["revenue", copy.totalRevenues]] as const;
+  const periods = [["current_year", copy.currentFy], ["next_year", copy.nextFy]] as const;
+  return <div className="table-scroll" tabIndex={0} aria-label={copy.consensusEstimates}>
     <table className="financial-table">
-      <thead><tr>{["Kennzahl", "Zeitraum", "Durchschnitt", "Tief", "Hoch", "Analysten"].map(label =>
+      <thead><tr>{[copy.metric, copy.dateRange, copy.mean, copy.low, copy.high, copy.analysts].map(label =>
         <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{metrics.flatMap(([metric, label]) => periods.map(([period, periodLabel]) => {
         const estimate = consensus[metric][period];
@@ -57,21 +58,21 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["analysts", ticker], queryFn: ({ signal }) => api.analysts(ticker, signal), retry: false,
   });
-  if (result.isPending) return <p role="status">Analystendaten werden geladen …</p>;
-  if (result.isError) return <p role="alert">Analystendaten sind derzeit nicht verfügbar.</p>;
+  if (result.isPending) return <p role="status">{copy.loadingAnalystData}</p>;
+  if (result.isError) return <p role="alert">{copy.analystDataIsCurrentlyUnavailable}</p>;
   const { targets, banks, rating_history, consensus, earnings_history, stale } = result.data;
   return <div className="analyst-panels">
-    {stale && <p role="status">Yahoo-Analystendaten aus dem Cache.</p>}
+    {stale && <p role="status">{copy.usingCachedAnalystDataFromYahoo}</p>}
     <section className="chart-panel" aria-labelledby="targets-heading">
-      <h2 id="targets-heading">Kursziel-Spanne</h2>
+      <h2 id="targets-heading">{copy.priceTargetRange}</h2>
       <TargetRange targets={targets} />
     </section>
     <section aria-labelledby="banks-heading">
-      <h2 id="banks-heading">Ratings pro Bank</h2>
-      {banks.length === 0 ? <p>Keine Bank-Ratings verfügbar.</p> :
-        <div className="table-scroll" tabIndex={0} aria-label="Ratings pro Bank">
+      <h2 id="banks-heading">{copy.bankRatings}</h2>
+      {banks.length === 0 ? <p>{copy.noBankRatingsAvailable}</p> :
+        <div className="table-scroll" tabIndex={0} aria-label={copy.bankRatings}>
           <table className="financial-table">
-            <thead><tr>{["Bank", "Datum", "Rating", "Kursziel", "Vorheriges Kursziel", "Änderung"].map(label =>
+            <thead><tr>{["Bank", copy.date, "Rating", copy.priceTarget, copy.previousPriceTarget, copy.change].map(label =>
               <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>{banks.map(bank => <tr key={bank.firm}>
               <th scope="row">{bank.firm}</th><td>{bank.date}</td><td>{bank.rating ?? "–"}</td>
@@ -81,26 +82,26 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
         </div>}
     </section>
     <section className="chart-panel" aria-labelledby="ratings-heading">
-      <h2 id="ratings-heading">Rating-Verlauf</h2>
-      {rating_history.length === 0 ? <p>Keine Rating-Historie verfügbar.</p> :
-        <Suspense fallback={<p role="status">Graph wird geladen …</p>}>
-          <AnalystBarChart label="Gestapelte Rating-Verteilung" stacked
+      <h2 id="ratings-heading">{copy.ratingHistory}</h2>
+      {rating_history.length === 0 ? <p>{copy.noRatingHistoryAvailable}</p> :
+        <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
+          <AnalystBarChart label={copy.stackedRatingDistribution} stacked
             categories={rating_history.map(row => row.month)}
             series={ratings.map(([key, name, color]) => ({ name, color, values: rating_history.map(row => row[key]) }))} />
         </Suspense>}
     </section>
     <section aria-labelledby="consensus-heading">
-      <h2 id="consensus-heading">Umsatz- und EPS-Konsens</h2>
+      <h2 id="consensus-heading">{copy.revenueAndEpsConsensus}</h2>
       <ConsensusTable consensus={consensus} />
     </section>
     <section className="chart-panel" aria-labelledby="earnings-heading">
       <h2 id="earnings-heading">EPS Beat/Miss</h2>
-      {earnings_history.length === 0 ? <p>Keine EPS-Historie verfügbar.</p> :
-        <Suspense fallback={<p role="status">Graph wird geladen …</p>}>
-          <AnalystBarChart label="Tatsächlicher Gewinn je Aktie und Schätzung je Quartal"
+      {earnings_history.length === 0 ? <p>{copy.noEpsHistoryAvailable}</p> :
+        <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
+          <AnalystBarChart label={copy.actualAndEstimatedEarningsPerShareByQuarter}
             categories={earnings_history.map(row => row.date)} series={[
-              { name: "Schätzung", color: "#8b94a9", values: earnings_history.map(row => row.epsEstimate) },
-              { name: "Tatsächlich", color: "#27836d", values: earnings_history.map(row => row.epsActual) },
+              { name: copy.estimate, color: "#8b94a9", values: earnings_history.map(row => row.epsEstimate) },
+              { name: copy.actual, color: "#27836d", values: earnings_history.map(row => row.epsActual) },
             ]} />
         </Suspense>}
     </section>

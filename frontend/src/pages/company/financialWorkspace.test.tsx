@@ -54,8 +54,8 @@ function currencyRow(id: string, name: string, millions: number[]) {
 const catalog: ChartCatalog = {
   ticker: "META", fiscal_year_end: "1231",
   series: [
-    currencyRow("financial:revenue:USD", "Umsatz", [1000, 2000, 4000]),
-    currencyRow("financial:gross_profit:USD", "Bruttoergebnis", [600, 1400, 2400]),
+    currencyRow("financial:revenue:USD", "Total Revenues", [1000, 2000, 4000]),
+    currencyRow("financial:gross_profit:USD", "Gross Profit", [600, 1400, 2400]),
     currencyRow("financial:operating_income:USD", "Operatives Ergebnis", [300, 800, 1400]),
     row("ratio:pe", "KGV", [12, 14, 16], "×", "ratio"),
   ],
@@ -95,7 +95,7 @@ it("shows same-period common size values and lets the user reverse the table col
     expect(common).not.toBeNull();
     await act(async () => common!.click());
     expect(value()).toBe("60,0 %");
-    const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Spaltenreihenfolge umkehren"]')!;
+    const reverse = container.querySelector<HTMLButtonElement>('button[aria-label="Reverse column order"]')!;
     await act(async () => reverse.click());
     expect(value()).toBe("60,0 %");
     expect(container.querySelector("thead th:nth-child(2)")?.textContent).toBe("Dec '21");
@@ -105,7 +105,7 @@ it("shows same-period common size values and lets the user reverse the table col
 it("builds three colored META bars from the table and hides the chart after the last removal", async () => {
   await withFinancials(async container => {
     expect(container.querySelector(".builder-chart")).toBeNull();
-    const names = ["Umsatz", "Bruttoergebnis", "Operatives Ergebnis"];
+    const names = ["Total Revenues", "Gross Profit", "Operatives Ergebnis"];
     for (const name of names) await click(container, `input[aria-label="${name}"]`);
     const options = chartOption();
     expect(options.series.map(series => series.type)).toEqual(["bar", "bar", "bar"]);
@@ -123,14 +123,14 @@ it("builds three colored META bars from the table and hides the chart after the 
   });
 });
 
-it("mixes Kennzahlen and GuV, with an independent reversible ratio axis", async () => {
+it("mixes Ratios and Income Statement, with an independent reversible ratio axis", async () => {
   await withFinancials(async container => {
-    await click(container, '[role="tabpanel"] input[aria-label="Umsatz"]');
-    const ratios = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(item => item.textContent === "Kennzahlen")!;
+    await click(container, '[role="tabpanel"] input[aria-label="Total Revenues"]');
+    const ratios = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(item => item.textContent === "Ratios")!;
     await act(async () => ratios.click());
     await click(container, '[role="tabpanel"] input[aria-label="KGV"]');
-    await click(container, '[aria-label="Eigene Achse für KGV"]');
-    await click(container, '[aria-label="Werte umkehren für KGV"]');
+    await click(container, '[aria-label="Own axis · KGV"]');
+    await click(container, '[aria-label="Invert values · KGV"]');
     const options = chartOption();
     expect(options.series).toHaveLength(2);
     expect(options.series[1].yAxisIndex).not.toBe(options.series[0].yAxisIndex);
@@ -141,28 +141,28 @@ it("mixes Kennzahlen and GuV, with an independent reversible ratio axis", async 
 
 it("updates the mean and legend statistics when the period changes", async () => {
   await withFinancials(async container => {
-    await click(container, '[role="tabpanel"] input[aria-label="Umsatz"]');
-    await click(container, '[aria-label="Durchschnitt für Umsatz"]');
+    await click(container, '[role="tabpanel"] input[aria-label="Total Revenues"]');
+    await click(container, '[aria-label="Mean · Total Revenues"]');
     expect(chartOption().series[0].markLine?.data[0].yAxis).toBeCloseTo(7000 / 3);
     const legend = () => container.querySelector(".chart-series-legend")?.textContent;
-    expect(legend()).toContain("Gesamtveränderung: 300 %");
+    expect(legend()).toContain("Total Change: 300 %");
     expect(legend()).toContain("CAGR: 100 %");
 
-    const range = container.querySelector<HTMLInputElement>('input[aria-label="Zeitraum Start"]')!;
+    const range = container.querySelector<HTMLInputElement>('input[aria-label="Start of date range"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "1");
       range.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(chartOption().series[0].markLine?.data[0].yAxis).toBe(3000);
-    expect(legend()).toContain("Gesamtveränderung: 100 %");
+    expect(legend()).toContain("Total Change: 100 %");
     expect(legend()).toContain("CAGR: 100 %");
   });
 });
 
 it("orders the chart and its legend when selected rows are dragged", async () => {
   await withFinancials(async container => {
-    await click(container, '[role="tabpanel"] input[aria-label="Umsatz"]');
-    await click(container, '[role="tabpanel"] input[aria-label="Bruttoergebnis"]');
+    await click(container, '[role="tabpanel"] input[aria-label="Total Revenues"]');
+    await click(container, '[role="tabpanel"] input[aria-label="Gross Profit"]');
     const grips = container.querySelectorAll(".chart-row-grip");
     const rows = container.querySelectorAll(".chart-selected-table tbody tr");
     const transfer = new Map<string, string>();
@@ -175,8 +175,8 @@ it("orders the chart and its legend when selected rows are dragged", async () =>
       Object.defineProperty(drop, "dataTransfer", { value: dataTransfer });
       rows[1].dispatchEvent(drop);
     });
-    expect(chartOption().series.map(series => series.name)).toEqual(["Bruttoergebnis", "Umsatz"]);
-    expect([...container.querySelectorAll(".chart-series-name")].map(node => node.textContent)).toEqual(["Bruttoergebnis", "Umsatz"]);
+    expect(chartOption().series.map(series => series.name)).toEqual(["Gross Profit", "Total Revenues"]);
+    expect([...container.querySelectorAll(".chart-series-name")].map(node => node.textContent)).toEqual(["Gross Profit", "Total Revenues"]);
   });
 });
 
@@ -192,35 +192,35 @@ it("opens statement rows expanded and supports all-row and per-row toggles", asy
     const labels = () => [...container.querySelectorAll('[role="tabpanel"] tbody input')]
       .map(input => input.getAttribute("aria-label"));
     const collapseAll = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')]
-      .find(button => /^Alle (ein|aus)klappen$/.test(button.textContent ?? ""))!;
-    const expected = ["Umsatz", costs.name, rd.name, history.name];
+      .find(button => /^(?:Collapse|Expand) all$/.test(button.textContent ?? ""))!;
+    const expected = ["Total Revenues", costs.name, rd.name, history.name];
     expect(labels()).toEqual(expected);
-    expect(collapseAll().textContent).toBe("Alle einklappen");
+    expect(collapseAll().textContent).toBe("Collapse all");
     expect(Array.from(container.querySelectorAll(".financial-total")).map(item => item.textContent).join(" ")).toContain(costs.name);
     await act(async () => collapseAll().click());
-    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
-    expect(collapseAll().textContent).toBe("Alle ausklappen");
+    expect(labels()).toEqual(["Total Revenues", costs.name, history.name]);
+    expect(collapseAll().textContent).toBe("Expand all");
     await act(async () => collapseAll().click());
     expect(labels()).toEqual(expected);
-    await click(container, `button[aria-label="Unterposten von ${costs.name}"]`);
-    expect(labels()).toEqual(["Umsatz", costs.name, history.name]);
-    await click(container, `button[aria-label="Unterposten von ${costs.name}"]`);
+    await click(container, `button[aria-label="Subitems of ${costs.name}"]`);
+    expect(labels()).toEqual(["Total Revenues", costs.name, history.name]);
+    await click(container, `button[aria-label="Subitems of ${costs.name}"]`);
     expect(labels()).toEqual(expected);
     await click(container, `[role="tabpanel"] input[aria-label="${rd.name}"]`);
     expect(chartOption().series[0].data.map(point => point.value).filter(value => value != null)).toEqual([8, 9]);
-    const range = container.querySelector<HTMLInputElement>('input[aria-label="Zeitraum Start"]')!;
+    const range = container.querySelector<HTMLInputElement>('input[aria-label="Start of date range"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "1");
       range.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(labels()).toEqual(["Umsatz", costs.name, rd.name]);
+    expect(labels()).toEqual(["Total Revenues", costs.name, rd.name]);
     await click(container, '[role="tabpanel"] input[aria-label="Forschung und Entwicklung"]');
     const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "Forschung");
       search.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click(container, '[aria-label="Suchergebnisse"] button');
+    await click(container, '[aria-label="Search results"] button');
     expect(chartOption().series[0].name).toContain(rd.name);
 
     const createObjectURL = vi.fn((_blob: Blob) => "blob:statement");
@@ -248,9 +248,9 @@ it("shows the common unit in the header and keeps exceptions beside their row na
   const shares = row("financial:basic_shares:shares", "Aktienzahl", [2_521_000_000], "shares");
   await withFinancials(async container => {
     const panel = container.querySelector('[role="tabpanel"]')!;
-    expect(panel.querySelector("thead th")?.textContent).toBe("GuV · Mio. USD");
+    expect(panel.querySelector("thead th")?.textContent).toBe("Income Statement · Mio. USD");
     const cells = [...panel.querySelectorAll("tbody th")];
-    expect(cells.find(cell => cell.textContent === "Umsatz")).toBeDefined();
+    expect(cells.find(cell => cell.textContent === "Total Revenues")).toBeDefined();
     expect(cells.find(cell => cell.textContent?.includes("EPS"))?.textContent).toContain("USD/shares");
     const count = cells.find(cell => cell.textContent?.includes("Aktienzahl"))!;
     expect(count.textContent).toContain("Mio. shares");

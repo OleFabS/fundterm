@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { ColorType, LineSeries, createChart } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 import type { PricePoint } from "../../api/client";
@@ -31,5 +32,5 @@ export default function PriceChart({ points }: { points: PricePoint[] }) {
       chart.remove();
     };
   }, [points]);
-  return <div className="metric-chart" ref={container} role="img" aria-label="Schlusskurse im vergangenen Jahr" />;
+  return <div className="metric-chart" ref={container} role="img" aria-label={copy.closingPricesOverThePastYear} />;
 }

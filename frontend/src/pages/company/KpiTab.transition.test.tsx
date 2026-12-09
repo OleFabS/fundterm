@@ -22,7 +22,7 @@ it("renders the KPI tab when a pending query resolves", async () => {
         <MemoryRouter><KpiTab ticker="NFLX" /></MemoryRouter>
       </QueryClientProvider>);
     });
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("KPIs werden geladen");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Loading KPIs");
     expect(kpis).toHaveBeenCalledOnce();
 
     await act(async () => {
@@ -80,10 +80,10 @@ it("saves all 57 proposed KPIs before starting the first extraction", async () =
         <MemoryRouter><KpiTab ticker="MELI" /></MemoryRouter>
       </QueryClientProvider>);
     });
-    await act(async () => { await vi.waitFor(() => expect(button("Liste vorschlagen")).toBeDefined()); });
-    await act(async () => button("Liste vorschlagen")!.click());
+    await act(async () => { await vi.waitFor(() => expect(button("Suggest metrics")).toBeDefined()); });
+    await act(async () => button("Suggest metrics")!.click());
     await act(async () => { await vi.waitFor(() => expect(container.querySelectorAll("input")).toHaveLength(114)); });
-    await act(async () => button("Liste bestätigen")!.click());
+    await act(async () => button("Confirm list")!.click());
     await vi.waitFor(() => {
       expect(save).toHaveBeenCalledWith("MELI", entries);
       expect(start).toHaveBeenCalledWith("MELI", { quarters: 8 });

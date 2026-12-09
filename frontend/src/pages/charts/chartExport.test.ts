@@ -22,7 +22,7 @@ const title = "Uber Technologies (UBER)";
 it("renders an actual dashed SVG symbol for an unconfirmed KPI", () => {
   const svg = exportSvg(data, title, setup.tickers, square);
   expect(svg).toMatch(/stroke-dasharray="[0-9.,]+"/);
-  expect(svg).toContain("Unbestätigt");
+  expect(svg).toContain("Unconfirmed");
   expect(svg).toContain(title);
   expect(svg).toContain('width="1080"');
   expect(svg).toContain('height="1080"');
@@ -45,7 +45,7 @@ it("rasterizes the SVG with its title and source into a double-resolution PNG", 
     createObjectURL: async (blob: Blob) => {
       const svg = await blob.text();
       expect(svg).toContain(title);
-      expect(svg).toContain("Quelle: SEC-Filings, Yahoo · fundterm");
+      expect(svg).toContain("Source: SEC filings, Yahoo · fundterm");
       return svg;
     },
     revokeObjectURL: vi.fn(),
@@ -67,5 +67,5 @@ it("can omit the title and legend while retaining the source", () => {
   const svg = exportSvg(data, title, setup.tickers, { ...square, showTitle: false, showLegend: false });
   expect(svg).not.toContain(title);
   expect(svg).not.toContain("UBER · Trips");
-  expect(svg).toContain("Quelle: SEC-Filings, Yahoo · fundterm");
+  expect(svg).toContain("Source: SEC filings, Yahoo · fundterm");
 });

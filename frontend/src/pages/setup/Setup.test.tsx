@@ -10,7 +10,7 @@ describe("SEC setup", () => {
     expect(html).toMatch(/<label[^>]*for="email"/);
     expect(html).toMatch(/<input[^>]*id="email"/);
     expect(html).toContain('type="email"');
-    expect(html).toContain("als Kennung an die SEC");
-    expect(html).toContain("Lokal speichern");
+    expect(html).toContain("sends them to the SEC as the User-Agent");
+    expect(html).toContain("Save locally");
   });
 });

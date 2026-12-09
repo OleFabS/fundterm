@@ -1,3 +1,4 @@
+import { copy } from "./text";
 import { lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -30,17 +31,17 @@ export function App() {
 
   return <>
     <header className="app-header">
-      <Link to="/" aria-label="fundterm Startseite">fundterm<span>_</span></Link>
+      <Link to="/" aria-label={copy.fundtermHome}>fundterm<span>_</span></Link>
       {settings.data?.configured && <CompanySearch />}
       <div className="theme-toggle">
         {settings.data?.configured && <Link to="/charts" className="control">Charts</Link>}
-        {settings.data?.configured && <Link to="/settings" className="control">Modell</Link>}
+        {settings.data?.configured && <Link to="/settings" className="control">{copy.settings}</Link>}
         <button type="button" className="control" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-          {theme === "light" ? "Dunkles Design" : "Helles Design"}
+          {theme === "light" ? copy.darkTheme : copy.lightTheme}
         </button>
       </div>
     </header>
-    {settings.isPending ? <main><p role="status">Wird geladen …</p></main> :
+    {settings.isPending ? <main><p role="status">{copy.loading}</p></main> :
       settings.isError ? <main><p role="alert">{settings.error.message}</p></main> :
       settings.data.configured ? <div className="workspace">
         <Watchlist />
@@ -48,13 +49,13 @@ export function App() {
           <RouteErrorBoundary locationKey={location.key}>
             <Routes>
               <Route path="/" element={<section className="welcome">
-                <p className="eyebrow">SEC EDGAR</p><h1>Unternehmen finden</h1>
-                <p className="description">Suche nach einem Firmennamen oder Ticker, um SEC-Finanzdaten zu öffnen.</p>
+                <p className="eyebrow">SEC EDGAR</p><h1>{copy.findACompany}</h1>
+                <p className="description">{copy.searchByCompanyNameOrTickerToOpenSecFinancialData}</p>
               </section>} />
               <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
-              <Route path="/charts" element={<Suspense fallback={<p role="status">Charts werden geladen …</p>}><ChartsPage /></Suspense>} />
+              <Route path="/charts" element={<Suspense fallback={<p role="status">{copy.loadingCharts}</p>}><ChartsPage /></Suspense>} />
               <Route path="/settings" element={<LlmSettings />} />
-              <Route path="*" element={<h1>Seite nicht gefunden</h1>} />
+              <Route path="*" element={<h1>{copy.pageNotFound}</h1>} />
             </Routes>
           </RouteErrorBoundary>
         </main>
@@ -62,6 +63,6 @@ export function App() {
       <main><Setup onSave={async (name, email) => {
         cache.setQueryData(["settings"], await api.saveSettings(name, email));
       }} /></main>}
-    <footer>Originaldaten. Lokal gespeichert.</footer>
+    <footer>{copy.originalDataStoredLocally}</footer>
   </>;
 }

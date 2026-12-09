@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -124,7 +125,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     const additions = rows.filter(row => !setup.selections.some(selection => selection.id === row.id));
     const remaining = MAX_LINES - setup.selections.length;
     setStackNotice(additions.length > remaining
-      ? `Reihenlimit erreicht. Im Stapel fehlen ${additions.slice(remaining).map(row => row.name).join(", ")}.`
+      ? copy.incompleteStack(additions.slice(remaining).map(row => row.name).join(", "))
       : "");
     setSetup(previous => {
       const selections = rows.reduce((items, row) => addSelection(items, row.id), previous.selections);
@@ -176,48 +177,48 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   const stacks = [...new Map(matches.filter(row => setup.cadence !== "daily" && row.group && !row.total)
     .map(row => [JSON.stringify([row.group_key ?? row.group, row.unit]), row])).values()];
 
-  return <section className="chart-builder" aria-label="Chart-Builder">
-    <h1>Firmenvergleich</h1>
+  return <section className="chart-builder" aria-label={copy.chartBuilder}>
+    <h1>{copy.companyComparison}</h1>
     {setup.tickers.length > 1 && chart.lines.length > 0 && <ChartWorkspace data={chart} title={chartTitle}
       tickers={setup.tickers} change={updateLine} remove={line => updateLine(line, { removed: true })}
       clear={() => setSetup(previous => ({ ...previous, selections: [] }))} />}
     <div className="builder-controls">
       <form className="builder-fields" onSubmit={addCompany}>
-        <label>Ticker <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder="z. B. NFLX" maxLength={16} /></label>
-        <button className="control" disabled={!validTicker(tickerInput(ticker)) || setup.tickers.length >= MAX_COMPANIES}>Firma hinzufügen</button>
+        <label>Ticker <input value={ticker} onChange={event => setTicker(event.target.value)} placeholder={copy.eGNflx} maxLength={16} /></label>
+        <button className="control" disabled={!validTicker(tickerInput(ticker)) || setup.tickers.length >= MAX_COMPANIES}>{copy.addCompany}</button>
       </form>
-      {setup.tickers.length > 0 && <ul className="builder-companies" aria-label="Firmen">
+      {setup.tickers.length > 0 && <ul className="builder-companies" aria-label={copy.companies}>
         {setup.tickers.map((symbol, index) => <li key={symbol}>
-          {symbol} <button type="button" className="control" aria-label={`${symbol} entfernen`} onClick={() => removeCompany(symbol)}>×</button>
-          {queries[index].isPending && <small role="status">Reihen werden geladen …</small>}
+          {symbol} <button type="button" className="control" aria-label={`${copy.remove} ${symbol}`} onClick={() => removeCompany(symbol)}>×</button>
+          {queries[index].isPending && <small role="status">{copy.loadingSeries}</small>}
           {queries[index].isError && <small role="alert">{queries[index].error?.message}{" "}
-            <button type="button" className="control" onClick={() => void queries[index].refetch()}>Erneut versuchen</button>
+            <button type="button" className="control" onClick={() => void queries[index].refetch()}>{copy.tryAgain}</button>
           </small>}
         </li>)}
       </ul>}
-      {setup.tickers.length < 2 && <p className="notice">Füge mindestens zwei Firmen zum Vergleich hinzu.</p>}
+      {setup.tickers.length < 2 && <p className="notice">{copy.addAtLeastTwoCompaniesToCompare}</p>}
       <div className="builder-fields">
-        <label>Titel <input value={setup.title} onChange={event => setSetup({ ...setup, title: event.target.value })} maxLength={100} /></label>
-        <label>Zeitraum <select value={setup.cadence} onChange={event => setSetup({ ...setup, cadence: event.target.value as ChartCadence })}>
+        <label>{copy.title} <input value={setup.title} onChange={event => setSetup({ ...setup, title: event.target.value })} maxLength={100} /></label>
+        <label>{copy.dateRange} <select value={setup.cadence} onChange={event => setSetup({ ...setup, cadence: event.target.value as ChartCadence })}>
           {Object.entries(cadences).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select></label>
-        <label>Von <input type="date" value={setup.start} max={setup.end || undefined} onChange={event => setSetup({ ...setup, start: event.target.value })} /></label>
-        <label>Bis <input type="date" value={setup.end} min={setup.start || undefined} onChange={event => setSetup({ ...setup, end: event.target.value })} /></label>
+        <label>{copy.from} <input type="date" value={setup.start} max={setup.end || undefined} onChange={event => setSetup({ ...setup, start: event.target.value })} /></label>
+        <label>{copy.to} <input type="date" value={setup.end} min={setup.start || undefined} onChange={event => setSetup({ ...setup, end: event.target.value })} /></label>
       </div>
     </div>
     {selectedCatalog && <div className="builder-controls">
       <div className="builder-fields">
-        <label>Reihenkatalog <select value={selectedCatalog.ticker} onChange={event => setPicker(event.target.value)}>
+        <label>{copy.seriesCatalog} <select value={selectedCatalog.ticker} onChange={event => setPicker(event.target.value)}>
           {catalogs.map(catalog => <option key={catalog.ticker}>{catalog.ticker}</option>)}
         </select></label>
-        <label>Reihen suchen <input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <label>{copy.searchSeries} <input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
       </div>
-      <p className="notice">{setup.selections.length} / {MAX_LINES} Reihen</p>
+      <p className="notice">{setup.selections.length} / {MAX_LINES} {copy.series}</p>
       {stacks.length > 0 && <div className="builder-fields">
         {stacks.map(row => <button key={row.id} type="button" className="control" disabled={setup.selections.length >= MAX_LINES}
-          onClick={() => addStack(row.group_key ?? row.group!, row.unit)}>{row.group} ({row.unit}) stapeln</button>)}
+          onClick={() => addStack(row.group_key ?? row.group!, row.unit)}>{row.group} ({row.unit}) {copy.stack}</button>)}
       </div>}
-      <ul className="builder-results" aria-label="Verfügbare Reihen">
+      <ul className="builder-results" aria-label={copy.availableSeries}>
         {matches.map(row => {
           const selected = setup.selections.find(item => item.id === row.id);
           const canRestore = selected && Object.values(selected.companies ?? {}).some(options => options.removed);
@@ -227,28 +228,28 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
         })}
       </ul>
       {stackNotice && <p role="status" className="notice">{stackNotice}</p>}
-      {matches.length === 0 && <p className="notice">Keine passenden Reihen.</p>}
+      {matches.length === 0 && <p className="notice">{copy.noMatchingSeries}</p>}
     </div>}
-    {setup.selections.length > 0 && <ul className="builder-selected" aria-label="Ausgewählte Reihen">
+    {setup.selections.length > 0 && <ul className="builder-selected" aria-label={copy.selectedSeries}>
       {setup.selections.map(item => {
         const row = catalogs.map(catalog => matchingSeries(catalog, item.id)).find(Boolean);
         const name = row ? label(row) : item.label ?? selectionName(item.id);
         return <li key={item.id} className="builder-fields">
           <span>{name}</span>
-          <label>Umrechnung <select aria-label={`Umrechnung für ${name}`} value={item.transform} onChange={event => update(item.id, { transform: event.target.value as ChartTransform })}>
+          <label>{copy.transform} <select aria-label={`${copy.transform} · ${name}`} value={item.transform} onChange={event => update(item.id, { transform: event.target.value as ChartTransform })}>
             {Object.entries(transforms).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
-          <button type="button" className="control" aria-label={`${name} entfernen`} onClick={() =>
+          <button type="button" className="control" aria-label={`${copy.remove} ${name}`} onClick={() =>
             setSetup(previous => ({ ...previous, selections: previous.selections.filter(option => option.id !== item.id) }))
           }>×</button>
         </li>;
       })}
     </ul>}
-    {chart.fiscalMismatch && setup.cadence !== "daily" && <p role="status" className="notice">Abweichende Geschäftsjahre. Der Vergleich richtet die Werte nach Kalenderquartal aus.</p>}
+    {chart.fiscalMismatch && setup.cadence !== "daily" && <p role="status" className="notice">{copy.fiscalYearsDifferValuesAreAlignedByCalendarQuarter}</p>}
     {catalogs.flatMap(catalog => (catalog.warnings ?? []).map(warning =>
       <p role="status" className="notice" key={`${catalog.ticker}:${warning}`}>{catalog.ticker} · {warning}</p>,
     ))}
-    {dailyQueries.some(query => query.isPending) && <p role="status">Tageswerte werden geladen …</p>}
+    {dailyQueries.some(query => query.isPending) && <p role="status">{copy.loadingDailyValues}</p>}
     {dailyQueries.map((query, index) => query.isError && <p role="alert" key={dailyKey(dailyRows[index].ticker, dailyRows[index].row)}>{query.error.message}</p>)}
     {[...chart.missing, ...chart.skipped, ...chart.unavailable].map((message, index) => <p role="status" className="notice" key={index}>{message}</p>)}
     <TemplateControls setup={namedSetup} apply={template => { setSetup(template); setStackNotice(""); }} />

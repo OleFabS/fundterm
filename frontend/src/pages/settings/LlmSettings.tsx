@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, type LlmSettings as LlmSettingsData, type LlmUpdate } from "../../api/client";
@@ -5,7 +6,7 @@ import { Button } from "../../components/ui/button";
 
 export function LlmSettings() {
   const current = useQuery({ queryKey: ["llm"], queryFn: ({ signal }) => api.llm(signal) });
-  if (current.isPending) return <p role="status">Einstellungen werden geladen …</p>;
+  if (current.isPending) return <p role="status">{copy.loadingSettings}</p>;
   if (current.isError) return <p role="alert">{current.error.message}</p>;
   return <SettingsForm data={current.data} />;
 }
@@ -46,10 +47,10 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   }
 
   return <section className="llm-settings" aria-labelledby="llm-title">
-    <p className="eyebrow">KPI-EXTRAKTION</p>
-    <h1 id="llm-title">Sprachmodell einrichten</h1>
+    <p className="eyebrow">{copy.kpiExtraction}</p>
+    <h1 id="llm-title">{copy.configureLanguageModel}</h1>
     <form onSubmit={submit}>
-      <label htmlFor="provider">Anbieter</label>
+      <label htmlFor="provider">{copy.provider}</label>
       <select id="provider" name="provider" value={provider ?? ""} disabled={busy}
         onChange={event => {
           setProvider((event.target.value || null) as LlmUpdate["provider"]);
@@ -57,20 +58,20 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
           models.reset();
           save.reset();
         }}>
-        <option value="">Kein Modell</option>
-        {missingChoice && <option value={data.provider!} disabled>Claude Code (gespeichert)</option>}
+        <option value="">{copy.noModel}</option>
+        {missingChoice && <option value={data.provider!} disabled>{copy.claudeCodeSaved}</option>}
         {data.choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
       </select>
       {selectedUnavailable && <p role="alert">{data.reason}</p>}
       {devMissing && <p className="description">
-        Claude Code ist nur mit <code>uv run fundterm --dev</code> verfügbar.
+ {copy.claudeCodeIsAvailableWhenYouRun} <code>uv run fundterm --dev</code>.
       </p>}
       {orphanedModel && <p role="alert">
-        Für „{orphanedModel}“ ist kein Anbieter gespeichert. Wähle einen Anbieter und speichere.
+ {copy.noProviderIsSavedFor}{orphanedModel}{copy.chooseAProviderAndSave}
       </p>}
-      {provider === "claude" && <p>Modell {data.claude_model} · Aufwand {data.claude_effort}</p>}
+      {provider === "claude" && <p>{copy.model} {data.claude_model} · {copy.effort} {data.claude_effort}</p>}
       {provider === "openai" && <>
-        <label htmlFor="base_url">Basis-URL</label>
+        <label htmlFor="base_url">{copy.baseUrl}</label>
         <input id="base_url" name="base_url" value={baseUrl} disabled={busy}
           placeholder="http://127.0.0.1:11434/v1" onChange={event => {
             setBaseUrl(event.target.value);
@@ -78,11 +79,11 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
             connection.reset();
             save.reset();
           }} />
-        <label htmlFor="model">Modellname</label>
+        <label htmlFor="model">{copy.modelName}</label>
         {modelOptions.length > 0 ? (
           <select id="model" name="model" value={model} disabled={busy}
             onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }}>
-            <option value="">Modell auswählen</option>
+            <option value="">{copy.selectAModel}</option>
             {model && !modelOptions.includes(model) && <option value={model}>{model}</option>}
             {modelOptions.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
@@ -91,27 +92,27 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
             onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }} />
         )}
         <Button type="button" disabled={busy} onClick={() => models.mutate(baseUrl)}>
-          {models.isPending ? "Modelle werden geladen …" : "Modelle laden"}
+          {models.isPending ? copy.loadingModels : copy.loadModels}
         </Button>
-        {models.isError && <p role="alert">{models.error.message} Gib den Modellnamen von Hand ein.</p>}
+        {models.isError && <p role="alert">{models.error.message} {copy.enterTheModelNameManually}</p>}
         {models.isSuccess && !modelOptions.length && <p role="status">
-          Der Anbieter meldet keine Modelle. Gib den Modellnamen von Hand ein.
+ {copy.theProviderReturnedNoModelsEnterTheModelNameManually}
         </p>}
-        <label htmlFor="api_key">API-Key (optional)</label>
+        <label htmlFor="api_key">{copy.apiKeyOptional}</label>
         <input id="api_key" name="api_key" type="password" autoComplete="off" value={apiKey} disabled={busy}
-          placeholder={data.has_api_key && baseUrl.trim() === (data.base_url ?? "") ? "Gespeichert" : ""}
+          placeholder={data.has_api_key && baseUrl.trim() === (data.base_url ?? "") ? copy.saved : ""}
           onChange={event => { setApiKey(event.target.value); connection.reset(); save.reset(); }} />
       </>}
       {provider && <Button type="button" disabled={busy || selectedUnavailable}
         onClick={() => connection.mutate(payload)}>
-        {connection.isPending ? "Verbindung wird getestet …" : "Verbindung testen"}
+        {connection.isPending ? copy.testingConnection : copy.testConnection}
       </Button>}
-      {connection.isSuccess && <p role="status">Verbindung erfolgreich.</p>}
+      {connection.isSuccess && <p role="status">{copy.connectionSuccessful}</p>}
       {connection.isError && <p role="alert">{connection.error.message}</p>}
       {save.isError && <p role="alert">{save.error.message}</p>}
-      {save.isSuccess && <p role="status">Gespeichert.</p>}
+      {save.isSuccess && <p role="status">{copy.savedMessage}</p>}
       <Button type="submit" disabled={cannotSave}>
-        {save.isPending ? "Wird gespeichert …" : "Speichern"}
+        {save.isPending ? copy.saving : copy.save}
       </Button>
     </form>
   </section>;

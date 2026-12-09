@@ -1,3 +1,4 @@
+import { copy } from "../text";
 import type { ChartTemplate } from "../pages/charts/chartTemplates";
 
 export type Settings = { configured: boolean; name?: string };
@@ -240,7 +241,7 @@ async function request<T>(path: string, signal?: AbortSignal, method = "GET", bo
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    const message = typeof payload?.detail === "string" ? payload.detail : "Anfrage fehlgeschlagen.";
+    const message = typeof payload?.detail === "string" ? payload.detail : copy.requestFailed;
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<T>;

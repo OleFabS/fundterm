@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import type { ChartCatalog, ChartPoint, ChartSeries, ChartTransform, ChartValue, RatioCadence } from "../../api/client";
 
 export const MAX_LINES = 8;
@@ -5,14 +6,14 @@ export const MAX_COMPANIES = 5;
 export const tickerInput = (ticker: string) => ticker.trim().toUpperCase().replaceAll(".", "-");
 export const validTicker = (ticker: string) => /^[A-Z0-9][A-Z0-9-]{0,15}$/.test(ticker);
 export const transforms: Record<ChartTransform, string> = {
-  value: "Wert", growth: "Wachstum zum Vorjahr", margin: "Anteil am Umsatz", per_share: "Je Aktie",
+  value: copy.value, growth: copy.yearOverYearGrowth, margin: copy.shareOfRevenue, per_share: copy.perShare,
 };
 export type ChartCadence = RatioCadence | "daily";
 export const cadences: Record<ChartCadence, string> = {
-  annual: "Jährlich", quarter: "Quartalsweise", ltm: "LTM", daily: "Täglich (Bewertung)",
+  annual: copy.annual, quarter: copy.quarterly, ltm: "LTM", daily: copy.dailyValuation,
 };
 export const kinds: Record<ChartSeries["kind"], string> = {
-  financial: "Financials", segment: "Segmente", kpi: "KPIs", ratio: "Kennzahlen",
+  financial: "Financials", segment: copy.segments, kpi: "KPIs", ratio: copy.ratios,
 };
 
 export type SeriesStyle = "line" | "bar" | "stack";
@@ -80,7 +81,7 @@ export function matchingSeries(catalog: ChartCatalog, id: string): ChartSeries |
 }
 
 export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end">;
-export const guideNames = { mean: "Durchschnitt", median: "Median", low: "Tiefstwert", high: "Höchstwert" } as const;
+export const guideNames = { mean: copy.mean, median: "Median", low: copy.minimum, high: copy.maximum } as const;
 export type ChartGuide = keyof typeof guideNames;
 export type SeriesDisplay = {
   color: string;
@@ -190,12 +191,12 @@ export function chartData(setup: ChartSetup, catalogs: ChartCatalog[], daily: Re
         if (cell.value !== null || !previous || previous.value === null) byDate.set(date, { ...point, ...cell });
       }
       if (!byDate.size) {
-        skipped.push(`${name} (keine Werte im Zeitraum)`);
+        skipped.push(`${name} (${copy.noValuesInThisPeriod})`);
         continue;
       }
       if ([...byDate.values()].every(point => point.value === null)) {
         const reasons = [...new Set([...byDate.values()].map(point => point.reason).filter(Boolean))];
-        unavailable.push(`${name} (${reasons.join(" · ") || "keine Werte im Zeitraum"})`);
+        unavailable.push(`${name} (${reasons.join(" · ") || copy.noValuesInThisPeriod})`);
       }
       if (!units.includes(unit)) units.push(unit);
       pending.push({

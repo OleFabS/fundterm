@@ -40,7 +40,7 @@ it("keeps provider choices and refreshes KPI data after saving a model", async (
 
     expect(save).toHaveBeenCalledWith({ provider: "claude", base_url: null, model: null, api_key: null });
     expect(container.querySelector('option[value="claude"]')?.textContent).toBe(choices[0].label);
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Gespeichert.");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Saved.");
   } finally {
     await act(async () => root.unmount());
     cache.clear();
@@ -91,7 +91,7 @@ it("replaces the model text field with the endpoint's model list", async () => {
   await withSettings({ ...settings, provider: "openai", base_url: url, model: "second" }, async container => {
     expect(container.querySelector("input#model")).not.toBeNull();
     await act(async () => {
-      [...container.querySelectorAll("button")].find(button => button.textContent === "Modelle laden")!.click();
+      [...container.querySelectorAll("button")].find(button => button.textContent === "Load models")!.click();
     });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(list).toHaveBeenCalledWith(url);
@@ -103,9 +103,9 @@ it("replaces the model text field with the endpoint's model list", async () => {
 
 it("explains how to enable Claude Code and how to resolve an orphaned model", async () => {
   await withSettings({ ...settings, model: "Haiku 5.5 low" }, async container => {
-    expect(container.textContent).toContain("Claude Code ist nur mit uv run fundterm --dev verfügbar.");
+    expect(container.textContent).toContain("Claude Code is available when you run uv run fundterm --dev.");
     expect(container.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "Für „Haiku 5.5 low“ ist kein Anbieter gespeichert. Wähle einen Anbieter und speichere.",
+      "No provider is saved for “Haiku 5.5 low”. Choose a provider and save.",
     );
   });
 });

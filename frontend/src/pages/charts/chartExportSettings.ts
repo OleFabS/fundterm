@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 export const minDimension = 200;
 export const maxDimension = 2400;
 
@@ -19,7 +20,7 @@ export function exportSettings(settings: Partial<ExportSettings> = {}) {
   const resolved = { ...defaultExportSettings, ...settings };
   if (![resolved.width, resolved.height].every(size =>
     Number.isInteger(size) && size >= minDimension && size <= maxDimension,
-  )) throw new Error(`Breite und Höhe müssen zwischen ${minDimension} und ${maxDimension} px liegen.`);
+  )) throw new Error(copy.exportDimensions(minDimension, maxDimension));
   return resolved;
 }
 

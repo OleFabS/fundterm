@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
@@ -78,19 +79,19 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
 
   const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik };
   return <section className="financial-workspace" aria-label="Financials">
-    {selection.length > 0 && <Suspense fallback={<p role="status">Chart wird geladen …</p>}>
+    {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
       <ChartWorkspace data={chart} title={companyName ? `${companyName} (${ticker})` : ticker} tickers={[ticker]}
         change={(line, patch) => setSelection(current => current.map(item => item.id === line.id ? { ...item, ...patch } : item))}
         remove={line => toggle(line.id)} clear={() => setSelection([])} />
     </Suspense>}
     {selectedRows.length > 0 && <div className="chart-selected-table">
-      <FinancialTable {...tableProps} title="Ausgewählte Kennzahlen" rows={selectedRows}
+      <FinancialTable {...tableProps} title={copy.selectedMetrics} rows={selectedRows}
         reorder={(from, to) => setSelection(current => moveRow(current, from, to))} />
     </div>}
     <FinancialToolbar filters={filters} update={update} periods={periods} rows={allRows} selected={selected}
       toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
       download={() => downloadTable(ticker, rows, columns, filters)} />
-    <div className="financial-tabs segmented" role="tablist" aria-label="Financials-Bereiche">
+    <div className="financial-tabs segmented" role="tablist" aria-label={copy.financialsSections}>
       {tabs.map((item, index) =>
         <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
           id={`${tabId}-${item}`} aria-controls={`${tabId}-panel`} tabIndex={section === item ? 0 : -1}
@@ -108,19 +109,19 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
           }}>{sections[item]}</button>,
       )}
     </div>
-    {catalog.isPending && <p role="status">Reihen werden geladen …</p>}
+    {catalog.isPending && <p role="status">{copy.loadingSeries}</p>}
     {catalog.isError && <p role="alert">{catalog.error.message}{" "}
-      <button type="button" className="control" onClick={() => void catalog.refetch()}>Erneut versuchen</button>
+      <button type="button" className="control" onClick={() => void catalog.refetch()}>{copy.tryAgain}</button>
     </p>}
     {catalog.data?.warnings?.map(warning => <p role="status" className="notice" key={warning}>{warning}</p>)}
-    {notes?.stale && <p className="notice" role="status">SEC-Daten aus dem Cache
-      {notes.fetched_at && ` · Stand ${new Date(notes.fetched_at * 1000).toLocaleString("de-DE")}`}
+    {notes?.stale && <p className="notice" role="status">{copy.usingCachedSecData}
+      {notes.fetched_at && ` ${copy.lastUpdated} ${new Date(notes.fetched_at * 1000).toLocaleString("de-DE")}`}
     </p>}
     {filters.cadence === "quarter" && notes?.quarterly_note && <p className="notice">{notes.quarterly_note}</p>}
-    {filters.cadence === "quarter" && notes?.quarterly_stale && <p className="notice">Yahoo-Quartalswerte aus dem Cache.</p>}
+    {filters.cadence === "quarter" && notes?.quarterly_stale && <p className="notice">{copy.usingCachedQuarterlyDataFromYahoo}</p>}
     <div role="tabpanel" id={`${tabId}-panel`} aria-labelledby={`${tabId}-${section}`}>
       {section === "ratios" ? <RatiosTab ticker={ticker} workspace={{ cadence: filters.cadence, render: ratioData =>
-        grouped(rows, series => series.section ?? "Kennzahlen").map(([group, groupRows]) =>
+        grouped(rows, series => series.section ?? copy.ratios).map(([group, groupRows]) =>
           <FinancialTable key={group} {...tableProps} title={group} rows={groupRows.map(series => ({ series }))}
             rowDetail={series => {
               const definition = ratioData?.rows.find(row => `ratio:${row.key}` === series.id);
@@ -141,7 +142,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
         }} />
       </> : rows.length ? <FinancialTable key={section} {...tableProps} statement title={sections[section]}
         rows={rows.map(series => ({ series, parent: statementParent(series) }))} /> : catalog.isSuccess && <p className="notice">
-        {notes?.hint ?? "Keine Werte für diesen Zeitraum verfügbar."}
+        {notes?.hint ?? copy.noValuesAvailableForThisPeriod}
       </p>}
     </div>
   </section>;
@@ -180,7 +181,7 @@ function DailyDetails({ ticker, definition }: {
 }) {
   const [open, setOpen] = useState(false);
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Täglich</summary>
+    <summary>{copy.daily}</summary>
     {open && <DailyRatioChart ticker={ticker} row={definition} />}
   </details>;
 }

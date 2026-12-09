@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { cadences, type ChartCadence, type ChartGuide, type ChartLine, type SeriesDisplay } from "../../pages/charts/chartData";
 
 const colors = ["#9ad36d", "#ec9a6d", "#ada2f5", "#5ec7d4", "#e7c96d", "#f593b2", "#84aaf2", "#62cba0"];
@@ -31,7 +32,7 @@ export function legendLabel(line: ChartLine, cadence: ChartCadence) {
   const end = last?.value ?? 0;
   const change = years > 0 && start !== 0 ? (end - start) / Math.abs(start) * 100 : undefined;
   const cagr = years > 0 && start > 0 && end >= 0 ? ((end / start) ** (1 / years) - 1) * 100 : undefined;
-  return `${line.name} (${cadences[cadence]}) (${[line.scale, line.unit].filter(Boolean).join(" ")}) (Gesamtveränderung: ${percent(change)}) (CAGR: ${percent(cagr)})`;
+  return `${line.name} (${cadences[cadence]}) (${[line.scale, line.unit].filter(Boolean).join(" ")}) (${copy.totalChange}: ${percent(change)}) (${copy.cagr}: ${percent(cagr)})`;
 }
 
 export function guideValue(guide: ChartGuide, line: ChartLine) {

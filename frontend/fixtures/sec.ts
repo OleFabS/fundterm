@@ -62,7 +62,7 @@ function fixtures(company: Company): Financials {
   return {
     ...freshness, values, source: "SEC", foreign_issuer: company.foreign_issuer, hint: null,
     quarterly_note: company.ticker === "ASML"
-      ? "Quartalswerte aus Yahoo bzw. 6-K folgen in einem späteren Meilenstein." : null,
+      ? "Quarterly data from Yahoo or Form 6-K is unavailable." : null,
   };
 }
 
@@ -97,7 +97,7 @@ export function fixtureApi(startConfigured: boolean) {
       if (method === "POST") settings = { configured: true, name: body?.name ?? "" };
       return [200, settings];
     }
-    if (!settings.configured) return [428, { detail: "Einrichtung nötig." }];
+    if (!settings.configured) return [428, { detail: "Setup required." }];
     if (path === "/api/llm") {
       if (method === "POST") llm = { provider: "openai", base_url: "http://127.0.0.1:11434/v1",
         model: "qwen", has_api_key: false, choices: (llm as { choices: unknown }).choices };

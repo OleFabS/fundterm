@@ -19,7 +19,7 @@ describe("financial periods and values", () => {
     expect(income.columns.map(column => periodLabel(column, "quarter"))).toEqual(["Q4 2025", "Q3 2025"]);
     expect(netIncome.cells.get("2025-09-30")).toBeUndefined();
     const fourth = netIncome.cells.get("2025-12-31")!;
-    expect(provenance(fourth)).toContain("abgeleitet: Geschäftsjahr minus 9 Monate");
+    expect(provenance(fourth)).toContain("Derived: fiscal year minus nine months");
     expect(provenance(fourth)).toContain("0000000000-25-000002");
 
     const cash = financialGrid(values, "cashflow", "annual");
@@ -48,7 +48,7 @@ describe("financial periods and values", () => {
         derived: true,
         derivation: {
           operation: "ltm" as const,
-          formula: "GJ 2025 + 3M 2026 − 3M 2025",
+          formula: "FY 2025 + 3M 2026 − 3M 2025",
           periods: [],
           tags: [],
         },
@@ -56,9 +56,9 @@ describe("financial periods and values", () => {
     };
 
     const annual = financialGrid(values, "income", "annual", ltm);
-    expect(annual.columns.map(column => periodLabel(column, "annual"))).toEqual(["LTM", "GJ 2025", "GJ 2024"]);
+    expect(annual.columns.map(column => periodLabel(column, "annual"))).toEqual(["LTM", "FY 2025", "FY 2024"]);
     expect(provenance(annual.rows.find(([key]) => key === "net_income:USD")![1].cells.get(ltm.end)!))
-      .toContain("abgeleitet: GJ 2025 + 3M 2026 − 3M 2025");
+      .toContain("Derived: FY 2025 + 3M 2026 − 3M 2025");
     expect(financialGrid(values, "income", "quarter", ltm).columns.map(column => column.end))
       .not.toContain(ltm.end);
     expect(financialGrid(values, "cashflow", "annual", ltm).columns[0].end).toBe(ltm.end);

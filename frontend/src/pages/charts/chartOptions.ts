@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { BarChart, LineChart } from "echarts/charts";
 import { GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { init, use, type EChartsCoreOption } from "echarts/core";
@@ -15,8 +16,8 @@ const themes = {
   light: { background: "#ffffff", text: "#19241c", muted: "#46574b", grid: "#dce5d8" },
 };
 export type ChartTheme = keyof typeof themes;
-export const provenanceLegend = "● Berichtet / bestätigt    † Abgeleitet (heller Balken / ○)    ◌ Unbestätigt";
-export const sourceLine = "Quelle: SEC-Filings, Yahoo · fundterm";
+export const provenanceLegend = copy.provenanceLegend;
+export const sourceLine = copy.sourceSecFilingsYahooFundterm;
 const axisNumber = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 1 });
 
 const barGap = .75;
@@ -226,15 +227,15 @@ export function chartOptions(data: ChartData, title: string, {
           ...active.map(line => {
             const point = line.points[index];
             const status = [
-              point?.derived && "abgeleitet",
-              point?.confirmed === false && "unbestätigt",
-              point?.confirmed === true && "bestätigt",
+              point?.derived && copy.derived,
+              point?.confirmed === false && copy.unconfirmed,
+              point?.confirmed === true && copy.confirmed,
             ].filter(Boolean).join(", ");
-            const value = point?.value == null ? point?.reason ?? "kein Wert"
+            const value = point?.value == null ? point?.reason ?? copy.noValue
               : `${formats.get(line)!.format(point.value)}${point.derived ? " †" : ""} ${[line.scale, line.unit].filter(Boolean).join(" ")}`;
             return tooltip([
               `${line.name} · ${value}`, status, point?.end,
-              point?.estimated_end && "Periodenende geschätzt", point?.source, point?.document,
+              point?.estimated_end && copy.periodEndEstimated, point?.source, point?.document,
             ].filter(Boolean).join(" · "));
           }),
         ].join("\n");

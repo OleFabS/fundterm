@@ -21,8 +21,8 @@ const setup: ChartSetup = {
 
 describe("chart builder data", () => {
   it("searches across catalog kinds and enforces the selection limit", () => {
-    const rows = [series(revenue, "Umsatz", []), series("region", "EMEA", [], "USD", "Umsatz nach Region")];
-    expect(searchSeries(rows, "umsatz region").map(row => row.id)).toEqual(["region"]);
+    const rows = [series(revenue, "Total Revenues", []), series("region", "EMEA", [], "USD", "Total Revenues nach Region")];
+    expect(searchSeries(rows, "revenue region").map(row => row.id)).toEqual(["region"]);
     const selected = rows.reduce((items, row) => addSelection(items, row.id), setup.selections);
     expect(addSelection(selected, revenue)).toEqual(selected);
     let filled = selected;
@@ -33,8 +33,8 @@ describe("chart builder data", () => {
   it("aligns NFLX and NVDA by calendar quarter, flags fiscal years and uses both units", () => {
     const selections = addSelection([], revenue);
     const plotted = chartData({ ...setup, tickers: ["NFLX", "NVDA"], selections }, [
-      catalog("NFLX", "1231", [series(revenue, "Umsatz", [point("2025-03-31", 10)])]),
-      catalog("NVDA", "0126", [series("financial:revenue:EUR", "Umsatz", [point("2025-01-26", 11)], "EUR")]),
+      catalog("NFLX", "1231", [series(revenue, "Total Revenues", [point("2025-03-31", 10)])]),
+      catalog("NVDA", "0126", [series("financial:revenue:EUR", "Total Revenues", [point("2025-01-26", 11)], "EUR")]),
     ]);
     expect(plotted.categories).toEqual(["2025-Q1"]);
     expect(plotted.lines.map(line => line.points[0]?.value)).toEqual([10, 11]);
@@ -43,7 +43,7 @@ describe("chart builder data", () => {
   });
 
   it("keeps component bars aligned with the segment total and leaves gaps", () => {
-    const region = "Umsatz nach Region";
+    const region = "Total Revenues nach Region";
     const rows = [
       series("EMEA", "EMEA", [point("2024-12-31", 7), point("2025-03-31", 10)], "USD", region),
       series("UCAN", "UCAN", [point("2024-12-31", 8), point("2025-03-31", 20)], "USD", region),
@@ -73,7 +73,7 @@ it("retains actual observation dates in the daily valuation view", () => {
 it("applies a template to a second company and names an unavailable series", async () => {
   const { applyTemplate } = await import("./chartTemplates");
   const selections = [
-    { ...addSelection([], revenue)[0], transform: "growth" as const, label: "Umsatz" },
+    { ...addSelection([], revenue)[0], transform: "growth" as const, label: "Total Revenues" },
     { ...addSelection([], "segment-only")[0], label: "Streaming · UCAN" },
   ];
   const transferred = applyTemplate({
@@ -83,8 +83,8 @@ it("applies a template to a second company and names an unavailable series", asy
   expect(transferred.start).toBe("2024-01-01");
   expect(transferred.selections[0].transform).toBe("growth");
   const result = chartData(transferred, [
-    catalog("NVDA", "0126", [series(revenue, "Umsatz", [{ ...point("2025-01-26", 10), conversions: { growth: { ...point("2025-01-26", 10), unit: "%" } } }])]),
+    catalog("NVDA", "0126", [series(revenue, "Total Revenues", [{ ...point("2025-01-26", 10), conversions: { growth: { ...point("2025-01-26", 10), unit: "%" } } }])]),
   ]);
-  expect(result.lines.map(line => line.name)).toEqual(["NVDA · Umsatz · Wachstum zum Vorjahr"]);
+  expect(result.lines.map(line => line.name)).toEqual(["NVDA · Total Revenues · Year-over-year growth"]);
   expect(result.missing).toEqual(["NVDA · Streaming · UCAN"]);
 });

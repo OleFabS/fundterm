@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { ChartLink } from "../charts/ChartLink";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type ReactNode } from "react";
@@ -5,7 +6,7 @@ import { api, type RatioCadence, type RatioCellData, type RatioDefinition, type 
 import { formatValue } from "./financialData";
 
 const MetricChart = lazy(() => import("../../components/charts/MetricChart"));
-const cadences = [["annual", "Jährlich"], ["quarter", "Quartalsweise"], ["ltm", "LTM"]] as const;
+const cadences = [["annual", copy.annual], ["quarter", copy.quarterly], ["ltm", "LTM"]] as const;
 const overviewKeys = ["pe", "forward_pe", "ev_ebitda", "fcf_yield"] as const;
 const ratioNumber = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 2 });
@@ -16,20 +17,20 @@ export function ratioProvenance(input: RatioInput): string[] {
     [
       input.source,
       input.tag && [input.namespace, input.tag].filter(Boolean).join(":"),
-      input.end && (input.start ? `${input.start} bis ${input.end}` : input.end),
-      input.filed && `Verfügbar ab ${input.filed}`,
+      input.end && (input.start ? `${input.start} ${copy.toLowercase} ${input.end}` : input.end),
+      input.filed && `${copy.availableFrom} ${input.filed}`,
       input.availability,
       ...(input.accessions ?? []),
-      input.observed && `Beobachtet am ${input.observed}`,
-      input.weight != null && `Gewicht ${percent.format(input.weight)}`,
-      input.analysts != null ? `${input.analysts} Analysten` :
-        input.weight != null ? "Analystenzahl fehlt" : null,
+      input.observed && `${copy.observedOn} ${input.observed}`,
+      input.weight != null && `${copy.weight} ${percent.format(input.weight)}`,
+      input.analysts != null ? `${input.analysts} ${copy.analysts.toLowerCase()}` :
+        input.weight != null ? copy.analystCountUnavailable : null,
     ].filter(Boolean).join(" · "),
     ...(input.formula && input.name ? [input.formula] : []),
     ...(input.derivation ? [
-      input.derivation.formula ?? "Differenz der berichteten Perioden",
+      input.derivation.formula ?? copy.differenceBetweenReportedPeriods,
       ...(input.derivation.periods ?? []).map(([start, end], index) =>
-        `${input.derivation?.tags?.[index] ?? ""} · ${[start, end].filter(Boolean).join(" bis ")}`),
+        `${input.derivation?.tags?.[index] ?? ""} · ${[start, end].filter(Boolean).join(` ${copy.toLowercase} `)}`),
     ] : []),
     ...(input.components ?? []).flatMap(ratioProvenance),
   ];
@@ -39,19 +40,19 @@ function basisLabel(cell: RatioPoint, key: string): string {
   const format = (day: string) => day.split("-").reverse().join(".");
   if (!cell.basis_end) return "";
   const end = format(cell.basis_end);
-  if (cell.basis_start) return `GJ ${format(cell.basis_start)} und ${end}`;
-  return key === "price_book" ? `Bilanz zum ${end}` : `LTM bis ${end}`;
+  if (cell.basis_start) return copy.blendedBasis(format(cell.basis_start), end);
+  return key === "price_book" ? `${copy.balanceSheetAt} ${end}` : `${copy.ltmThrough} ${end}`;
 }
 
 function RatioCell({ cell, ratio }: { cell?: RatioCellData; ratio: RatioDefinition }) {
   const value = cell?.value;
   const available = value != null;
-  const display = available ? ratioNumber.format(value) : "n. a.";
+  const display = available ? ratioNumber.format(value) : copy.nA;
   const basis = available && cell ? basisLabel(cell, ratio.key) : "";
   const detail = [
     ratio.formula,
-    cell?.reason ?? (!available ? "Kein Wert vorhanden" : ""),
-    available && cell?.derived ? "Abgeleitet" : "",
+    cell?.reason ?? (!available ? copy.noValueAvailable : ""),
+    available && cell?.derived ? copy.derived : "",
     ...(cell?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
   return <details className="provenance">
@@ -76,8 +77,8 @@ export function useRatioOverview(ticker: string) {
 export function RatioOverview({ ticker }: { ticker: string }) {
   const result = useRatioOverview(ticker);
   return <section aria-labelledby="valuation-summary">
-    <h2 id="valuation-summary">Bewertung</h2>
-    {result.isPending ? <p role="status">Bewertung wird geladen …</p> :
+    <h2 id="valuation-summary">{copy.valuation}</h2>
+    {result.isPending ? <p role="status">{copy.loadingValuation}</p> :
       result.isError ? <p role="alert">{result.error.message}</p> :
       <dl className="summary-grid">{overviewKeys.map(key => {
         const ratio = result.data.rows.find(row => row.key === key);
@@ -96,9 +97,9 @@ function RatioChart({ row, points, discrete = false }: {
   row: RatioDefinition; points: RatioPoint[]; discrete?: boolean;
 }) {
   if (!points.some(point => point.value != null)) {
-    return <p className="notice">Keine Werte für diesen Graphen verfügbar.</p>;
+    return <p className="notice">{copy.noValuesAvailableForThisChart}</p>;
   }
-  return <Suspense fallback={<p role="status">Graph wird geladen …</p>}>
+  return <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
     <MetricChart label={row.name} unit={row.unit} discrete={discrete}
       points={points.map(point => ({ date: point.end, value: point.value }))} />
   </Suspense>;
@@ -111,7 +112,7 @@ export function DailyRatioChart({ ticker, row }: { ticker: string; row: RatioDef
     staleTime: 60_000,
     retry: false,
   });
-  if (result.isPending) return <p role="status">Tageswerte werden geladen …</p>;
+  if (result.isPending) return <p role="status">{copy.loadingDailyValues}</p>;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const last = [...result.data.points].reverse().find(point => point.value != null);
   return <>
@@ -141,27 +142,27 @@ export function RatiosTab({ ticker, workspace }: {
     setDaily(false);
   };
   if (workspace) return <>{workspace.render(result.data)}
-    {result.data?.stale && <p className="notice" role="status">SEC-Daten aus dem Cache.</p>}
+    {result.data?.stale && <p className="notice" role="status">{copy.usingCachedSecData}</p>}
   </>;
-  return <section className="financials" aria-label="Kennzahlen">
+  return <section className="financials" aria-label={copy.ratios}>
     <div className="financial-toolbar">
-      <div className="segmented" role="group" aria-label="Zeitraum">
+      <div className="segmented" role="group" aria-label={copy.dateRange}>
         {cadences.map(([key, label]) => <button key={key} type="button" className="control"
           aria-pressed={cadence === key} onClick={() => setCadence(key)}>{label}</button>)}
       </div>
     </div>
-    {result.isPending ? <p role="status">Kennzahlen werden geladen …</p> :
+    {result.isPending ? <p role="status">{copy.loadingRatios}</p> :
       result.isError ? <p role="alert">{result.error.message}</p> :
       <>
-        {result.data.stale && <p className="notice" role="status">SEC-Daten aus dem Cache.</p>}
+        {result.data.stale && <p className="notice" role="status">{copy.usingCachedSecData}</p>}
         <RatioTables data={result.data} active={active?.key} select={select} ticker={ticker} cadence={cadence} />
         {active && <section className="chart-panel" aria-labelledby="ratio-chart-title">
           <h2 id="ratio-chart-title">{active.name} <small>{active.unit}</small></h2>
-          {active.group === "Bewertung" && <div className="segmented" role="group" aria-label="Graphauflösung">
-            <button type="button" className="control" aria-pressed={!daily} onClick={() => setDaily(false)}>Tabellenwerte</button>
-            <button type="button" className="control" aria-pressed={daily} onClick={() => setDaily(true)}>Täglich</button>
+          {active.group === copy.valuation && <div className="segmented" role="group" aria-label={copy.chartFrequency}>
+            <button type="button" className="control" aria-pressed={!daily} onClick={() => setDaily(false)}>{copy.tableValues}</button>
+            <button type="button" className="control" aria-pressed={daily} onClick={() => setDaily(true)}>{copy.daily}</button>
           </div>}
-          {daily && active.group === "Bewertung" ? <DailyRatioChart ticker={ticker} row={active} /> :
+          {daily && active.group === copy.valuation ? <DailyRatioChart ticker={ticker} row={active} /> :
             <RatioChart row={active} discrete={active.group === "Forward"}
               points={active.group === "Forward" ? result.data.forward[active.key] ?? [] : [...active.cells].reverse()} />}
         </section>}
@@ -182,10 +183,10 @@ function RatioTables({ data, active, select, ticker, cadence }: {
     const forward = group === "Forward";
     return <section className="ratio-group" key={group} aria-label={group}>
       <h2>{group}</h2>
-      <div className="table-scroll" tabIndex={0} aria-label={`${group} · Werte`}>
+      <div className="table-scroll" tabIndex={0} aria-label={`${group} · ${copy.values}`}>
         <table>
-          <thead><tr><th scope="col">Kennzahl</th>
-            {forward ? <th scope="col">Letzter Abruf<small>{data.current[rows[0].key]?.end}</small></th> :
+          <thead><tr><th scope="col">{copy.metric}</th>
+            {forward ? <th scope="col">{copy.lastUpdated}<small>{data.current[rows[0].key]?.end}</small></th> :
               data.columns.map(day => <th scope="col" key={day}>{day}</th>)}
           </tr></thead>
           <tbody>{rows.map(row => <tr key={row.key} data-selected={active === row.key}>

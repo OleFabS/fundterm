@@ -1,3 +1,4 @@
+import { copy } from "../../text";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChartSeries } from "../../api/client";
 import { ratioProvenance } from "../../pages/company/RatiosTab";
@@ -23,18 +24,18 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   const point = cell.point;
   const display = cell.value == null ? "–" : financialNumber(cell.value, decimals, cell.unit);
   const marker = `${info?.derived ? " †" : ""}${info?.confirmed === false ? " ?" : ""}`;
-  const basis = point?.basis_end && (point.basis_start ? `${point.basis_start} bis ${point.basis_end}` : point.basis_end);
+  const basis = point?.basis_end && (point.basis_start ? `${point.basis_start} ${copy.toLowercase} ${point.basis_end}` : point.basis_end);
   if (cell.value == null) {
-    const reason = info?.reason ?? point?.reason ?? "Kein Wert vorhanden";
+    const reason = info?.reason ?? point?.reason ?? copy.noValueAvailable;
     return <span className="missing" aria-label={reason} title={reason}>{display}</span>;
   }
   if (!info) return <span>{display}</span>;
   const facts = [
     info.source, [point?.namespace, point?.tag].filter(Boolean).join(":"), point?.axis, point?.member,
     [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
-    info.derived && "Abgeleitet", point?.status ? STATUS_LABEL[point.status] ?? point.status : info.confirmed === false && "Unbestätigt",
-    info.reason, basis && `Periodenbasis ${basis}`,
-    point?.estimated_end && "Periodenende geschätzt", point?.derivation?.formula, formula,
+    info.derived && copy.derived, point?.status ? STATUS_LABEL[point.status] ?? point.status : info.confirmed === false && copy.unconfirmed,
+    info.reason, basis && `${copy.periodBasis} ${basis}`,
+    point?.estimated_end && copy.periodEndEstimated, point?.derivation?.formula, formula,
     ...(point?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
   return <details className="provenance">
@@ -44,10 +45,10 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
       {info.accessions.filter(Boolean).map(accession => <div key={accession}>
         {cik ? <a target="_blank" rel="noreferrer" href={
           `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll("-", "")}/${accession}-index.html`
-        }>SEC-Filing {accession}</a> : accession}
+        }>{copy.secFiling} {accession}</a> : accession}
       </div>)}
       {point?.quote && openSource && <button className="control" type="button"
-        onClick={() => openSource(name, point.reported_period ?? point.end, point.document)}>Fundstelle öffnen</button>}
+        onClick={() => openSource(name, point.reported_period ?? point.end, point.document)}>{copy.openSource}</button>}
     </div>
   </details>;
 }
@@ -86,7 +87,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
     {statement && expandable.size > 0 && <div className="financial-table-actions">
       <button type="button" className="control"
         onClick={() => setExpansion({ all: !allExpanded, exceptions: new Set() })}>
-        {allExpanded ? "Alle einklappen" : "Alle ausklappen"}
+        {allExpanded ? copy.collapseAll : copy.expandAll}
       </button>
     </div>}
     <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
@@ -110,13 +111,13 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
                 <div className="financial-row-heading">
                   <span className="financial-row-action">
                     {expandable.has(series.id) && <button type="button" className="control financial-expand"
-                      aria-expanded={isExpanded(series.id)} aria-label={`Unterposten von ${series.name}`}
-                      title={isExpanded(series.id) ? "Unterposten einklappen" : "Unterposten ausklappen"}
+                      aria-expanded={isExpanded(series.id)} aria-label={copy.subitemsOf(series.name)}
+                      title={isExpanded(series.id) ? copy.collapseSubitems : copy.expandSubitems}
                       onClick={() => toggleRow(series.id)}>
                       <span aria-hidden="true" />
                     </button>}
                     {reorder && <button type="button" className="control chart-row-grip" draggable
-                      aria-label={`${series.name} verschieben (Pfeil nach oben oder unten)`}
+                      aria-label={copy.moveRow(series.name)}
                       onDragStart={event => {
                         event.dataTransfer.setData("text/plain", series.id);
                         event.dataTransfer.effectAllowed = "move";
@@ -143,7 +144,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
               </td>)}
             </tr>
             {filters.growth && <tr className="financial-growth">
-              <th scope="row" style={{ "--row-depth": depth } as CSSProperties}>{series.name} · % Veränderung</th>
+              <th scope="row" style={{ "--row-depth": depth } as CSSProperties}>{series.name} · {copy.percentChange}</th>
               {cells.map((cell, index) => <td key={columns[index].id}>
                 <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
                   name={series.name} decimals={financialDecimals("%", filters.decimals)} cik={cik} />
@@ -161,14 +162,14 @@ export function downloadTable(ticker: string, rows: ChartSeries[], columns: Tabl
     const cells = periodPoints(row, columns, filters);
     return [
       [row.name, [cells[0]?.scale, cells[0]?.unit ?? row.unit].filter(Boolean).join(" "), ...cells.map(cell => cell.value ?? "")],
-      ...(filters.growth ? [[`${row.name} · % Veränderung`, "%", ...cells.map(cell => cell.growth?.value ?? "")]] : []),
+      ...(filters.growth ? [[`${row.name} · ${copy.percentChange}`, "%", ...cells.map(cell => cell.growth?.value ?? "")]] : []),
     ];
   });
   const escape = (field: string | number) => {
     const safe = typeof field === "string" && /^[\s]*[=+@-]/.test(field) ? `'${field}` : field;
     return `"${String(safe).replaceAll('"', '""')}"`;
   };
-  const csv = [["Kennzahl", "Einheit", ...columns.map(column => column.label)], ...records]
+  const csv = [[copy.metric, copy.unit, ...columns.map(column => column.label)], ...records]
     .map(record => record.map(escape).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
