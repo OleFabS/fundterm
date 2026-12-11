@@ -12,6 +12,11 @@ TAGS = {
     "capex": "PaymentsToAcquirePropertyPlantAndEquipment",
     "debt": "DebtCurrentAndNoncurrent",
     "cash": "CashAndCashEquivalentsAtCarryingValue",
+    "current_assets": "AssetsCurrent",
+    "receivables": "AccountsReceivableNetCurrent",
+    "inventory": "InventoryNet",
+    "prepaid": "PrepaidExpenseAndOtherAssetsCurrent",
+    "other_detail": "OtherAssetsCurrent",
     "investments": "ShortTermInvestments",
     "equity": "StockholdersEquity",
     "shares": "CommonStockSharesOutstanding",
@@ -146,6 +151,52 @@ def test_yahoo_split_adjusted_history_is_converted_to_trading_day_basis():
     val = Valuation(FiledFundamentals(fixture(), "1231"), quotes, {})
     assert val.cell("pe", day)["value"] == 10
     assert val.cell("price_sales", day)["value"] == 1.2
+
+
+def cash_only_fixture(reconciles=True):
+    raw = fixture()
+    # Replace the tagged investments with a balance sheet whose reported
+    # current-asset components are cash, receivables, inventory and the
+    # prepaid aggregate. The smaller other-assets detail must not be added.
+    del raw["facts"]["us-gaap"]["ShortTermInvestments"]
+    prepaid = 35 if reconciles else 30
+    filing(
+        raw,
+        None,
+        "2023-12-31",
+        "2024-02-01",
+        cash=10,
+        current_assets=95,
+        receivables=20,
+        inventory=30,
+        prepaid=prepaid,
+        other_detail=5,
+    )
+    return raw
+
+
+def test_cash_only_current_assets_restore_enterprise_value():
+    val = Valuation(FiledFundamentals(cash_only_fixture(), "1231"), market("2024-04-14"), {})
+    values, _ = val.inputs("2024-04-14")
+    assert values["cash_and_investments"]["value"] == 10
+    assert values["cash_and_investments"]["derived"]
+    assert "reconcile" in values["cash_and_investments"]["formula"]
+    assert values["enterprise_value"]["value"] == 270
+    assert val.cell("ev_sales", "2024-04-14")["value"] == pytest.approx(270 / 200)
+    assert val.cell("ev_ebitda", "2024-04-14")["value"] == pytest.approx(270 / 50)
+    assert val.series("ev_sales")[0]["value"] == pytest.approx(270 / 200)
+
+
+def test_sparse_balance_sheet_keeps_enterprise_value_missing():
+    val = Valuation(
+        FiledFundamentals(cash_only_fixture(reconciles=False), "1231"),
+        market("2024-04-14"),
+        {},
+    )
+    values, _ = val.inputs("2024-04-14")
+    assert "cash_and_investments" not in values
+    assert val.cell("enterprise_value", "2024-04-14")["value"] is None
+    assert val.cell("ev_sales", "2024-04-14")["reason"] == "Missing input: Enterprise Value"
 
 
 def test_split_between_filing_and_close_rebases_disclosed_eps_and_shares():

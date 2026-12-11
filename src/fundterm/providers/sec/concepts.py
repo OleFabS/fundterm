@@ -186,7 +186,7 @@ CONCEPTS = (
         "other_current_assets",
         "balance",
         "instant",
-        ("OtherAssetsCurrent",),
+        ("PrepaidExpenseAndOtherAssetsCurrent", "OtherAssetsCurrent"),
         ("OtherCurrentAssets",),
     ),
     Concept(

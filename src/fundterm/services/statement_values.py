@@ -159,6 +159,44 @@ def derive_statement_values(values: Inputs) -> Inputs:
         lambda a, b: a + b,
         text.CASH_PLUS_SHORT_TERM_INVESTMENTS,
     )
+    if "cash_and_investments" not in values and "short_investments" not in values:
+        cash = values.get("cash")
+        total = values.get("current_assets")
+        others = [
+            values[key]
+            for key in ("receivables", "inventory", "other_current_assets")
+            if key in values
+        ]
+        if cash and total and others:
+            parts = [cash, total, *others]
+            if (
+                total.get("end")
+                and all(fact.get("end") == total["end"] for fact in parts)
+                and len({fact["unit"] for fact in parts}) == 1
+                and not any(fact.get("derived") for fact in parts)
+                and all(fact["value"] >= 0 for fact in parts)
+                and isclose(
+                    sum(fact["value"] for fact in [cash, *others]),
+                    total["value"],
+                    rel_tol=1e-12,
+                    abs_tol=0.01,
+                )
+            ):
+                names = {
+                    "receivables": "receivables",
+                    "inventory": "inventory",
+                    "other_current_assets": "other current assets",
+                }
+                labels = ", ".join(
+                    names[key]
+                    for key in ("receivables", "inventory", "other_current_assets")
+                    if key in values
+                )
+                values["cash_and_investments"] = derived(
+                    cash["value"],
+                    parts,
+                    f"Cash only; reported current assets reconcile to cash, {labels}",
+                )
     combine(
         values,
         "lease_liabilities",

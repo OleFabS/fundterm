@@ -1,5 +1,6 @@
 from fundterm.services.charts import build_catalog
 from fundterm.services.financials import financials
+from fundterm.services.statement_values import derive_statement_values
 
 
 def statements(tags, namespace="us-gaap", currency="USD", sic=None):
@@ -9,6 +10,10 @@ def statements(tags, namespace="us-gaap", currency="USD", sic=None):
             "Assets",
             "AssetsCurrent",
             "CashAndCashEquivalentsAtCarryingValue",
+            "AccountsReceivableNetCurrent",
+            "InventoryNet",
+            "PrepaidExpenseAndOtherAssetsCurrent",
+            "OtherAssetsCurrent",
             "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
             "Deposits",
         }
@@ -162,3 +167,86 @@ def test_combined_selling_and_administration_counts_once_in_expense_total():
     keys = {row["metric"] for row in result["values"]}
     assert "other_operating_expenses" not in keys
     assert "unallocated_operating_expenses" not in keys
+
+
+def fact(value, unit="USD", end="2026-09-30", derived=False):
+    return {
+        "value": value,
+        "unit": unit,
+        "end": end,
+        "filed": "2026-11-12",
+        "derived": derived,
+        "source": "SEC",
+    }
+
+
+def reconciled_balance(**overrides):
+    values = {
+        "cash": fact(100),
+        "receivables": fact(200),
+        "inventory": fact(300),
+        "other_current_assets": fact(400),
+        "current_assets": fact(1000),
+    }
+    values.update(overrides)
+    return values
+
+
+def test_cash_only_when_reported_current_assets_reconcile():
+    values = derive_statement_values(reconciled_balance())
+    cash_and = values["cash_and_investments"]
+    assert cash_and["value"] == 100
+    assert cash_and["derived"]
+    assert "reconcile" in cash_and["formula"]
+    assert cash_and["components"][0] is values["cash"]
+    assert values["current_assets"] in cash_and["components"]
+
+
+def test_cash_only_requires_a_reconciling_balance_sheet():
+    sparse = derive_statement_values({"cash": fact(100), "current_assets": fact(1000)})
+    assert "cash_and_investments" not in sparse
+    short = derive_statement_values(reconciled_balance(inventory=fact(200)))
+    assert "cash_and_investments" not in short
+    mismatched_date = derive_statement_values(
+        reconciled_balance(inventory=fact(300, end="2026-06-30"))
+    )
+    assert "cash_and_investments" not in mismatched_date
+    mismatched_unit = derive_statement_values(reconciled_balance(inventory=fact(300, unit="EUR")))
+    assert "cash_and_investments" not in mismatched_unit
+    remainder = derive_statement_values(
+        reconciled_balance(other_current_assets=fact(400, derived=True))
+    )
+    assert "cash_and_investments" not in remainder
+
+
+def test_known_investments_take_precedence_over_cash_only():
+    values = derive_statement_values(
+        reconciled_balance(short_investments=fact(50), current_assets=fact(1050))
+    )
+    assert values["cash_and_investments"]["value"] == 150
+    reported = derive_statement_values(
+        reconciled_balance(
+            short_investments=fact(50),
+            cash_and_investments=fact(140),
+            current_assets=fact(1050),
+        )
+    )
+    assert reported["cash_and_investments"]["value"] == 140
+    assert not reported["cash_and_investments"]["derived"]
+
+
+def test_prepaid_aggregate_replaces_its_other_current_assets_detail():
+    result = statements(
+        {
+            "AssetsCurrent": 100,
+            "CashAndCashEquivalentsAtCarryingValue": 25,
+            "AccountsReceivableNetCurrent": 20,
+            "InventoryNet": 10,
+            "PrepaidExpenseAndOtherAssetsCurrent": 45,
+            "OtherAssetsCurrent": 5,
+        }
+    )
+    rows = {row["metric"]: row for row in result["values"]}
+    assert rows["other_current_assets"]["value"] == 45
+    assert rows["other_current_assets"]["tag"] == "PrepaidExpenseAndOtherAssetsCurrent"
+    assert not rows["other_current_assets"]["derived"]
