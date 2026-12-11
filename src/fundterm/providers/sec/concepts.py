@@ -502,6 +502,9 @@ CONCEPTS = (
 # Supporting inputs for statement formulas and valuation.
 SUPPORT_CONCEPTS = (
     Concept(
+        "accrued_current_liabilities", "balance", "instant", ("AccruedLiabilitiesCurrent",), ()
+    ),
+    Concept(
         "current_operating_lease", "balance", "instant", ("OperatingLeaseLiabilityCurrent",), ()
     ),
     Concept(

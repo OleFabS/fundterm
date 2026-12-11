@@ -293,9 +293,8 @@ class FiledFundamentals:
         if filed not in self._snapshots:
             rows = self.rows if index == len(self.dates) - 1 else self.normalized(filed)
             periods = RatioPeriods(rows, report_currency(rows))
-            flows: Inputs = {}
-            for end in periods.ends("ltm"):
-                flows.update(enrich(periods.ltm(end)))
+            end = max(periods.ends("ltm"), default="")
+            flows = periods.ltm(end) if end else {}
             balances = [
                 end
                 for kind, end in periods.index
@@ -427,6 +426,12 @@ class Valuation:
         }
         self.quarter_rows = self._convert_quarter_eps(quarter_rows or [])
         self._quarter_snapshots: dict[tuple[str, ...], Inputs] = {}
+        today = (as_of or date.today()).isoformat()
+        self._release_eps = {
+            row["end"]: row
+            for row in (realized_rows or [])
+            if row["filed"] <= today and row["unit"] == f"{fundamentals.currency}/shares"
+        }
         self.realized = RealizedPeriods(
             [*fundamentals.rows, *self.quarter_rows, *(realized_rows or [])],
             fundamentals.currency,
@@ -644,8 +649,12 @@ class Valuation:
             "end": fact.get("end"),
         }
 
-    def period_inputs(self, day: str, values: Inputs) -> tuple[Inputs, str | None]:
+    def period_inputs(
+        self, day: str, values: Inputs, *, quarter: bool = False
+    ) -> tuple[Inputs, str | None]:
         # Period columns use the reporting period, including filings published after its close.
+        if quarter and "eps_diluted" not in values and (eps := self._release_eps.get(day)):
+            values = {**values, "eps_diluted": eps}
         if "shares_outstanding" not in values:
             shares = max(
                 (

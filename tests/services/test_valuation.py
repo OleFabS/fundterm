@@ -1,5 +1,6 @@
 import pytest
 
+from fundterm.services.company_ratios import ratio_rows, reporting_periods
 from fundterm.services.valuation import FiledFundamentals, SecurityRatio, Valuation, security_ratio
 
 TAGS = {
@@ -11,6 +12,17 @@ TAGS = {
     "cash_flow": "NetCashProvidedByUsedInOperatingActivities",
     "capex": "PaymentsToAcquirePropertyPlantAndEquipment",
     "debt": "DebtCurrentAndNoncurrent",
+    "noncurrent_debt": "LongTermDebtNoncurrent",
+    "short_borrowings": "ShortTermBorrowings",
+    "current_liabilities": "LiabilitiesCurrent",
+    "payables": "AccountsPayableTradeCurrent",
+    "accrued_liabilities": "AccruedLiabilitiesCurrent",
+    "current_lease": "OperatingLeaseLiabilityCurrent",
+    "noncurrent_lease": "OperatingLeaseLiabilityNoncurrent",
+    "debt_issuance": "ProceedsFromIssuanceOfDebt",
+    "debt_repayment": "RepaymentsOfDebt",
+    "repurchases": "PaymentsForRepurchaseOfCommonStock",
+    "dividends_paid": "PaymentsOfDividends",
     "cash": "CashAndCashEquivalentsAtCarryingValue",
     "current_assets": "AssetsCurrent",
     "receivables": "AccountsReceivableNetCurrent",
@@ -71,8 +83,8 @@ def fixture(currency="USD"):
         equity=100,
         shares=8,
     )
-    filing(payload, "2023-01-01", "2023-03-31", "2023-04-15", currency, eps=0.5)
-    filing(payload, "2024-01-01", "2024-03-31", "2024-04-15", currency, eps=1.5)
+    filing(payload, "2023-01-01", "2023-03-31", "2023-04-15", currency, eps=0.5, revenue=40)
+    filing(payload, "2024-01-01", "2024-03-31", "2024-04-15", currency, eps=1.5, revenue=40)
     filing(payload, "2024-01-01", "2024-03-31", "2024-05-01", currency, eps=2.5)
     return payload
 
@@ -354,10 +366,9 @@ def test_market_cap_falls_back_to_weighted_diluted_shares():
 
 
 def test_period_valuation_uses_fiscal_eps_and_daily_keeps_the_filing_cutoff():
-    from fundterm.services.company_ratios import ratio_rows, reporting_periods
-
     raw = fixture()
     filing(raw, "2022-01-01", "2022-12-31", "2023-02-01", eps=2)
+    filing(raw, "2022-01-01", "2022-03-31", "2022-04-15", eps=0.5)
     day = "2023-12-31"
     val = Valuation(FiledFundamentals(raw, "1231"), market(day), {})
     periods = reporting_periods(val, "2024-06-01")
@@ -370,8 +381,6 @@ def test_period_valuation_uses_fiscal_eps_and_daily_keeps_the_filing_cutoff():
 
 
 def test_period_valuation_rebases_eps_retroactively_reported_after_a_split():
-    from fundterm.services.company_ratios import ratio_rows, reporting_periods
-
     raw = fixture()
     end = "2023-12-31"
     # The annual filing follows a split, so fiscal EPS was reported per post-split share.
@@ -381,3 +390,112 @@ def test_period_valuation_rebases_eps_retroactively_reported_after_a_split():
     val = Valuation(FiledFundamentals(raw, "1231"), quotes, {})
     rows = ratio_rows(reporting_periods(val, "2024-06-01"), val, "annual", [end])
     assert next(row for row in rows if row["key"] == "pe")["cells"][0]["value"] == pytest.approx(10)
+
+
+@pytest.mark.parametrize(
+    ("total", "accrual_end", "accrual_currency", "short_borrowing", "expected_debt"),
+    [
+        (55, "2023-12-31", "USD", None, 50),
+        (56, "2023-12-31", "USD", None, None),
+        (55, "2023-09-30", "USD", None, None),
+        (55, "2023-12-31", "CAD", None, None),
+        (57, "2023-12-31", "USD", 2, 52),
+    ],
+)
+def test_noncurrent_debt_requires_reconciled_current_liabilities(
+    total, accrual_end, accrual_currency, short_borrowing, expected_debt
+):
+    raw = fixture()
+    del raw["facts"]["us-gaap"]["DebtCurrentAndNoncurrent"]
+    end, filed = "2023-12-31", "2024-02-01"
+    filing(
+        raw,
+        None,
+        end,
+        filed,
+        noncurrent_debt=40,
+        current_liabilities=total,
+        payables=20,
+        current_lease=5,
+        noncurrent_lease=5,
+    )
+    filing(raw, None, accrual_end, filed, accrual_currency, accrued_liabilities=30)
+    if short_borrowing is not None:
+        filing(raw, None, end, filed, short_borrowings=short_borrowing)
+    val = Valuation(FiledFundamentals(raw, "1231"), market(end, filed), {})
+    values, _ = val.inputs(filed)
+    periods = reporting_periods(val, filed)
+    rows = {row["key"]: row["cells"][0] for row in ratio_rows(periods, val, "ltm", [end])}
+    if expected_debt is None:
+        assert "total_debt" not in values
+        assert rows["enterprise_value"]["value"] is None
+    else:
+        assert values["total_debt"]["value"] == expected_debt
+        assert rows["enterprise_value"]["value"] == 240 + expected_debt - 15
+        assert rows["ev_sales"]["value"] == (240 + expected_debt - 15) / 200
+        if short_borrowing is None:
+            assert values["debt"]["derived"]
+            assert "current liabilities reconcile" in values["debt"]["formula"]
+
+
+@pytest.mark.parametrize("old_issuance", [False, True])
+def test_old_debt_cash_flow_is_not_used_for_current_or_historical_ltm(old_issuance):
+    raw = fixture()
+    old_end = "2016-12-31"
+    filing(raw, "2016-01-01", old_end, "2017-02-01", debt_repayment=0)
+    if old_issuance:
+        filing(raw, "2016-01-01", old_end, "2017-02-01", debt_issuance=0)
+    filing(
+        raw,
+        "2023-01-01",
+        "2023-12-31",
+        "2024-02-01",
+        debt_issuance=12,
+        repurchases=6,
+        dividends_paid=4,
+    )
+    end, day = "2023-12-31", "2024-04-14"
+    val = Valuation(FiledFundamentals(raw, "1231"), market(end, day), {})
+    assert "debt_repayment" not in val.fundamentals.snapshot(day)
+    periods = reporting_periods(val, day)
+    rows = {row["key"]: row["cells"][0] for row in ratio_rows(periods, val, "ltm", [end])}
+    for key in ("debt_paydown_yield", "shareholder_yield"):
+        assert val.cell(key, day)["value"] is None
+        assert rows[key]["value"] is None
+    assert val.cell("buyback_yield", day)["value"] == rows["buyback_yield"]["value"] == 2.5
+
+
+@pytest.mark.parametrize("reported_eps", [None, 1.5])
+def test_earnings_release_diluted_eps_fills_only_missing_quarter(reported_eps):
+    end = "2023-12-31"
+    raw = fixture()
+    if reported_eps is not None:
+        filing(raw, "2023-10-01", end, "2024-02-01", eps=reported_eps)
+    release = {
+        "metric": "eps_diluted",
+        "period": "quarter",
+        "end": end,
+        "filed": "2024-01-30",
+        "value": 1.2,
+        "unit": "USD/shares",
+        "source": "SEC · Earnings Release",
+        "accessions": ["synthetic-release"],
+    }
+    val = Valuation(
+        FiledFundamentals(raw, "1231"), market(end, "2024-02-01"), {}, realized_rows=[release]
+    )
+    periods = reporting_periods(val, "2024-02-01")
+
+    def cells(cadence):
+        return {row["key"]: row["cells"][0] for row in ratio_rows(periods, val, cadence, [end])}
+
+    quarter = cells("quarter")
+    expected = reported_eps if reported_eps is not None else release["value"]
+    assert quarter["eps_diluted"]["value"] == expected
+    assert quarter["pe"]["value"] == 30 / expected
+    eps = next(fact for fact in quarter["pe"]["inputs"] if fact["key"] == "eps_diluted")
+    assert eps["source"] == ("SEC · Earnings Release" if reported_eps is None else "SEC")
+    for cadence in ("annual", "ltm"):
+        assert cells(cadence)["eps_diluted"]["value"] == 3
+        assert cells(cadence)["pe"]["value"] == 10
+    assert val.cell("pe", "2024-02-01")["value"] == 10

@@ -120,7 +120,10 @@ def ratio_rows(
         if period_inputs is not None
         else {day: periods.inputs(cadence, day) for day in columns}
     )
-    quotes = {day: valuation.period_inputs(day, inputs[day]) for day in columns}
+    quotes = {
+        day: valuation.period_inputs(day, inputs[day], quarter=cadence == "quarter")
+        for day in columns
+    }
     rows = []
     for ratio in CATALOG:
         rows.append(

@@ -204,9 +204,43 @@ def derive_statement_values(values: Inputs) -> Inputs:
         lambda current, noncurrent: current + noncurrent,
         "Current plus noncurrent operating lease liabilities",
     )
+    if "debt" not in values and "total_current_debt" not in values:
+        long_term = values.get("noncurrent_debt")
+        current = values.get("current_liabilities")
+        parts = [
+            values[key]
+            for key in ("payables", "accrued_current_liabilities", "current_operating_lease")
+            if key in values
+        ]
+        if (
+            long_term
+            and current
+            and len(parts) == 3
+            and parts[0].get("tag") == "AccountsPayableTradeCurrent"
+            and current.get("end")
+            and current.get("unit")
+            and all(
+                fact.get("end") == current["end"]
+                and fact.get("unit") == current["unit"]
+                and not fact.get("derived")
+                for fact in (long_term, current, *parts)
+            )
+            and isclose(
+                sum(fact["value"] for fact in parts),
+                current["value"],
+                rel_tol=1e-12,
+                abs_tol=0.01,
+            )
+        ):
+            values["debt"] = derived(
+                long_term["value"],
+                [long_term, current, *parts],
+                "Long-term debt only; reported current liabilities reconcile trade payables, "
+                "accrued liabilities and operating leases",
+            )
     if (
         "debt" not in values
-        and not values.keys() & {"short_borrowings", "current_debt", "term_debt"}
+        and not values.keys() & {"short_borrowings", "current_debt", "term_debt", "noncurrent_debt"}
         and (liabilities := values.get("liabilities"))
         and (current := values.get("current_liabilities"))
         and (other := values.get("other_noncurrent_liabilities"))
