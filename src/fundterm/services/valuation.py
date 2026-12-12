@@ -906,9 +906,9 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         raw,
         company.get("fiscal_year_end") or "",
     )
-    dated_quarters = await date_quarter_rows(service, company, yahoo, fundamentals.rows)
-    currency = quotes.get("currency")
     reporting = fundamentals.currency
+    dated_quarters = await date_quarter_rows(service, company, yahoo, fundamentals.rows, reporting)
+    currency = quotes.get("currency")
     fx = {}
     if currency and reporting and currency != reporting:
         fx = await load_market(service, f"{currency}{reporting}=X", "valuation_fx")
