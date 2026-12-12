@@ -190,8 +190,8 @@ export function chartOptions(data: ChartData, title: string, {
       data: line.points.map((point, index) =>
         item(point, color, theme.background, line.style === "bar", index === data.latestPeriodIndex)),
       label: {
-        show: line.display?.labels ?? false, position: inverse ? "bottom" : "top", distance: 4,
-        color: image?.labelColor || theme.text, fontSize,
+        show: line.display?.labels ?? false, position: inverse ? "bottom" : "top", distance: 6,
+        color: image?.labelColor || theme.text, fontSize, fontWeight: 500,
         rich: { small: { fontSize: smallFont }, compact: { fontSize: compactFont } },
         formatter: ({ value, dataIndex }: { value?: number; dataIndex: number }) => {
           if (value == null) return "";
@@ -207,7 +207,9 @@ export function chartOptions(data: ChartData, title: string, {
       },
     };
     return line.style === "bar" ? {
-      ...common, stack: line.stack ? JSON.stringify([line.stack, axis]) : undefined, stackStrategy: "samesign", barMaxWidth: maxBarWidth,
+      ...common,
+      itemStyle: { color, borderRadius: line.stack ? 0 : [3, 3, 0, 0] },
+      stack: line.stack ? JSON.stringify([line.stack, axis]) : undefined, stackStrategy: "samesign", barMaxWidth: maxBarWidth,
       ...(data.periodEnds && { barGap: `${barGap * 100}%`, barCategoryGap: `${categoryGap * 100}%` }),
     } : {
       ...common, symbol: "circle", showSymbol: line.cadence !== "daily", showAllSymbol: true,

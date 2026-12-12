@@ -47,7 +47,7 @@ export function ChartLegend({ lines, cadence, change, remove, clear }: {
             {([["daily", copy.daily], ["period", copy.periodValues]] as const).map(([frequency, label]) =>
               <button type="button" className="control" key={frequency}
                 aria-label={`${label} · ${line.name}`} aria-pressed={line.frequency === frequency}
-                onClick={() => change(line, { frequency })}>{label}</button>,
+                onClick={() => change(line, { frequency, labels: frequency === "period" })}>{label}</button>,
             )}
           </div>}
           <div className="segmented" role="group" aria-label={`${copy.chartType} · ${line.name}`}>

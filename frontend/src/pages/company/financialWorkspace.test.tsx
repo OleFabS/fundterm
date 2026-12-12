@@ -276,6 +276,7 @@ it("plots each trading close by default and switches a valuation series to perio
     expect(request).toHaveBeenCalled();
     await click(container, '[aria-label="Period values · KGV"]');
     expect(chartOption().series[0].data.map(point => point.value)).toEqual([12, 14, 16]);
+    expect(chartOption().series[0].label?.show).toBe(true);
   }, { ...catalog, series: [...catalog.series.slice(0, 3), ratio] });
 });
 
