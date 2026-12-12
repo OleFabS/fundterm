@@ -24,16 +24,20 @@ jobs:
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
       - run: uv build --wheel --no-build-isolation -o dist
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
-            PRERELEASE="--prerelease"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/*.whl --clobber
           else
-            PRERELEASE=""
+            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+              PRERELEASE="--prerelease"
+            else
+              PRERELEASE=""
+            fi
+            gh release create "${GITHUB_REF_NAME}" dist/*.whl \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes \
+              ${PRERELEASE}
           fi
-          gh release create "${GITHUB_REF_NAME}" dist/*.whl \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            ${PRERELEASE}
