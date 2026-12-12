@@ -33,7 +33,7 @@ from fundterm.services.news import news_providers
 if TYPE_CHECKING:
     from fundterm.services.valuation import Valuation
 
-COMPANY_TTL = 900
+COMPANY_TTL = 24 * 60 * 60
 FACTS_RETRY_TTL = 60
 FINANCIALS_VERSION = 14
 TICKERS_TTL = 86400

@@ -267,7 +267,7 @@ export type OwnershipData = {
   warnings: string[];
 };
 
-export type LlmProviderKey = "chatgpt" | "openrouter" | "gemini" | "anthropic" | "openai" | "claude";
+export type LlmProviderKey = "chatgpt" | "openrouter" | "gemini" | "anthropic" | "openai";
 export type LlmChoice = { key: LlmProviderKey; label: string };
 export type LlmSettings = {
   provider: LlmProviderKey | null;
@@ -279,8 +279,6 @@ export type LlmSettings = {
   choices: LlmChoice[];
   available: boolean;
   reason: string | null;
-  claude_model: string;
-  claude_effort: string;
 };
 export type LlmUpdate = {
   provider: LlmProviderKey | null;
@@ -339,6 +337,8 @@ export const api = {
     request<Analysts>(`/company/${encodeURIComponent(ticker)}/analysts`, signal),
   ownership: (ticker: string, signal?: AbortSignal) =>
     request<OwnershipData>(`/company/${encodeURIComponent(ticker)}/ownership`, signal),
+  refreshCompany: (ticker: string) =>
+    request<{ ok: boolean }>(`/company/${encodeURIComponent(ticker)}/refresh`, undefined, "POST", {}),
   news: (ticker: string, signal?: AbortSignal) =>
     request<News>(`/company/${encodeURIComponent(ticker)}/news`, signal),
   filings: (ticker: string, signal?: AbortSignal) =>
@@ -373,7 +373,7 @@ export const api = {
   },
   llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
   saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
-  llmModels: (baseUrl: string, provider?: Exclude<LlmProviderKey, "claude">) => {
+  llmModels: (baseUrl: string, provider?: LlmProviderKey) => {
     const params = provider && provider !== "openai"
       ? new URLSearchParams({ provider })
       : new URLSearchParams({ base_url: baseUrl });

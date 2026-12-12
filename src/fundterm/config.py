@@ -43,7 +43,7 @@ class LlmSettings(BaseModel):
     @field_validator("provider")
     @classmethod
     def known_provider(cls, value: str | None) -> str | None:
-        if value not in {None, "chatgpt", "openrouter", "gemini", "anthropic", "openai", "claude"}:
+        if value not in {None, "chatgpt", "openrouter", "gemini", "anthropic", "openai"}:
             raise ValueError(text.UNKNOWN_LANGUAGE_MODEL_PROVIDER)
         return value
 

@@ -277,6 +277,8 @@ export const copy = {
   quarterly: "Quarterly",
   ratingHistory: "Rating History",
   ratios: "Ratios",
+  refresh: "Refresh",
+  refreshing: "Refreshing…",
   remove: "Remove",
   removeAllMetrics: "Remove All Metrics",
   removeFromWatchlist: "Remove from watchlist",

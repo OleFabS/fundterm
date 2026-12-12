@@ -111,6 +111,7 @@ input, select { background: var(--surface); border-color: var(--border); color: 
 .content { padding: clamp(22px, 4vw, 56px); min-width: 0; }
 .welcome { max-width: 620px; }
 .company-heading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.company-actions { display: flex; align-items: center; gap: 8px; }
 .company-heading .eyebrow { margin-bottom: 10px; }
 .company-heading h1 { margin-bottom: 8px; }
 .watch-button { font-size: 24px; line-height: 1; }

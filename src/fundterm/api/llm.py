@@ -37,9 +37,7 @@ auth_router = APIRouter()
 
 
 class LlmUpdate(BaseModel):
-    provider: Literal["chatgpt", "openrouter", "gemini", "anthropic", "openai", "claude"] | None = (
-        None
-    )
+    provider: Literal["chatgpt", "openrouter", "gemini", "anthropic", "openai"] | None = None
     base_url: str | None = None
     model: str | None = None
     api_key: str | None = None
@@ -58,8 +56,6 @@ def public_settings(settings: LlmSettings, directory: Path) -> dict:
         "available": reason is None,
         "reason": reason,
         "choices": [{"key": c.key, "label": c.label} for c in available_choices()],
-        "claude_model": os.environ.get("FUNDTERM_CLAUDE_MODEL", "haiku"),
-        "claude_effort": os.environ.get("FUNDTERM_CLAUDE_EFFORT", "low"),
     }
 
 

@@ -23,7 +23,7 @@ from fundterm.services.forward_ratios import FORWARD_CATALOG, company_consensus,
 from fundterm.services.ratios import CATALOG, calculate
 
 TICKERS = ("NFLX", "AAPL", "JPM", "TSM", "MELI", "NVDA")
-SCRATCH = Path("/private/tmp/fundterm-segments")
+SCRATCH = Path(tempfile.gettempdir()) / "fundterm-eval"
 DATA_DIR = Path.home() / "Library/Application Support/fundterm"
 
 

@@ -1,6 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, NavLink, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
 import { WatchButton } from "../../components/watchlist/Watchlist";
@@ -28,8 +28,17 @@ export function CompanyPage() {
 }
 
 function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base: string }) {
+  const queryClient = useQueryClient();
   const company = useQuery({
     queryKey: ["company", ticker], queryFn: ({ signal }) => api.company(ticker, signal),
+  });
+  const refresh = useMutation({
+    mutationFn: () => api.refreshCompany(ticker),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        predicate: query => Array.isArray(query.queryKey) && query.queryKey[1] === ticker,
+      });
+    },
   });
   if (company.isPending) return <p role="status">{copy.loadingCompany}</p>;
   if (company.isError) {
@@ -47,7 +56,17 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
         <h1>{data.name}</h1>
         {data.sic_description && <p className="description">{data.sic_description}</p>}
       </div>
-      <WatchButton key={data.ticker} ticker={data.ticker} />
+      <div className="company-actions">
+        <button
+          type="button"
+          className="control"
+          disabled={refresh.isPending}
+          onClick={() => refresh.mutate()}
+        >
+          {refresh.isPending ? copy.refreshing : copy.refresh}
+        </button>
+        <WatchButton key={data.ticker} ticker={data.ticker} />
+      </div>
     </div>
     <nav className="company-tabs" aria-label={copy.companyPage}>
       {tabs.map(([key, label]) => <NavLink key={key} to={`${base}/${key}`}>{label}</NavLink>)}

@@ -8,16 +8,16 @@ import { LlmSettings } from "./LlmSettings";
 
 const settings: LlmSettingsData = {
   provider: null, base_url: null, model: null, has_api_key: false,
-  available: false, reason: null, claude_model: "haiku", claude_effort: "low",
-  choices: [{ key: "openai", label: "OpenAI-kompatibler Endpunkt" }],
+  available: false, reason: null,
+  choices: [{ key: "openai", label: "OpenAI-compatible endpoint" }],
 };
 
 it("keeps provider choices and refreshes KPI data after saving a model", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const cache = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const choices: LlmSettingsData["choices"] = [{ key: "claude", label: "Claude Code (nur Entwicklung)" }];
-  const savedModel = { ...settings, provider: "claude", available: true, choices } as const;
-  cache.setQueryData<LlmSettingsData>(["llm"], { ...savedModel, provider: null, choices });
+  const choices: LlmSettingsData["choices"] = [{ key: "openai", label: "OpenAI-compatible endpoint" }];
+  const savedModel = { ...settings, provider: "openai", model: "qwen3", available: true, choices } as const;
+  cache.setQueryData<LlmSettingsData>(["llm"], { ...savedModel, provider: null, model: null, choices });
   cache.setQueryData(["kpis", "NFLX"], { llm_configured: false });
   const save = vi.spyOn(api, "saveLlm").mockResolvedValue(savedModel);
   const container = document.createElement("div");
@@ -29,7 +29,7 @@ it("keeps provider choices and refreshes KPI data after saving a model", async (
     });
     await act(async () => {
       const select = container.querySelector("select")!;
-      select.value = "claude";
+      select.value = "openai";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await act(async () => {
@@ -38,8 +38,8 @@ it("keeps provider choices and refreshes KPI data after saving a model", async (
       await new Promise(resolve => setTimeout(resolve, 0));
     });
 
-    expect(save).toHaveBeenCalledWith({ provider: "claude", base_url: null, model: null, api_key: null });
-    expect(container.querySelector('option[value="claude"]')?.textContent).toBe(choices[0].label);
+    expect(save).toHaveBeenCalledWith({ provider: "openai", base_url: null, model: null, api_key: null });
+    expect(container.querySelector('option[value="openai"]')?.textContent).toBe(choices[0].label);
     expect(container.querySelector('[role="status"]')?.textContent).toBe("Saved.");
   } finally {
     await act(async () => root.unmount());
@@ -70,21 +70,6 @@ async function withSettings(
   }
 }
 
-it("shows unavailable Claude and blocks submitting the unchanged form", async () => {
-  const save = vi.spyOn(api, "saveLlm");
-  const reason = "Claude Code gespeichert, Server läuft ohne FUNDTERM_DEV=1.";
-  await withSettings({ ...settings, provider: "claude", reason }, async container => {
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(reason);
-    expect(container.querySelector("select")?.value).toBe("claude");
-    expect(container.querySelector("#model")).toBeNull();
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-    await act(async () => {
-      container.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-    });
-    expect(save).not.toHaveBeenCalled();
-  });
-});
-
 it("replaces the model text field with the endpoint's model list", async () => {
   const url = "https://models.example/v1";
   const list = vi.spyOn(api, "llmModels").mockResolvedValue({ models: ["first", "second"] });
@@ -101,21 +86,11 @@ it("replaces the model text field with the endpoint's model list", async () => {
   });
 });
 
-it("explains how to enable Claude Code and how to resolve an orphaned model", async () => {
-  await withSettings({ ...settings, model: "Haiku 5.5 low" }, async container => {
-    expect(container.textContent).toContain("Claude Code is available when you run uv run fundterm --dev.");
+it("explains how to resolve an orphaned model", async () => {
+  await withSettings({ ...settings, model: "gpt-5-mini" }, async container => {
     expect(container.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "No provider is saved for “Haiku 5.5 low”. Choose a provider and save.",
+      "No provider is saved for “gpt-5-mini”. Choose a provider and save.",
     );
-  });
-});
-
-it("hides the dev hint when Claude Code is offered", async () => {
-  const choices: LlmSettingsData["choices"] = [
-    ...settings.choices, { key: "claude", label: "Claude Code (nur Entwicklung)" },
-  ];
-  await withSettings({ ...settings, choices }, async container => {
-    expect(container.textContent).not.toContain("--dev");
   });
 });
 

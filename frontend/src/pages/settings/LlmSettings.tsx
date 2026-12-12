@@ -33,7 +33,7 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
     },
   });
   const models = useMutation({
-    mutationFn: (request: { baseUrl: string; provider: Exclude<LlmProviderKey, "claude"> }) =>
+    mutationFn: (request: { baseUrl: string; provider: LlmProviderKey }) =>
       api.llmModels(request.baseUrl, request.provider),
   });
   const connection = useMutation({ mutationFn: (body: LlmUpdate) => api.testLlm(body) });
@@ -41,7 +41,6 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   const missingChoice = data.provider && !data.choices.some(choice => choice.key === data.provider);
   const selectedUnavailable = Boolean(missingChoice && provider === data.provider);
   const orphanedModel = !provider && !data.provider && data.model;
-  const devMissing = !missingChoice && !data.choices.some(choice => choice.key === "claude");
   const cannotSave = busy || selectedUnavailable || Boolean(orphanedModel);
   const chatGptSignedIn = Boolean(data.chatgpt_signed_in);
   const openRouterConnected = Boolean(data.openrouter_connected);
@@ -52,7 +51,7 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   const payload: LlmUpdate = {
     provider,
     base_url: provider === "openai" ? baseUrl || null : null,
-    model: provider && provider !== "claude" ? model || null : null,
+    model: provider ? model || null : null,
     api_key: usesApiKey ? apiKey || null : null,
   };
   const modelOptions = models.data?.models ?? [];
@@ -79,13 +78,9 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
         {data.choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
       </select>
       {selectedUnavailable && <p role="alert">{data.reason}</p>}
-      {devMissing && <p className="description">
- {copy.claudeCodeIsAvailableWhenYouRun} <code>uv run fundterm --dev</code>.
-      </p>}
       {orphanedModel && <p role="alert">
  {copy.noProviderIsSavedFor}{orphanedModel}{copy.chooseAProviderAndSave}
       </p>}
-      {provider === "claude" && <p>{copy.model} {data.claude_model} · {copy.effort} {data.claude_effort}</p>}
       {provider === "chatgpt" && <>
         {chatGptStatus === "connected" && <p role="status">{copy.chatgptConnected}</p>}
         {chatGptStatus === "error" && <p role="alert">{copy.chatgptSignInFailed}</p>}

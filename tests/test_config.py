@@ -53,8 +53,7 @@ def test_unknown_provider_is_refused(tmp_path):
     assert response.status_code == 422
 
 
-def test_claude_choice_hidden_without_dev(tmp_path, monkeypatch):
-    monkeypatch.delenv("FUNDTERM_DEV", raising=False)
+def test_public_provider_choices(tmp_path):
     app = create_app(tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         keys = [choice["key"] for choice in client.get("/api/llm").json()["choices"]]
@@ -68,29 +67,13 @@ def test_invalid_base_url_is_refused(tmp_path, url):
         config.save_llm(LlmSettings(provider="openai", base_url=url, model="qwen"))
 
 
-def test_saved_claude_availability_depends_on_dev(tmp_path, monkeypatch):
-    monkeypatch.delenv("FUNDTERM_DEV", raising=False)
-    app = create_app(tmp_path)
-    app.state.config.save_llm(LlmSettings(provider="claude", model="Haiku 5.5 low"))
-    with TestClient(app, base_url="http://127.0.0.1") as client:
-        result = client.get("/api/llm").json()
-        assert result["provider"] == "claude"
-        assert result["available"] is False
-        assert "FUNDTERM_DEV=1" in result["reason"]
-        assert app.state.config.read_llm().model == "Haiku 5.5 low"
-        monkeypatch.setenv("FUNDTERM_DEV", "1")
-        result = client.get("/api/llm").json()
-        assert result["available"] is True
-        assert result["reason"] is None
-
-
 def test_model_without_provider_is_rejected(tmp_path):
     app = create_app(tmp_path)
-    app.state.config.save_llm(LlmSettings(provider="claude"))
+    app.state.config.save_llm(LlmSettings(provider="openai", model="qwen"))
     with TestClient(app, base_url="http://127.0.0.1") as client:
-        response = client.post("/api/llm", json={"provider": None, "model": "Haiku 5.5 low"})
+        response = client.post("/api/llm", json={"provider": None, "model": "qwen"})
     assert response.status_code == 422
-    assert app.state.config.read_llm().provider == "claude"
+    assert app.state.config.read_llm().provider == "openai"
 
 
 @pytest.fixture

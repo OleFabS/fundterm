@@ -50,6 +50,19 @@ class Repository:
             ).fetchone()
         return row is not None
 
+    def invalidate_company(self, cik: str, ticker: str) -> None:
+        """Mark cached records for a company stale so the next read refreshes them."""
+        with self._lock:
+            self._connection.execute(
+                "UPDATE records SET fetched_at = 0 "
+                "WHERE (key = ? AND kind IN ('company', 'segments', 'insiders_form4_v1')) "
+                "OR (key = ? AND (kind IN ("
+                "'prices', 'analysts', 'valuation_market', 'quarterly_statements_v1', "
+                "'quarterly_ratios_v2', 'ownership_yahoo_v1'"
+                ") OR kind LIKE 'news:%'))",
+                [cik, ticker],
+            )
+
     def put(
         self, kind: str, key: str, value: Any, source: str, *, now: float | None = None
     ) -> None:

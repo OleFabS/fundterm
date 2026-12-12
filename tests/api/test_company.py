@@ -10,11 +10,11 @@ from fundterm.config import Identity
 from fundterm.db.repo import Repository
 from fundterm.providers.base import ProviderError
 from fundterm.providers.sec.client import RateGate, SecClient
-from fundterm.services.company import FINANCIALS_VERSION, CompanyService
+from fundterm.services.company import COMPANY_TTL, FINANCIALS_VERSION, CompanyService
 
 NFLX, NBIS, NEWCO = "1065280", "1513845", "1700000"
 COMPANIES = {NFLX: "Netflix", NBIS: "Nebius", NEWCO: "Newco"}
-EXPIRED = 901  # seconds, just beyond the 15-minute company cache window
+EXPIRED = COMPANY_TTL + 1  # seconds, just beyond the 24-hour company cache window
 COMPANYFACTS = {
     "facts": {
         "us-gaap": {

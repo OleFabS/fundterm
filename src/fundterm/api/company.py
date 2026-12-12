@@ -202,6 +202,18 @@ async def ownership(ticker: str, request: Request) -> dict:
     return await company_ownership(service(request), ticker)
 
 
+@router.post("/company/{ticker}/refresh")
+async def refresh_company(ticker: str, request: Request) -> dict:
+    provider = service(request)
+    canonical = normalize_ticker(ticker)
+    match = await provider.exact_match(canonical)
+    cik = match["cik"]
+    await asyncio.to_thread(provider.repo.invalidate_company, cik, canonical)
+    for key in [state for state in provider.valuations if state[0] == cik]:
+        provider.valuations.pop(key, None)
+    return {"ok": True}
+
+
 @router.get("/company/{ticker}/news")
 async def company_news(ticker: str, request: Request) -> dict:
     provider = service(request)

@@ -14,7 +14,7 @@ from fundterm.providers.sec.client import SecClient
 from fundterm.services.company import CompanyService
 
 TICKERS = ("NFLX", "UBER", "NVDA", "AAPL", "MELI")
-SCRATCH = Path("/private/tmp/fundterm-segments")
+SCRATCH = Path(tempfile.gettempdir()) / "fundterm-eval"
 DATA_DIR = Path.home() / "Library/Application Support/fundterm"
 
 

@@ -1,6 +1,4 @@
-import os
 from dataclasses import dataclass
-from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,7 +17,6 @@ if TYPE_CHECKING:
 class Choice:
     key: str
     label: str
-    requires_dev: bool = False
 
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
@@ -31,7 +28,6 @@ CHOICES = (
     Choice("gemini", "Google Gemini"),
     Choice("anthropic", "Anthropic Claude"),
     Choice("openai", "OpenAI-compatible endpoint"),
-    Choice("claude", "Claude Code (dev only)", requires_dev=True),
 )
 
 
@@ -45,20 +41,8 @@ def ollama_root(base_url: str) -> str:
     return base_url.split("/v1", 1)[0].rstrip("/")
 
 
-def claude_unavailable_reason() -> str | None:
-    if os.environ.get("FUNDTERM_DEV") != "1":
-        return text.CLAUDE_DEV_DISABLED
-    if find_spec("fundterm.llm.dev_claude") is None:
-        return text.CLAUDE_CODE_IS_AVAILABLE_ONLY_IN_THE_DEVELOPMENT_CHECKOUT
-    return None
-
-
 def available_choices() -> list[Choice]:
-    return [
-        choice
-        for choice in CHOICES
-        if not choice.requires_dev or claude_unavailable_reason() is None
-    ]
+    return list(CHOICES)
 
 
 def openrouter_api_key(settings: LlmSettings, directory: Path | None = None) -> str | None:
@@ -72,8 +56,6 @@ def openrouter_api_key(settings: LlmSettings, directory: Path | None = None) -> 
 def unavailable_reason(settings: LlmSettings, *, directory: Path | None = None) -> str | None:
     if settings.provider is None:
         return text.NO_PROVIDER_CONFIGURED
-    if settings.provider == "claude":
-        return claude_unavailable_reason()
     if settings.provider == "chatgpt":
         if directory is not None and not TokenStore(directory).read().is_signed_in():
             return text.SIGN_IN_WITH_CHATGPT_FIRST
@@ -155,8 +137,4 @@ def build(
 
             return Ollama(ollama_root(base_url), settings.model)
         return OpenAICompatible(base_url, settings.model, api_key=settings.api_key)
-    if settings.provider == "claude":
-        from fundterm.llm.dev_claude import adapter
-
-        return adapter.DevClaude()
     return None

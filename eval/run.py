@@ -5,7 +5,7 @@ budget per run: a subscription has rate limits, and a partial report that is
 honest beats a full run that trips a limit.
 
     uv run python eval/run.py --companies NFLX
-    FUNDTERM_DEV=1 uv run python eval/run.py --provider claude
+    uv run python eval/run.py --provider openrouter --model google/gemini-2.5-flash-lite
     uv run python eval/run.py --document-cache eval/cache
 """
 
@@ -26,12 +26,6 @@ from fundterm.kpi.extract import JOB_BATCH_SIZE  # noqa: E402
 
 
 def provider_from_args(args):
-    if args.provider == "claude":
-        from fundterm.llm.dev_claude import adapter
-
-        if adapter.enabled() is False:
-            raise SystemExit("Der Claude-Adapter braucht FUNDTERM_DEV=1.")
-        return adapter.DevClaude()
     if args.provider == "chatgpt":
         from platformdirs import user_data_path
 
@@ -98,7 +92,7 @@ def main() -> None:
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument(
         "--provider",
-        choices=["openai", "claude", "chatgpt", "openrouter", "gemini", "anthropic"],
+        choices=["openai", "chatgpt", "openrouter", "gemini", "anthropic"],
         default="openai",
     )
     parser.add_argument("--data-dir", type=Path, default=None)
@@ -149,14 +143,11 @@ def main() -> None:
             references,
             provider,
             documents,
-            model_name=provider.model if args.provider == "claude" else args.model,
+            model_name=args.model,
             batch_size=args.batch_size,
         )
     )
     report.elapsed_seconds = perf_counter() - started
-    if args.provider == "claude":
-        report.effort = provider.effort
-        report.usage = provider.usage
     print(report.render())
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
