@@ -14,7 +14,7 @@ A free, local, open-source terminal for fundamental analysis of SEC-registered, 
 
 Commercial platforms like **Fiscal AI**, **Koyfin**, **TIKR**, and **Seeking Alpha** are obviously more comprehensive, polished, and broader in coverage than this project.
 
-**fundterm** is meant as a **free, open-source alternative** that runs completely locally on your machine—built on primary SEC EDGAR filings, transparent formulas, and a local DuckDB database, with no subscriptions or vendor lock-in.
+**fundterm** is meant as a **free, open-source alternative** that runs completely locally on your machine built on primary SEC EDGAR filings, transparent formulas, and a local DuckDB database, with no subscriptions or vendor lock-in.
 
 ## Screenshots & Demo
 
