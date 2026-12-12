@@ -73,6 +73,10 @@ it("renders upcoming events, institutional holders, and Form 4 insider trades", 
     expect(container.textContent).toContain("Sale");
     expect(container.textContent).toContain("$10.5B");
     expect(container.textContent).toContain("82%");
+    expect(container.textContent).toContain("Institutional holders");
+    expect(container.querySelectorAll(".summary-card").length).toBeGreaterThanOrEqual(7);
+    const rowHeaders = Array.from(container.querySelectorAll('tbody th[scope="row"]')).map(el => el.textContent);
+    expect(rowHeaders).toContain("Vanguard Group Inc");
   } finally {
     await act(async () => root.unmount());
     cache.clear();

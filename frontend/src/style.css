@@ -461,3 +461,10 @@ tbody tr:last-child > * { border-bottom: 0; }
   border-radius: 0 0 8px 8px;
   margin-bottom: 0;
 }
+
+.ownership-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; min-width: 0; }
+.ownership-tab > section { display: grid; gap: 12px; min-width: 0; }
+.ownership-tab h2 { font-size: 16px; font-weight: 650; margin: 0; }
+.ownership-tab .summary-grid { margin-top: 0; }
+.ownership-tab .summary-card dd { font-size: 16px; font-weight: 600; }
+.ownership-tab .text-left { text-align: left; }
