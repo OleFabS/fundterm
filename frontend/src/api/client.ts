@@ -215,13 +215,15 @@ export type KpiView = {
 };
 export type KpiSource = { text: string };
 
-export type LlmChoice = { key: "chatgpt" | "openai" | "claude"; label: string };
+export type LlmProviderKey = "chatgpt" | "openrouter" | "gemini" | "anthropic" | "openai" | "claude";
+export type LlmChoice = { key: LlmProviderKey; label: string };
 export type LlmSettings = {
-  provider: "chatgpt" | "openai" | "claude" | null;
+  provider: LlmProviderKey | null;
   base_url: string | null;
   model: string | null;
   has_api_key: boolean;
   chatgpt_signed_in?: boolean;
+  openrouter_connected?: boolean;
   choices: LlmChoice[];
   available: boolean;
   reason: string | null;
@@ -229,7 +231,7 @@ export type LlmSettings = {
   claude_effort: string;
 };
 export type LlmUpdate = {
-  provider: "chatgpt" | "openai" | "claude" | null;
+  provider: LlmProviderKey | null;
   base_url: string | null;
   model: string | null;
   api_key: string | null;
@@ -305,13 +307,15 @@ export const api = {
     ),
   llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
   saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
-  llmModels: (baseUrl: string, provider?: "chatgpt" | "openai") => {
-    const params = provider === "chatgpt"
-      ? new URLSearchParams({ provider: "chatgpt" })
+  llmModels: (baseUrl: string, provider?: Exclude<LlmProviderKey, "claude">) => {
+    const params = provider && provider !== "openai"
+      ? new URLSearchParams({ provider })
       : new URLSearchParams({ base_url: baseUrl });
     return request<{ models: string[] }>(`/llm/models?${params}`);
   },
   testLlm: (body: LlmUpdate) => request<{ ok: boolean }>("/llm/test", undefined, "POST", body),
   startChatGptLogin: () => request<{ auth_url: string }>("/llm/chatgpt/start", undefined, "POST", {}),
   logoutChatGpt: () => request<LlmSettings>("/llm/chatgpt/logout", undefined, "POST", {}),
+  startOpenRouterLogin: () => request<{ auth_url: string }>("/llm/openrouter/start", undefined, "POST", {}),
+  logoutOpenRouter: () => request<LlmSettings>("/llm/openrouter/logout", undefined, "POST", {}),
 };

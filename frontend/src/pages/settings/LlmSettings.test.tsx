@@ -147,3 +147,32 @@ it("renders Continue with ChatGPT when signed out and loads ChatGPT models when 
     },
   );
 });
+
+it("renders OpenRouter OAuth login and loads models for OpenRouter and Gemini", async () => {
+  const choices: LlmSettingsData["choices"] = [
+    { key: "openrouter", label: "OpenRouter" },
+    { key: "gemini", label: "Google Gemini" },
+    ...settings.choices,
+  ];
+  await withSettings({ ...settings, provider: "openrouter", openrouter_connected: false, choices }, async container => {
+    const button = [...container.querySelectorAll("button")].find(
+      item => item.textContent === "Continue with OpenRouter",
+    );
+    expect(button).toBeDefined();
+  });
+
+  const list = vi.spyOn(api, "llmModels").mockResolvedValue({
+    models: ["google/gemini-2.5-flash-lite", "anthropic/claude-haiku-4-5"],
+  });
+  await withSettings(
+    { ...settings, provider: "openrouter", model: "google/gemini-2.5-flash-lite", openrouter_connected: true, choices },
+    async container => {
+      expect(container.textContent).toContain("Connected to OpenRouter.");
+      await act(async () => {
+        [...container.querySelectorAll("button")].find(item => item.textContent === "Load models")!.click();
+      });
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      expect(list).toHaveBeenCalledWith("", "openrouter");
+    },
+  );
+});

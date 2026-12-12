@@ -10,16 +10,25 @@ from pydantic import BaseModel
 
 from fundterm import text
 from fundterm.config import LlmSettings
+from fundterm.llm.anthropic import list_models as list_anthropic_models
 from fundterm.llm.base import LlmError
 from fundterm.llm.chatgpt.adapter import list_models as list_chatgpt_models
 from fundterm.llm.chatgpt.oauth import CALLBACK_PATH, OAuthError
 from fundterm.llm.chatgpt.tokens import TokenStore
+from fundterm.llm.openrouter import (
+    OPENROUTER_BASE_URL,
+    OPENROUTER_CALLBACK_PATH,
+    OpenRouterError,
+    OpenRouterStore,
+)
 from fundterm.llm.registry import (
     DEFAULT_BASE_URL,
+    GEMINI_BASE_URL,
     available_choices,
     build,
     is_ollama,
     ollama_root,
+    openrouter_api_key,
     unavailable_reason,
 )
 
@@ -28,7 +37,9 @@ auth_router = APIRouter()
 
 
 class LlmUpdate(BaseModel):
-    provider: Literal["chatgpt", "openai", "claude"] | None = None
+    provider: Literal["chatgpt", "openrouter", "gemini", "anthropic", "openai", "claude"] | None = (
+        None
+    )
     base_url: str | None = None
     model: str | None = None
     api_key: str | None = None
@@ -43,6 +54,7 @@ def public_settings(settings: LlmSettings, directory: Path) -> dict:
     return {
         **settings.public(),
         "chatgpt_signed_in": TokenStore(directory).read().is_signed_in(),
+        "openrouter_connected": OpenRouterStore(directory).read().is_connected(),
         "available": reason is None,
         "reason": reason,
         "choices": [{"key": c.key, "label": c.label} for c in available_choices()],
@@ -78,11 +90,10 @@ def draft_settings(update: LlmUpdate, current: LlmSettings) -> LlmSettings:
     if base_url:
         validated_url(base_url)
     api_key = (update.api_key or "").strip() or None
-    if (
-        not api_key
-        and update.provider == current.provider
-        and (base_url or DEFAULT_BASE_URL) == (current.base_url or DEFAULT_BASE_URL)
-    ):
+    same_endpoint = update.provider != "openai" or (base_url or DEFAULT_BASE_URL) == (
+        current.base_url or DEFAULT_BASE_URL
+    )
+    if not api_key and update.provider == current.provider and same_endpoint:
         api_key = current.api_key
     return LlmSettings(provider=update.provider, base_url=base_url, model=model, api_key=api_key)
 
@@ -140,6 +151,41 @@ async def chatgpt_callback(
     return RedirectResponse(url="/settings?chatgpt=connected", status_code=302)
 
 
+def _local_callback_url(request: Request, path: str) -> str:
+    port = request.url.port
+    port_suffix = f":{port}" if port else ""
+    return f"http://127.0.0.1{port_suffix}{path}"
+
+
+@router.post("/openrouter/start")
+async def start_openrouter_login(request: Request) -> dict:
+    callback = _local_callback_url(request, OPENROUTER_CALLBACK_PATH)
+    auth_url, _pending = request.app.state.openrouter_oauth.start(callback)
+    return {"auth_url": auth_url}
+
+
+@router.post("/openrouter/logout")
+async def logout_openrouter(request: Request) -> dict:
+    request.app.state.openrouter_oauth.store.clear()
+    return public_settings(request.app.state.config.read_llm(), request.app.state.directory)
+
+
+@auth_router.get(OPENROUTER_CALLBACK_PATH)
+async def openrouter_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    if error or not code or not state:
+        return RedirectResponse(url="/settings?openrouter=error", status_code=302)
+    try:
+        await request.app.state.openrouter_oauth.complete_callback(code=code, state=state)
+    except OpenRouterError:
+        return RedirectResponse(url="/settings?openrouter=error", status_code=302)
+    return RedirectResponse(url="/settings?openrouter=connected", status_code=302)
+
+
 async def endpoint_json(
     method: str, url: str, api_key: str | None, payload: dict | None = None
 ) -> dict:
@@ -169,13 +215,53 @@ async def llm_models(
     request: Request, base_url: str | None = None, provider: str | None = None
 ) -> dict:
     current = request.app.state.config.read_llm()
-    if provider == "chatgpt" or (
-        provider is None and base_url is None and current.provider == "chatgpt"
-    ):
+    active_provider = provider or (current.provider if base_url is None else "openai")
+    if active_provider == "chatgpt":
         try:
             models_list = await list_chatgpt_models(request.app.state.chatgpt_oauth)
         except OAuthError as error:
             raise HTTPException(422, str(error)) from error
+        except httpx.HTTPStatusError as error:
+            raise HTTPException(
+                502, text.PROVIDER_HTTP_STATUS.format(error.response.status_code)
+            ) from error
+        except httpx.TimeoutException as error:
+            raise HTTPException(504, text.THE_PROVIDER_TIMED_OUT) from error
+        except (httpx.HTTPError, LlmError, ValueError) as error:
+            raise HTTPException(502, str(error)) from error
+        return {"models": models_list}
+    if active_provider == "openrouter":
+        key = openrouter_api_key(current, request.app.state.directory)
+        body = await endpoint_json("GET", f"{OPENROUTER_BASE_URL}/models", key)
+        items = body.get("data")
+        if not isinstance(items, list):
+            raise HTTPException(502, text.THE_PROVIDER_RETURNED_AN_INVALID_MODEL_LIST)
+        models = {
+            item["id"].strip()
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+        }
+        return {"models": sorted(models)}
+    if active_provider == "gemini":
+        key = current.api_key if current.provider == "gemini" else None
+        if not key:
+            raise HTTPException(422, text.ENTER_AN_API_KEY_FOR_THE_PROVIDER)
+        body = await endpoint_json("GET", f"{GEMINI_BASE_URL}/models", key)
+        items = body.get("data")
+        if not isinstance(items, list):
+            raise HTTPException(502, text.THE_PROVIDER_RETURNED_AN_INVALID_MODEL_LIST)
+        models = {
+            item["id"].removeprefix("models/").strip()
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+        }
+        return {"models": sorted(models)}
+    if active_provider == "anthropic":
+        key = current.api_key if current.provider == "anthropic" else None
+        if not key:
+            raise HTTPException(422, text.ENTER_AN_API_KEY_FOR_THE_PROVIDER)
+        try:
+            models_list = await list_anthropic_models(key)
         except httpx.HTTPStatusError as error:
             raise HTTPException(
                 502, text.PROVIDER_HTTP_STATUS.format(error.response.status_code)
@@ -211,7 +297,7 @@ async def test_llm_connection(update: LlmUpdate, request: Request) -> dict:
     if reason:
         raise HTTPException(422, reason)
 
-    if settings.provider in {"claude", "chatgpt"}:
+    if settings.provider in {"claude", "chatgpt", "anthropic"}:
         provider = build(
             settings,
             directory=request.app.state.directory,
@@ -225,7 +311,15 @@ async def test_llm_connection(update: LlmUpdate, request: Request) -> dict:
         except LlmError as error:
             raise HTTPException(502, str(error)) from error
     else:
-        url = settings.base_url or DEFAULT_BASE_URL
+        if settings.provider == "openrouter":
+            url = OPENROUTER_BASE_URL
+            key = openrouter_api_key(settings, request.app.state.directory)
+        elif settings.provider == "gemini":
+            url = GEMINI_BASE_URL
+            key = settings.api_key
+        else:
+            url = settings.base_url or DEFAULT_BASE_URL
+            key = settings.api_key
         payload = {"model": settings.model, "messages": [{"role": "user", "content": "Say OK."}]}
         if is_ollama(url):
             body = await endpoint_json(
@@ -239,7 +333,7 @@ async def test_llm_connection(update: LlmUpdate, request: Request) -> dict:
             body = await endpoint_json(
                 "POST",
                 f"{url.rstrip('/')}/chat/completions",
-                settings.api_key,
+                key,
                 {**payload, "max_completion_tokens": 16},
             )
             valid_reply = bool(body.get("choices"))

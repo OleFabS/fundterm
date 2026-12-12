@@ -11,6 +11,7 @@ from fundterm.api.settings import router as settings_router
 from fundterm.config import Config
 from fundterm.llm.chatgpt.oauth import ChatGptOAuth
 from fundterm.llm.chatgpt.tokens import TokenStore
+from fundterm.llm.openrouter import OpenRouterOAuth, OpenRouterStore
 from fundterm.providers.sec.client import SecError
 from fundterm.security import LocalSecurity
 
@@ -31,6 +32,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     app.state.directory = directory
     app.state.config = Config(directory)
     app.state.chatgpt_oauth = ChatGptOAuth(TokenStore(directory))
+    app.state.openrouter_oauth = OpenRouterOAuth(OpenRouterStore(directory))
     app.state.company_service = None
     app.state.kpi_service = None
     app.add_middleware(LocalSecurity)

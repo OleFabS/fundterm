@@ -9,6 +9,7 @@ from fundterm.config import LlmSettings
 from fundterm.llm.base import LlmProvider
 from fundterm.llm.chatgpt.tokens import TokenStore
 from fundterm.llm.openai_compat import OpenAICompatible
+from fundterm.llm.openrouter import OPENROUTER_BASE_URL, OpenRouterStore
 
 if TYPE_CHECKING:
     from fundterm.llm.chatgpt.oauth import ChatGptOAuth
@@ -22,9 +23,13 @@ class Choice:
 
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 CHOICES = (
     Choice("chatgpt", "ChatGPT Subscription"),
+    Choice("openrouter", "OpenRouter"),
+    Choice("gemini", "Google Gemini"),
+    Choice("anthropic", "Anthropic Claude"),
     Choice("openai", "OpenAI-compatible endpoint"),
     Choice("claude", "Claude Code (dev only)", requires_dev=True),
 )
@@ -56,6 +61,14 @@ def available_choices() -> list[Choice]:
     ]
 
 
+def openrouter_api_key(settings: LlmSettings, directory: Path | None = None) -> str | None:
+    if settings.api_key:
+        return settings.api_key
+    if directory is not None:
+        return OpenRouterStore(directory).read().api_key
+    return None
+
+
 def unavailable_reason(settings: LlmSettings, *, directory: Path | None = None) -> str | None:
     if settings.provider is None:
         return text.NO_PROVIDER_CONFIGURED
@@ -64,6 +77,18 @@ def unavailable_reason(settings: LlmSettings, *, directory: Path | None = None) 
     if settings.provider == "chatgpt":
         if directory is not None and not TokenStore(directory).read().is_signed_in():
             return text.SIGN_IN_WITH_CHATGPT_FIRST
+        if not settings.model:
+            return text.SELECT_A_MODEL_FOR_THE_PROVIDER
+        return None
+    if settings.provider == "openrouter":
+        if directory is not None and not openrouter_api_key(settings, directory):
+            return text.CONNECT_OPENROUTER_FIRST
+        if not settings.model:
+            return text.SELECT_A_MODEL_FOR_THE_PROVIDER
+        return None
+    if settings.provider in {"gemini", "anthropic"}:
+        if not settings.api_key:
+            return text.ENTER_AN_API_KEY_FOR_THE_PROVIDER
         if not settings.model:
             return text.SELECT_A_MODEL_FOR_THE_PROVIDER
         return None
@@ -98,6 +123,29 @@ def build(
                 directory = user_data_path("fundterm", appauthor=False)
             oauth = ChatGptOAuth(TokenStore(directory))
         return ChatGptAdapter(oauth, settings.model)
+    if settings.provider == "openrouter":
+        if not settings.model:
+            return None
+        if directory is None and not settings.api_key:
+            from platformdirs import user_data_path
+
+            directory = user_data_path("fundterm", appauthor=False)
+        key = openrouter_api_key(settings, directory)
+        if not key:
+            return None
+        return OpenAICompatible(OPENROUTER_BASE_URL, settings.model, api_key=key, name="OpenRouter")
+    if settings.provider == "gemini":
+        if not settings.model or not settings.api_key:
+            return None
+        return OpenAICompatible(
+            GEMINI_BASE_URL, settings.model, api_key=settings.api_key, name="Google Gemini"
+        )
+    if settings.provider == "anthropic":
+        if not settings.model or not settings.api_key:
+            return None
+        from fundterm.llm.anthropic import AnthropicAdapter
+
+        return AnthropicAdapter(settings.model, api_key=settings.api_key)
     if settings.provider == "openai":
         if not settings.model:
             return None

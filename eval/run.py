@@ -44,6 +44,34 @@ def provider_from_args(args):
         if not store.read().is_signed_in():
             raise SystemExit("ChatGPT-Adapter benötigt eine Anmeldung (chatgpt_tokens.json fehlt).")
         return ChatGptAdapter(ChatGptOAuth(store), args.model)
+    if args.provider == "openrouter":
+        from platformdirs import user_data_path
+
+        from fundterm.llm.openai_compat import OpenAICompatible
+        from fundterm.llm.openrouter import OPENROUTER_BASE_URL, OpenRouterStore
+
+        data_dir = args.data_dir or user_data_path("fundterm", appauthor=False)
+        key = os.environ.get("OPENROUTER_API_KEY") or OpenRouterStore(data_dir).read().api_key
+        if not key:
+            raise SystemExit(
+                "OpenRouter benötigt Anmeldung (openrouter_auth.json) oder OPENROUTER_API_KEY."
+            )
+        return OpenAICompatible(OPENROUTER_BASE_URL, args.model, api_key=key, name=args.model)
+    if args.provider == "gemini":
+        from fundterm.llm.openai_compat import OpenAICompatible
+        from fundterm.llm.registry import GEMINI_BASE_URL
+
+        key = os.environ.get("GEMINI_API_KEY") or os.environ.get("FUNDTERM_LLM_API_KEY")
+        if not key:
+            raise SystemExit("Gemini benötigt GEMINI_API_KEY oder FUNDTERM_LLM_API_KEY.")
+        return OpenAICompatible(GEMINI_BASE_URL, args.model, api_key=key, name=args.model)
+    if args.provider == "anthropic":
+        from fundterm.llm.anthropic import AnthropicAdapter
+
+        key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("FUNDTERM_LLM_API_KEY")
+        if not key:
+            raise SystemExit("Anthropic benötigt ANTHROPIC_API_KEY oder FUNDTERM_LLM_API_KEY.")
+        return AnthropicAdapter(args.model, api_key=key, name=args.model)
     from fundterm.llm.registry import is_ollama
 
     base_url = args.base_url or os.environ.get("FUNDTERM_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
@@ -68,7 +96,11 @@ def main() -> None:
         "--periods", default="", help="Kommagetrennte Quartale wie in den YAML-Dateien"
     )
     parser.add_argument("--model", default="qwen3.5:9b")
-    parser.add_argument("--provider", choices=["openai", "claude", "chatgpt"], default="openai")
+    parser.add_argument(
+        "--provider",
+        choices=["openai", "claude", "chatgpt", "openrouter", "gemini", "anthropic"],
+        default="openai",
+    )
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--base-url", default=None)
     parser.add_argument("--document-cache", type=Path, default=None)

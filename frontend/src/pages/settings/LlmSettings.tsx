@@ -1,9 +1,15 @@
 import { copy } from "../../text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { api, type LlmSettings as LlmSettingsData, type LlmUpdate } from "../../api/client";
+import {
+  api,
+  type LlmProviderKey,
+  type LlmSettings as LlmSettingsData,
+  type LlmUpdate,
+} from "../../api/client";
 import { Button } from "../../components/ui/button";
 import { ChatGptLogin } from "./ChatGptLogin";
+import { OpenRouterLogin } from "./OpenRouterLogin";
 
 export function LlmSettings() {
   const current = useQuery({ queryKey: ["llm"], queryFn: ({ signal }) => api.llm(signal) });
@@ -27,7 +33,7 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
     },
   });
   const models = useMutation({
-    mutationFn: (request: { baseUrl: string; provider: "chatgpt" | "openai" }) =>
+    mutationFn: (request: { baseUrl: string; provider: Exclude<LlmProviderKey, "claude"> }) =>
       api.llmModels(request.baseUrl, request.provider),
   });
   const connection = useMutation({ mutationFn: (body: LlmUpdate) => api.testLlm(body) });
@@ -38,14 +44,16 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   const devMissing = !missingChoice && !data.choices.some(choice => choice.key === "claude");
   const cannotSave = busy || selectedUnavailable || Boolean(orphanedModel);
   const chatGptSignedIn = Boolean(data.chatgpt_signed_in);
-  const chatGptStatus = typeof window !== "undefined"
-    ? new URLSearchParams(window.location.search).get("chatgpt")
-    : null;
+  const openRouterConnected = Boolean(data.openrouter_connected);
+  const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const chatGptStatus = searchParams?.get("chatgpt") ?? null;
+  const openRouterStatus = searchParams?.get("openrouter") ?? null;
+  const usesApiKey = provider === "openai" || provider === "gemini" || provider === "anthropic";
   const payload: LlmUpdate = {
     provider,
     base_url: provider === "openai" ? baseUrl || null : null,
     model: provider && provider !== "claude" ? model || null : null,
-    api_key: provider === "openai" ? apiKey || null : null,
+    api_key: usesApiKey ? apiKey || null : null,
   };
   const modelOptions = models.data?.models ?? [];
 
@@ -103,6 +111,59 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
             {copy.theProviderReturnedNoModelsEnterTheModelNameManually}
           </p>}
         </>}
+      </>}
+      {provider === "openrouter" && <>
+        {openRouterStatus === "connected" && <p role="status">{copy.openrouterConnected}</p>}
+        {openRouterStatus === "error" && <p role="alert">{copy.openrouterSignInFailed}</p>}
+        <OpenRouterLogin connected={openRouterConnected} disabled={busy} />
+        <label htmlFor="model">{copy.modelName}</label>
+        {modelOptions.length > 0 ? (
+          <select id="model" name="model" value={model} disabled={busy}
+            onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }}>
+            <option value="">{copy.selectAModel}</option>
+            {model && !modelOptions.includes(model) && <option value={model}>{model}</option>}
+            {modelOptions.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        ) : (
+          <input id="model" name="model" value={model} disabled={busy} placeholder="google/gemini-2.5-flash-lite"
+            onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }} />
+        )}
+        <Button type="button" disabled={busy} onClick={() => models.mutate({ baseUrl: "", provider: "openrouter" })}>
+          {models.isPending ? copy.loadingModels : copy.loadModels}
+        </Button>
+        {models.isError && <p role="alert">{models.error.message} {copy.enterTheModelNameManually}</p>}
+        {models.isSuccess && !modelOptions.length && <p role="status">
+          {copy.theProviderReturnedNoModelsEnterTheModelNameManually}
+        </p>}
+      </>}
+      {(provider === "gemini" || provider === "anthropic") && <>
+        <p className="description">
+          {provider === "gemini" ? copy.geminiApiKeyHint : copy.anthropicApiKeyHint}
+        </p>
+        <label htmlFor="api_key">{copy.apiKey}</label>
+        <input id="api_key" name="api_key" type="password" autoComplete="off" value={apiKey} disabled={busy}
+          placeholder={data.has_api_key && data.provider === provider ? copy.saved : ""}
+          onChange={event => { setApiKey(event.target.value); connection.reset(); save.reset(); }} />
+        <label htmlFor="model">{copy.modelName}</label>
+        {modelOptions.length > 0 ? (
+          <select id="model" name="model" value={model} disabled={busy}
+            onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }}>
+            <option value="">{copy.selectAModel}</option>
+            {model && !modelOptions.includes(model) && <option value={model}>{model}</option>}
+            {modelOptions.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        ) : (
+          <input id="model" name="model" value={model} disabled={busy}
+            placeholder={provider === "gemini" ? "gemini-2.5-flash-lite" : "claude-haiku-4-5"}
+            onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }} />
+        )}
+        <Button type="button" disabled={busy} onClick={() => models.mutate({ baseUrl: "", provider })}>
+          {models.isPending ? copy.loadingModels : copy.loadModels}
+        </Button>
+        {models.isError && <p role="alert">{models.error.message} {copy.enterTheModelNameManually}</p>}
+        {models.isSuccess && !modelOptions.length && <p role="status">
+          {copy.theProviderReturnedNoModelsEnterTheModelNameManually}
+        </p>}
       </>}
       {provider === "openai" && <>
         <label htmlFor="base_url">{copy.baseUrl}</label>

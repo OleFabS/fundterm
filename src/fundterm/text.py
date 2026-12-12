@@ -43,6 +43,7 @@ CLAUDE_RETURNED_INVALID_JSON = "Claude returned invalid JSON."
 CLAUDE_TIMED_OUT = "Claude timed out."
 CLOSING_PRICE_IN_TRADING_CURRENCY = "Closing Price in Trading Currency"
 CONFIRM_THE_KPI_LIST_FIRST = "Confirm the KPI list first."
+CONNECT_OPENROUTER_FIRST = "Connect OpenRouter or enter an API key first."
 CONSENSUS_EPS_GROWTH_FROM_THE_CURRENT_FISCAL_YEAR_TO_THE_NEXT = (
     "Consensus EPS growth from the current fiscal year to the next"
 )
@@ -109,6 +110,7 @@ ENTERPRISE_VALUE_DIVIDED_BY_TIME_WEIGHTED_REVENUE_CONSENSUS = (
     "Enterprise value divided by time-weighted revenue consensus for the next twelve months"
 )
 ENTER_A_VALID_EMAIL_ADDRESS = "Enter a valid email address"
+ENTER_AN_API_KEY_FOR_THE_PROVIDER = "Enter an API key for the provider."
 EPS_GROWTH_FROM_THE_CURRENT_FISCAL_YEAR_TO_THE_NEXT = (
     "EPS growth from the current fiscal year to the next"
 )

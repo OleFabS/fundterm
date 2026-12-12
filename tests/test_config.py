@@ -49,7 +49,7 @@ def test_api_key_never_returned(tmp_path):
 def test_unknown_provider_is_refused(tmp_path):
     app = create_app(tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
-        response = client.post("/api/llm", json={"provider": "gemini"})
+        response = client.post("/api/llm", json={"provider": "unknown-provider"})
     assert response.status_code == 422
 
 
@@ -58,7 +58,7 @@ def test_claude_choice_hidden_without_dev(tmp_path, monkeypatch):
     app = create_app(tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         keys = [choice["key"] for choice in client.get("/api/llm").json()["choices"]]
-    assert keys == ["chatgpt", "openai"]
+    assert keys == ["chatgpt", "openrouter", "gemini", "anthropic", "openai"]
 
 
 @pytest.mark.parametrize("url", ["file:///tmp/x", "not a url"])
