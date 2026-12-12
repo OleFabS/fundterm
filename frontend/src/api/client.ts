@@ -214,6 +214,14 @@ export type KpiView = {
   llm_unavailable_reason: string | null;
 };
 export type KpiSource = { text: string };
+export type FilingEvidence = {
+  accession: string;
+  url: string | null;
+  matched: boolean;
+  match_kind: "ixbrl_tag" | "quote" | "cell" | "none";
+  excerpt_html: string;
+  text: string | null;
+};
 
 export type LlmProviderKey = "chatgpt" | "openrouter" | "gemini" | "anthropic" | "openai" | "claude";
 export type LlmChoice = { key: LlmProviderKey; label: string };
@@ -305,6 +313,18 @@ export const api = {
       `/company/${encodeURIComponent(ticker)}/kpis/document?accession=${encodeURIComponent(accession)}`,
       signal,
     ),
+  evidence: (
+    ticker: string,
+    params: { accession: string; quote?: string; tag?: string; value?: number; label?: string },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams({ accession: params.accession });
+    if (params.quote) query.set("quote", params.quote);
+    if (params.tag) query.set("tag", params.tag);
+    if (params.value !== undefined) query.set("value", String(params.value));
+    if (params.label) query.set("label", params.label);
+    return request<FilingEvidence>(`/company/${encodeURIComponent(ticker)}/evidence?${query}`, signal);
+  },
   llm: (signal?: AbortSignal) => request<LlmSettings>("/llm", signal),
   saveLlm: (body: LlmUpdate) => request<LlmSettings>("/llm", undefined, "POST", body),
   llmModels: (baseUrl: string, provider?: Exclude<LlmProviderKey, "claude">) => {

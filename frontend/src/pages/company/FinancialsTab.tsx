@@ -4,6 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
 import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
+import { FilingEvidencePanel, type EvidenceTarget } from "../../components/kpi/SourceViewer";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
   currencyOf, defaultFilters, periodColumns, periodPoints, periodRange, sections, tableRows, type FinancialSection, type Filters,
@@ -90,7 +91,8 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
       ? current.filter(item => item.id !== id) : addFinancialSelection(current, id, row));
   }
 
-  const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik };
+  const [evidence, setEvidence] = useState<EvidenceTarget | null>(null);
+  const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik, openEvidence: setEvidence };
   const forwardColumns = consensusPeriods(rows, filters.cadence);
   const selectedConsensus = consensusPeriods(selectedRows.map(row => row.series), filters.cadence);
   const selectedColumns = selectedRows.every(row => row.series.observation)
@@ -155,6 +157,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
         rows={rows.map(series => ({ series, parent: statementParent(series) }))} /> : catalog.isSuccess && <p className="notice">
         {notes?.hint ?? copy.noValuesAvailableForThisPeriod}
       </p>}
+      {evidence && <FilingEvidencePanel ticker={ticker} target={evidence} onClose={() => setEvidence(null)} />}
     </div>
   </section>;
 }

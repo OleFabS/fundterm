@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -9,6 +10,7 @@ from fundterm.providers.sec.client import SecClient, SecError
 from fundterm.providers.sec.tickers import normalize_ticker
 from fundterm.services.company import CompanyService
 from fundterm.services.company_ratios import Cadence, company_ratios, daily_ratios
+from fundterm.services.evidence import locate_evidence
 from fundterm.services.financials import with_quarterly
 from fundterm.services.market import ANALYST_TTL, PRICE_TTL
 from fundterm.services.news import news
@@ -108,6 +110,66 @@ async def segments(ticker: str, request: Request) -> dict:
 async def company_filings(ticker: str, request: Request) -> dict:
     result = await service(request).company(ticker)
     return {"filings": result["filings"], **freshness(result)}
+
+
+@router.get("/company/{ticker}/evidence")
+async def filing_evidence(
+    ticker: str,
+    accession: str,
+    request: Request,
+    quote: str | None = None,
+    tag: str | None = None,
+    value: float | None = None,
+    label: str | None = None,
+) -> dict:
+    """Locate and highlight a reported value or quote in the original SEC HTML filing."""
+    company = service(request)
+    issuer = await company.company(ticker)
+    cik = issuer["cik"]
+    clean_accession = accession.strip()
+    if not clean_accession:
+        raise HTTPException(422, text.DOCUMENT_IS_NOT_STORED)
+
+    kpi_docs = await asyncio.to_thread(company.repo.kpi_documents, cik)
+    kpi_doc = kpi_docs.get(clean_accession)
+    normalized_text = kpi_doc["text"] if isinstance(kpi_doc, dict) else None
+
+    cache_key = f"{cik}:{clean_accession}"
+    cached = await asyncio.to_thread(company.repo.get, "filing_html", cache_key)
+    raw_html: str | None = None
+    doc_url: str | None = None
+    if cached is not None and isinstance(cached.value, dict):
+        raw_html = cached.value.get("html")
+        doc_url = cached.value.get("url")
+
+    if not doc_url and isinstance(kpi_doc, dict):
+        doc_url = kpi_doc.get("url")
+    if not doc_url:
+        for filing in issuer.get("filings", []):
+            if filing.get("accessionNumber") == clean_accession and filing.get("url"):
+                doc_url = filing["url"]
+                break
+
+    if raw_html is None:
+        if not doc_url:
+            raise HTTPException(404, text.DOCUMENT_IS_NOT_STORED)
+        response = await company.sec.get(doc_url)
+        raw_html = response.text
+        await asyncio.to_thread(
+            company.repo.put, "filing_html", cache_key, {"html": raw_html, "url": doc_url}, "SEC"
+        )
+
+    evidence = await asyncio.to_thread(
+        locate_evidence, raw_html, quote=quote, tag=tag, value=value, label=label
+    )
+    return {
+        "accession": clean_accession,
+        "url": doc_url,
+        "matched": evidence.matched,
+        "match_kind": evidence.match_kind,
+        "excerpt_html": evidence.excerpt_html,
+        "text": normalized_text,
+    }
 
 
 @router.get("/company/{ticker}/prices")

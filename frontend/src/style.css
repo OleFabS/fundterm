@@ -196,6 +196,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .kpi-value.nicht_berichtet { color: var(--muted); cursor: default; }
 .job-errors { color: var(--muted); font-size: 13px; }
 .source-viewer { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 12px; }
+.source-frame { width: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 .source-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .source-head h2 { margin: 0; font-size: 18px; font-weight: 500; }
 .source-text { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, monospace; color: var(--muted); margin: 0; }

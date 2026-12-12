@@ -231,7 +231,25 @@ function SourcePanel({ ticker, value, onClose }: {
     queryFn: ({ signal }) => api.kpiSource(ticker, value.document ?? "", signal),
     enabled: Boolean(value.document),
   });
+  const evidence = useQuery({
+    queryKey: ["kpiEvidence", ticker, value.document, value.quote ?? ""],
+    queryFn: ({ signal }) => api.evidence(ticker, {
+      accession: value.document ?? "",
+      quote: value.quote ?? undefined,
+      value: value.value ?? undefined,
+      label: value.name,
+    }, signal),
+    enabled: Boolean(value.document),
+    retry: false,
+  });
   if (source.isPending) return <p role="status">{copy.loadingSourceExcerpt}</p>;
   if (source.isError) return <p role="alert">{source.error.message}</p>;
-  return <SourceViewer text={source.data.text} value={value} onClose={onClose} />;
+  return <SourceViewer
+    text={source.data.text}
+    value={value}
+    excerptHtml={evidence.data?.excerpt_html}
+    url={evidence.data?.url}
+    matched={evidence.data?.matched}
+    onClose={onClose}
+  />;
 }

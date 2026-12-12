@@ -2,6 +2,7 @@ import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { Fragment, useState, type CSSProperties } from "react";
 import type { ChartSeries } from "../../api/client";
+import type { EvidenceTarget } from "../kpi/SourceViewer";
 import { ratioProvenance } from "./ratioProvenance";
 import { STATUS_LABEL } from "../../pages/company/kpiData";
 import { currencyOf, financialDecimals, financialUnit, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
@@ -11,15 +12,16 @@ type Cell = ReturnType<typeof periodPoints>[number];
 type Source = (name: string, period: string, document?: string) => void;
 export type TableProps = {
   columns: TablePeriod[]; filters: Filters; selected: string[]; colors: Map<string, string>; toggle: (id: string) => void;
-  cik: string; openSource?: Source;
+  cik: string; openSource?: Source; openEvidence?: (target: EvidenceTarget) => void;
 };
 
 export function financialNumber(value: number, decimals: number, unit: string) {
   return `${numberFormatter({ minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)}${unit === "%" ? "%" : ""}`;
 }
 
-function CellValue({ cell, name, decimals, formula, cik, openSource }: {
+function CellValue({ cell, name, decimals, formula, cik, openSource, openEvidence }: {
   cell: Cell; name: string; decimals: number; formula?: string; cik: string; openSource?: Source;
+  openEvidence?: (target: EvidenceTarget) => void;
 }) {
   const info = cell.provenance;
   const point = cell.point;
@@ -49,6 +51,15 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
         {cik ? <a target="_blank" rel="noreferrer" href={
           `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll("-", "")}/${accession}-index.html`
         }>{copy.secFiling} {accession}</a> : accession}
+        {openEvidence && <>{" "}<button className="control" type="button"
+          onClick={() => openEvidence({
+            accession,
+            label: name,
+            period: point?.reported_period ?? point?.end ?? "",
+            tag: [point?.namespace, point?.tag].filter(Boolean).join(":") || undefined,
+            value: point?.value ?? undefined,
+            quote: point?.quote,
+          })}>{copy.inspectInFiling}</button></>}
       </div>)}
       {point?.quote && openSource && <button className="control" type="button"
         onClick={() => openSource(name, point.reported_period ?? point.end, point.document)}>{copy.openSource}</button>}
@@ -56,7 +67,7 @@ function CellValue({ cell, name, decimals, formula, cik, openSource }: {
   </details>;
 }
 
-export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, reorder, statement = false }: TableProps & {
+export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, openEvidence, reorder, statement = false }: TableProps & {
   title: string; rows: TableRow[]; statement?: boolean; reorder?: (from: string, to: string) => void;
 }) {
   const [expansion, setExpansion] = useState({ all: statement, exceptions: new Set<string>() });
@@ -142,7 +153,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
                 </div>
               </th>
               {cells.map((cell, index) => <td key={columns[index].id}>
-                <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} formula={series.formula} />
+                <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} openEvidence={openEvidence} formula={series.formula} />
               </td>)}
             </tr>
             {filters.growth && <tr className="financial-growth">
