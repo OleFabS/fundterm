@@ -184,7 +184,7 @@ async def company_prices(ticker: str, request: Request) -> dict:
     ticker = normalize_ticker(ticker)
     try:
         return await provider.market.load(
-            "prices", ticker, "Yahoo", PRICE_TTL, lambda: provider.prices.prices(ticker)
+            "prices_max", ticker, "Yahoo", PRICE_TTL, lambda: provider.prices.prices(ticker)
         )
     except ProviderError as error:
         raise HTTPException(503, str(error)) from error

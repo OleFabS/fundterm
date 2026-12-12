@@ -90,7 +90,7 @@ class CompanyService:
         self.market = MarketCache(repo, clock, on_update=self._on_market_update)
 
     def _on_market_update(self, kind: str, key: str) -> None:
-        if kind in {"prices", "valuation_market", "analysts", "quarterly_ratios_v2"}:
+        if kind in {"prices", "prices_max", "valuation_market", "analysts", "quarterly_ratios_v2"}:
             self.evict_valuations(ticker=key)
 
     def evict_valuations(self, *, cik: str | None = None, ticker: str | None = None) -> None:

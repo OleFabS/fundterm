@@ -23,6 +23,7 @@ def market_data():
 
 def test_yahoo_prices_cache_and_analysts(tmp_path, monkeypatch, market_data):
     calls = []
+    history_periods = []
 
     def ticker(symbol):
         calls.append(symbol)
@@ -30,8 +31,13 @@ def test_yahoo_prices_cache_and_analysts(tmp_path, monkeypatch, market_data):
         grades.index = pd.to_datetime(grades.index)
         history = pd.Series(market_data["prices"], name="Close").to_frame()
         history.index = pd.to_datetime(history.index)
+
+        def get_history(**kwargs):
+            history_periods.append(kwargs.get("period"))
+            return history
+
         return SimpleNamespace(
-            history=lambda **_: history,
+            history=get_history,
             analyst_price_targets={"low": 80, "mean": 100, "high": 110, "current": 91.3},
             upgrades_downgrades=grades,
             recommendations=pd.DataFrame([{"period": "0m", "buy": 20}]),
@@ -60,6 +66,7 @@ def test_yahoo_prices_cache_and_analysts(tmp_path, monkeypatch, market_data):
                 == prices
             )
             assert calls == ["NFLX"]
+            assert history_periods == ["max"]
             assert repo.get("prices", "NFLX").value["points"] == prices["points"]
             analysts = await cache.load(
                 "analysts", "NVDA", "Yahoo", ANALYST_TTL, lambda: yahoo.analysts("NVDA")

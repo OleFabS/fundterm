@@ -11,7 +11,7 @@ def number(value: Any) -> float | None:
 
 
 def prices(stock: Any) -> dict:
-    frame = stock.history(period="1y", auto_adjust=False, raise_errors=True)
+    frame = stock.history(period="max", auto_adjust=False, raise_errors=True)
     points = []
     for date, row in frame.iterrows():
         close = number(row.get("Close"))

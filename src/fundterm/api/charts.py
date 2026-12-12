@@ -84,6 +84,7 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
                 market.is_refreshing("valuation_market", issuer["ticker"])
                 or market.is_refreshing("analysts", issuer["ticker"])
                 or market.is_refreshing("prices", issuer["ticker"])
+                or market.is_refreshing("prices_max", issuer["ticker"])
                 or market.is_refreshing("quarterly_ratios_v2", issuer["ticker"])
             )
         )
