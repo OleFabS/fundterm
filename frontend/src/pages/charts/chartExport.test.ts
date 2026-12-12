@@ -63,11 +63,12 @@ it("rasterizes the SVG with its title and source into a double-resolution PNG", 
   }
 });
 
-it("can omit the title and legend while retaining the source", () => {
+it("can omit the title and legend while retaining the source and watermark", () => {
   const svg = exportSvg(data, title, setup.tickers, { ...square, showTitle: false, showLegend: false });
   expect(svg).not.toContain(title);
   expect(svg).not.toContain("UBER · Trips");
   expect(svg).toContain("Source: SEC filings, Yahoo · fundterm");
+  expect(svg).toContain("fundterm_ · github.com/OleFabS/fundterm");
 });
 
 it("exports using the active light or dark theme", () => {

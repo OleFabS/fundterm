@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api, ApiError } from "../../api/client";
 import { Badge } from "../../components/ui/badge";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { WatchButton } from "../../components/watchlist/Watchlist";
 import { AnalystsTab } from "./AnalystsTab";
 import { FilingsTab } from "./FilingsTab";
@@ -59,7 +60,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
       });
     },
   });
-  if (company.isPending) return <p role="status">{copy.loadingCompany}</p>;
+  if (company.isPending) return <LoadingStatus label={copy.loadingCompany} />;
   if (company.isError) {
     if (company.error instanceof ApiError && company.error.status === 404) {
       return (
@@ -141,7 +142,7 @@ function CompanyOverview({ ticker }: { ticker: string }) {
     queryKey: ["financials", ticker],
     queryFn: ({ signal }) => api.financials(ticker, signal),
   });
-  if (result.isPending) return <p role="status">{copy.loadingFinancialData}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingFinancialData} />;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const { data } = result;
   return (

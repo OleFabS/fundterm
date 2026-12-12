@@ -1,5 +1,6 @@
 import { formatDate, formatPeriod, numberFormatter } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type Analysts, type RatingKey } from "../../api/client";
@@ -59,7 +60,7 @@ export function AnalystsTab({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["analysts", ticker], queryFn: ({ signal }) => api.analysts(ticker, signal), retry: false,
   });
-  if (result.isPending) return <p role="status">{copy.loadingAnalystData}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingAnalystData} />;
   if (result.isError) return <p role="alert">{copy.analystDataIsCurrentlyUnavailable}</p>;
   const { targets, banks, rating_history, consensus, earnings_history, stale } = result.data;
   return <div className="analyst-panels">

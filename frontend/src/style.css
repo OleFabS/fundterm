@@ -377,6 +377,75 @@
   font-weight: 600;
 }
 
+.company-picker {
+  min-width: min(100%, 17rem);
+}
+
+.company-picker li[aria-disabled="true"],
+.chart-search-box li[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.picker-added,
+.picker-meta {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.series-option-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  color: var(--accent);
+}
+
+.search-inline-reset {
+  position: absolute;
+  right: 0.45rem;
+  height: 1.55rem;
+  padding: 0 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.search-inline-reset:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.loading-status {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.loading-status p {
+  margin: 0;
+}
+
+.loading-hint {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.loading-status-compact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.loading-status-compact .loading-hint {
+  font-size: 0.75rem;
+}
+
 /* Workspace & Sidebar */
 .workspace {
   display: grid;
@@ -1150,6 +1219,142 @@ summary sup {
   padding: 0.4rem 0.6rem;
   border-radius: 0.5rem;
   font-size: 0.8125rem;
+}
+
+.builder-fields .company-picker input,
+.chart-top-bars .search input {
+  width: 100%;
+  height: 2.4rem;
+  padding: 0.4rem 4.25rem 0.4rem 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.chart-top-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.chart-company-form {
+  margin: 0;
+}
+
+.chart-company-pills,
+.chart-selected-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.company-pill,
+.selected-series-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.7rem;
+  font-size: 0.8125rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-xs);
+}
+
+.selected-series-pill {
+  border-radius: 0.5rem;
+  padding: 0.2rem 0.45rem 0.2rem 0.65rem;
+}
+
+.selected-series-name {
+  font-weight: 500;
+}
+
+.selected-series-pill select {
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.4rem;
+}
+
+.pill-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pill-remove:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.chart-controls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.chart-date-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.chart-date-fields label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.chart-date-fields input {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  padding: 0.28rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.chart-title-field input {
+  width: 11rem;
+}
+
+.chart-error-line {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 780px) {
+  .chart-top-bars {
+    grid-template-columns: 1fr;
+  }
 }
 
 .builder-fields label:has(input[type="checkbox"]) {

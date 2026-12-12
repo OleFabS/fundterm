@@ -1,5 +1,6 @@
 import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type ChartSeries, type ForwardHorizon, type RatioCadence, type RatioCellData, type RatioDefinition, type RatioPoint } from "../../api/client";
@@ -86,7 +87,7 @@ export function DailyRatioChart({ ticker, row }: { ticker: string; row: RatioDef
     staleTime: 60_000,
     retry: false,
   });
-  if (result.isPending) return <p role="status">{copy.loadingDailyValues}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingDailyValues} />;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const last = [...result.data.points].reverse().find(point => point.value != null);
   return <>

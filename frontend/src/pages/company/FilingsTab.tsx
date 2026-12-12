@@ -3,6 +3,7 @@ import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { Badge } from "../../components/ui/badge";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 
 export function FilingsTab({ ticker }: { ticker: string }) {
   const result = useQuery({
@@ -10,7 +11,7 @@ export function FilingsTab({ ticker }: { ticker: string }) {
     queryFn: ({ signal }) => api.filings(ticker, signal),
     retry: false,
   });
-  if (result.isPending) return <p role="status">{copy.loadingFilings}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingFilings} />;
   if (result.isError) return <p role="alert">{copy.filingsAreCurrentlyUnavailable}</p>;
   const { filings, stale } = result.data;
   return (

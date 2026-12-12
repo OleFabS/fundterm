@@ -31,19 +31,23 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
     });
   }
   const container = document.createElement("div");
+  document.body.append(container);
   const root = createRoot(container);
   try {
     await act(async () => root.render(<QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={["/charts?ticker=NFLX"]}><ChartsPage /></MemoryRouter>
     </QueryClientProvider>));
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Available series"] button')!.click());
-    expect(container.querySelector('[role="img"]')).toBeNull();
-    const ticker = container.querySelector<HTMLInputElement>('input[placeholder="e.g. NFLX"]')!;
+    const metricInput = container.querySelector<HTMLInputElement>(".chart-search-box input")!;
+    expect(metricInput.getAttribute("aria-label")).toBe("Search metrics, segments, & KPIs");
+    await act(async () => metricInput.focus());
+    await act(async () => container.querySelector<HTMLLIElement>('[aria-label="Available series"] [role="option"]')!.click());
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Series");
+    const ticker = container.querySelector<HTMLInputElement>('input[aria-label="Add companies"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(ticker, "NVDA");
       ticker.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await act(async () => container.querySelector("form.chart-company-form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     expect(container.textContent).toContain("Fiscal years differ");
     expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 2 Series");
     const legend = container.querySelector(".chart-series-legend")!;
@@ -57,6 +61,7 @@ it("selects a series from the catalog and compares a second fiscal calendar", as
     expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Series");
   } finally {
     await act(async () => root.unmount());
+    container.remove();
     cache.clear();
     templates.mockRestore();
     vi.unstubAllGlobals();
@@ -89,6 +94,7 @@ it("loads a database template onto another company and displays the missing name
     }],
   });
   const container = document.createElement("div");
+  document.body.append(container);
   const root = createRoot(container);
   try {
     await act(async () => root.render(<QueryClientProvider client={cache}>
@@ -105,12 +111,55 @@ it("loads a database template onto another company and displays the missing name
     });
     const button = Array.from(controls.querySelectorAll("button")).find(item => item.textContent?.includes("Apply to company"))!;
     await act(async () => button.click());
-    expect(container.querySelector('[role="img"]')).toBeNull();
+    expect(container.querySelector('[role="img"]')?.textContent).toContain("2025-Q1 · 1 Series");
     expect(container.textContent).toContain("AAPL · Streaming · UCAN");
   } finally {
     await act(async () => root.unmount());
+    container.remove();
     cache.clear();
     templates.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("suggests matching companies by name or ticker and shows the first-load hint while pending", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const cache = new QueryClient();
+  cache.setQueryData(["chart-templates"], []);
+  const templates = vi.spyOn(api, "chartTemplates").mockResolvedValue([]);
+  const search = vi.spyOn(api, "search").mockResolvedValue([
+    { ticker: "NVDA", name: "NVIDIA Corporation", cik: "0001045810", exchange: "NASDAQ" },
+    { ticker: "NFLX", name: "Netflix, Inc.", cik: "0001065280", exchange: "NASDAQ" },
+  ]);
+  const series = vi.spyOn(api, "chartSeries").mockImplementation(() => new Promise(() => {}));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<QueryClientProvider client={cache}>
+      <MemoryRouter initialEntries={["/charts"]}><ChartsPage /></MemoryRouter>
+    </QueryClientProvider>));
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Add companies"]')!;
+    await act(async () => {
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "nvid");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(container.querySelector('[role="listbox"]')).not.toBeNull());
+    const options = container.querySelectorAll<HTMLLIElement>('[role="option"]');
+    expect(options).toHaveLength(2);
+    expect(options[0].textContent).toContain("NVDA");
+    expect(options[0].textContent).toContain("NVIDIA Corporation");
+    await act(async () => options[0].click());
+    expect(container.querySelector('[aria-label="Companies"]')?.textContent).toContain("NVDA");
+    expect(container.textContent).toContain("first time loading this company's data");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    cache.clear();
+    templates.mockRestore();
+    search.mockRestore();
+    series.mockRestore();
     vi.unstubAllGlobals();
   }
 });

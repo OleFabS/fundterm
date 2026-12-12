@@ -1,5 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
@@ -139,7 +140,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
           }}>{sections[item]}</button>,
       )}
     </div>
-    {catalog.isPending && <p role="status">{copy.loadingSeries}</p>}
+    {catalog.isPending && <LoadingStatus label={copy.loadingSeries} />}
     {catalog.isError && <p role="alert">{catalog.error.message}{" "}
       <button type="button" className="control" onClick={() => void catalog.refetch()}>{copy.tryAgain}</button>
     </p>}

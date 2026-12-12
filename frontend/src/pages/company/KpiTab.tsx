@@ -1,4 +1,5 @@
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { ChartLink } from "../charts/ChartLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -57,7 +58,7 @@ export function KpiTab({ ticker, renderTable }: {
     onSuccess: () => cache.invalidateQueries({ queryKey: ["kpis", ticker] }),
   });
 
-  if (view.isPending) return <p role="status">{copy.loadingKpis}</p>;
+  if (view.isPending) return <LoadingStatus label={copy.loadingKpis} />;
   if (view.isError) return <p role="alert">{view.error.message}</p>;
   const data = view.data;
   const confirmed = data.entries.length > 0;

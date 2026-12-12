@@ -1,5 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 
@@ -9,7 +10,7 @@ export function NewsTab({ ticker, preview = false }: { ticker: string; preview?:
     queryFn: ({ signal }) => api.news(ticker, signal),
     retry: false,
   });
-  if (result.isPending) return <p role="status">{copy.loadingNews}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingNews} firstLoadHint={!preview} />;
   if (result.isError) return <p role="alert">{copy.newsIsCurrentlyUnavailable}</p>;
   const { articles, unavailable_sources, stale_sources } = result.data;
   return (

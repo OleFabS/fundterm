@@ -19,6 +19,7 @@ const themes = {
 export type ChartTheme = keyof typeof themes;
 export const provenanceLegend = copy.provenanceLegend;
 export const sourceLine = copy.sourceSecFilingsYahooFundterm;
+export const watermarkLine = copy.exportWatermark;
 const axisNumber = numberFormatter({ notation: "compact", maximumFractionDigits: 1 });
 
 const barGap = .75;
@@ -84,6 +85,13 @@ function exportGraphics(data: ChartData, title: string, settings: ExportSettings
       style: { text: provenanceLegend, font: "11px system-ui", fill: theme.muted, width: settings.width - 36, overflow: "truncate" } },
     { type: "text", left: 18, bottom: 10,
       style: { text: sourceLine, font: `${Math.min(11, (settings.width - 36) / 22)}px system-ui`, fill: theme.muted } },
+    { type: "text", right: 18, bottom: 10,
+      style: {
+        text: settings.width >= 560 ? watermarkLine : copy.exportWatermarkShort,
+        font: "500 11px ui-monospace, SFMono-Regular, Menlo, monospace",
+        fill: theme.muted,
+        opacity: 0.72,
+      } },
   ];
   return { graphic, top, bottom: footer + legendHeight + 34 };
 }

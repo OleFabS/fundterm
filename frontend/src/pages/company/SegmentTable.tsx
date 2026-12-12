@@ -1,5 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 import { ChartLink } from "../charts/ChartLink";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +19,7 @@ export function SegmentTables({ ticker, cik, renderBlocks }: {
     queryKey: ["segments", ticker], queryFn: ({ signal }) => api.segments(ticker, signal),
   });
 
-  if (result.isPending) return <p role="status">{copy.loadingSecSegments}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingSecSegments} />;
   if (result.isError) return <p role="alert">{copy.secSegments} {result.error.message}</p>;
   if (result.data.blocks.length === 0) return <p className="notice">{copy.noSecSegmentDataAvailable}</p>;
 

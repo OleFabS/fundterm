@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
+import { LoadingStatus } from "../../components/ui/LoadingStatus";
 
 function formatCompact(value: number | null, prefix = ""): string {
   if (value === null || Number.isNaN(value)) return "–";
@@ -19,7 +20,7 @@ export function OwnershipTab({ ticker }: { ticker: string }) {
     queryFn: ({ signal }) => api.ownership(ticker, signal),
   });
 
-  if (result.isPending) return <p role="status">{copy.loadingOwnership}</p>;
+  if (result.isPending) return <LoadingStatus label={copy.loadingOwnership} />;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
 
   const { insiders, institutions, major_holders: major, events, warnings } = result.data;

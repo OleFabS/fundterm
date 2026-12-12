@@ -1,4 +1,5 @@
 import { copy } from "../../text";
+import { LoadingStatus } from "../ui/LoadingStatus";
 import type { ChartData, ChartLine } from "../../pages/charts/chartData";
 import { ChartActions } from "../../pages/charts/ChartActions";
 import { ChartPreview } from "../../pages/charts/ChartPreview";
@@ -15,7 +16,7 @@ export function ChartWorkspace({ data, title, tickers, change, remove, clear, lo
     <div className="chart-workspace-header">
       <ChartActions data={data} title={title} tickers={tickers} />
     </div>
-    {loadingDaily && <p className="notice" role="status">{copy.loadingDailyValues}</p>}
+    {loadingDaily && <LoadingStatus label={copy.loadingDailyValues} />}
     {dailyError && <p role="alert">{dailyError}</p>}
     {visible.some(line => line.points.some(point => point?.value != null))
       ? <ChartPreview data={data} title={title} />

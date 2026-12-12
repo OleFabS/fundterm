@@ -2,6 +2,7 @@ import { copy } from "../../text";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
+import { CompanyPicker } from "../../components/search/CompanyPicker";
 import { tickerInput, validTicker, type ChartSetup } from "./chartData";
 import { applyTemplate } from "./chartTemplates";
 
@@ -46,7 +47,14 @@ export function TemplateControls({ setup, apply }: { setup: ChartSetup; apply: (
         {templates.data.map(template => <option key={template.name}>{template.name}</option>)}
       </select></label>
       <button type="button" className="control" disabled={!selected} onClick={() => selected && apply(applyTemplate(selected))}>{copy.loadTemplate}</button>
-      <label>{copy.anotherTicker} <input value={target} onChange={event => setTarget(event.target.value)} maxLength={16} /></label>
+      <label>{copy.anotherTicker}
+        <CompanyPicker
+          value={target}
+          onChange={setTarget}
+          onSelect={result => setTarget(result.ticker)}
+          placeholder={copy.searchCompaniesOrTickers}
+        />
+      </label>
       <button type="button" className="control" disabled={!selected || !validTarget} onClick={() => selected && apply(applyTemplate(selected, ticker))}>
  {copy.applyToCompany}
       </button>
