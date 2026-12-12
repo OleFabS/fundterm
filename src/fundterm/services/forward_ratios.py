@@ -18,6 +18,7 @@ from fundterm.services.ratios import (
     derived,
     divided,
     growth,
+    multiple,
     quotient,
 )
 from fundterm.services.valuation import Valuation, earnings_multiple
@@ -54,7 +55,7 @@ FORWARD_CATALOG = (
         "Enterprise value divided by revenue consensus for the indicated horizon",
         "×",
         ("enterprise_value", "forward_sales"),
-        quotient,
+        multiple,
         False,
     ),
     Ratio(
@@ -73,6 +74,7 @@ FORWARD_CATALOG = (
         "market_cap",
         "forward_sales",
         bank=False,
+        allow_negative_denominator=True,
     ),
     divided(
         FORWARD_VALUATION,

@@ -73,6 +73,7 @@ DEBT_MINUS_CASH_AND_SHORT_TERM_INVESTMENTS = "Debt minus cash and short-term inv
 DEBT_REPAYMENT = "Debt Repayment"
 DEFERRED_REVENUE = "Deferred Revenue"
 DEFERRED_TAXES = "Deferred Taxes"
+DENOMINATOR_IS_ZERO = "Denominator is zero."
 DENOMINATOR_IS_ZERO_OR_NEGATIVE = "Denominator is zero or negative."
 DEPOSITS = "Deposits"
 DEPRECIATION_AND_AMORTIZATION = "Depreciation and Amortization"

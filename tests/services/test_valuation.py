@@ -107,14 +107,23 @@ def test_point_in_time_uses_filing_day_and_restates_only_after_publication():
         assert val.cell(key, "2024-04-14")["value"] == pytest.approx(value, abs=0.00005)
 
 
-def test_negative_earnings_and_bank_ev_are_unavailable():
+def test_negative_multiples_are_computed_and_zero_or_bank_ev_stay_unavailable():
     raw = fixture()
-    filing(raw, "2023-01-01", "2023-12-31", "2024-03-10", eps=-3)
+    filing(raw, "2023-01-01", "2023-12-31", "2024-03-10", eps=-3, cash_flow=-15, capex=10)
     source = FiledFundamentals(raw, "1231")
     val = Valuation(source, market("2024-04-14"), {}, bank=True)
-    assert val.cell("pe", "2024-04-14")["value"] is None
-    assert val.cell("pe", "2024-04-14")["reason"] == "Negative earnings"
+    assert val.cell("pe", "2024-04-14")["value"] == pytest.approx(-10.0)
     assert val.cell("ev_ebitda", "2024-04-14")["reason"] == "Not applicable to banks"
+
+    non_bank = Valuation(source, market("2024-04-14"), {}, bank=False)
+    assert non_bank.cell("price_fcf", "2024-04-14")["value"] == pytest.approx(240 / -25)
+    assert non_bank.cell("ev_fcf", "2024-04-14")["value"] == pytest.approx(265 / -25)
+
+    zero_raw = fixture()
+    filing(zero_raw, "2023-01-01", "2023-12-31", "2024-03-10", eps=0)
+    zero_val = Valuation(FiledFundamentals(zero_raw, "1231"), market("2024-04-14"), {})
+    assert zero_val.cell("pe", "2024-04-14")["value"] is None
+    assert zero_val.cell("pe", "2024-04-14")["reason"] == "Denominator is zero."
 
 
 def test_foreign_multiples_use_ads_and_fx_with_provenance():

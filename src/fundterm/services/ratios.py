@@ -91,6 +91,12 @@ FLOW_KINDS = {
 }
 
 
+def multiple(numerator: float, denominator: float) -> float:
+    if denominator == 0:
+        raise NotApplicable(text.DENOMINATOR_IS_ZERO)
+    return numerator / denominator
+
+
 def quotient(numerator: float, denominator: float) -> float:
     if denominator <= 0:
         raise NotApplicable(text.DENOMINATOR_IS_ZERO_OR_NEGATIVE)
@@ -132,8 +138,10 @@ def divided(
     unit: str = "×",
     *,
     bank: bool = True,
+    allow_negative_denominator: bool = False,
 ) -> Ratio:
     multiplier = " × 100" if unit == "%" else ""
+    compute = percentage if unit == "%" else (multiple if allow_negative_denominator else quotient)
     return Ratio(
         key,
         group,
@@ -141,7 +149,7 @@ def divided(
         f"{input_name(numerator)} divided by {input_name(denominator)}{multiplier}",
         unit,
         (numerator, denominator),
-        percentage if unit == "%" else quotient,
+        compute,
         bank,
     )
 

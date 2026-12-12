@@ -24,7 +24,6 @@ from fundterm.services.ratios import (
     METRIC_NAMES,
     Fact,
     Inputs,
-    NotApplicable,
     Ratio,
     RatioPeriods,
     calculate,
@@ -32,8 +31,8 @@ from fundterm.services.ratios import (
     derived,
     divided,
     enrich,
+    multiple,
     percentage,
-    quotient,
     report_currency,
     shown,
 )
@@ -70,9 +69,7 @@ METRIC_NAMES.update(
 
 
 def earnings_multiple(price: float, earnings: float) -> float:
-    if earnings < 0:
-        raise NotApplicable(text.NEGATIVE_EARNINGS)
-    return quotient(price, earnings)
+    return multiple(price, earnings)
 
 
 TRAILING_VALUATION = "Trailing Valuation"
@@ -98,7 +95,7 @@ VALUATION_CATALOG = (
         "Enterprise value divided by EBITDA on the indicated reporting basis",
         "×",
         ("enterprise_value", "ebitda"),
-        quotient,
+        multiple,
         False,
     ),
     Ratio(
@@ -108,7 +105,7 @@ VALUATION_CATALOG = (
         "Enterprise value divided by revenue on the indicated reporting basis",
         "×",
         ("enterprise_value", "revenue"),
-        quotient,
+        multiple,
         False,
     ),
     Ratio(
@@ -118,7 +115,7 @@ VALUATION_CATALOG = (
         "Market cap divided by revenue on the indicated reporting basis",
         "×",
         ("market_cap", "revenue"),
-        quotient,
+        multiple,
         False,
     ),
     Ratio(
@@ -128,7 +125,7 @@ VALUATION_CATALOG = (
         text.MARKET_CAP_DIVIDED_BY_LATEST_REPORTED_EQUITY,
         "×",
         ("market_cap", "equity"),
-        quotient,
+        multiple,
     ),
     Ratio(
         "fcf_yield",
@@ -150,7 +147,7 @@ VALUATION_CATALOG = (
         percentage,
     ),
     *(
-        divided(TRAILING_VALUATION, *item, bank=False)
+        divided(TRAILING_VALUATION, *item, bank=False, allow_negative_denominator=True)
         for item in (
             ("price_gross_profit", "P/Gross Profit", "market_cap", "gross_profit"),
             ("price_ocf", "P/OCF", "market_cap", "operating_cash_flow"),
@@ -198,6 +195,7 @@ REALIZED_CATALOG = (
         "enterprise_value",
         "realized_sales",
         bank=False,
+        allow_negative_denominator=True,
     ),
 )
 REALIZED_METRICS = {
