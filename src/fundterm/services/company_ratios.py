@@ -211,11 +211,18 @@ async def company_ratios(
     )
     today = service.today().isoformat()
     current = await asyncio.to_thread(latest_cells, valuation, snapshots, today)
+    refreshing = (
+        bool(company.get("refreshing"))
+        or service.market.is_refreshing("valuation_market", company["ticker"])
+        or service.market.is_refreshing("analysts", company["ticker"])
+        or service.market.is_refreshing("quarterly_ratios_v2", company["ticker"])
+    )
     if overview:
         valuations = (*VALUATION_CATALOG, *FORWARD_CATALOG)
         return {
             "rows": [definition(ratio, valuation.fundamentals.currency) for ratio in valuations],
             "current": {ratio.key: current[ratio.key] for ratio in valuations},
+            "refreshing": refreshing,
         }
     periods = reporting_periods(valuation, today)
     columns = period_columns(periods, cadence, today)
@@ -240,6 +247,7 @@ async def company_ratios(
             ntm={ratio.key: current[ratio.key] for ratio in FORWARD_CATALOG},
         ),
         "stale": company["stale"],
+        "refreshing": refreshing,
     }
 
 

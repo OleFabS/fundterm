@@ -2106,3 +2106,56 @@ summary sup {
     grid-row: auto;
   }
 }
+
+.revalidation-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: -0.25rem 0 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.45rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.revalidation-label {
+  white-space: nowrap;
+}
+
+.revalidation-track {
+  position: relative;
+  flex: 1 1 5rem;
+  max-width: 12rem;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.revalidation-progress {
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: revalidation-slide 1.3s ease-in-out infinite;
+}
+
+@keyframes revalidation-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revalidation-progress {
+    width: 100%;
+    animation: none;
+    opacity: 0.65;
+  }
+}

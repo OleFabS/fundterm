@@ -4,22 +4,24 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { Badge } from "../../components/ui/badge";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 
 export function FilingsTab({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["filings", ticker],
     queryFn: ({ signal }) => api.filings(ticker, signal),
+    refetchInterval: revalidateInterval,
     retry: false,
   });
   if (result.isPending) return <LoadingStatus label={copy.loadingFilings} />;
   if (result.isError) return <p role="alert">{copy.filingsAreCurrentlyUnavailable}</p>;
-  const { filings, stale } = result.data;
+  const { filings, stale, refreshing } = result.data;
   return (
     <section aria-labelledby="filings-heading" className="grid gap-3">
       <h2 id="filings-heading" className="section-heading">
         {copy.secFilings}
       </h2>
-      {stale && <p role="status">{copy.usingCachedSecFilings}</p>}
+      {stale && !refreshing && <p role="status">{copy.usingCachedSecFilings}</p>}
       {filings.length === 0 ? (
         <p className="description">{copy.noFilingsAvailable}</p>
       ) : (

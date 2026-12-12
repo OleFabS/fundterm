@@ -19,7 +19,7 @@ from fundterm.providers.sec.normalize import (
     period,
 )
 from fundterm.providers.sec.segments import AXES, RECONCILIATION_MEMBERS, parse_segments
-from fundterm.services.company import COMPANY_TTL, CompanyService, served
+from fundterm.services.company import COMPANY_TTL, REVALIDATE_ERROR_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
 SEGMENTS_VERSION = 11
@@ -1390,11 +1390,119 @@ def build_segments(
     )
 
 
+async def _compute_segments(
+    company: CompanyService, ticker: str, cik: str, now: float, audit: dict | None
+) -> tuple[dict, bool]:
+    issuer = await company.company(ticker)
+    today = datetime.fromtimestamp(now, UTC).date()
+    cutoff = today.replace(
+        year=today.year - 10,
+        day=min(today.day, 28) if today.month == 2 and today.day == 29 else today.day,
+    )
+    facts = []
+    rejected: list[dict] = []
+    seen = set()
+    for filing in issuer["filings"]:
+        accn = filing["accessionNumber"]
+        if (
+            filing.get("form", "").removesuffix("/A") not in PERIODIC_FORMS
+            or filing.get("isXBRL") != 1
+            or (filing.get("reportDate") or filing["filingDate"]) < cutoff.isoformat()
+            or accn in seen
+        ):
+            continue
+        seen.add(accn)
+        try:
+            xml, labels, presentation = await company._instance_documents(
+                cik, filing, labels=True, presentation=True
+            )
+        except SecError as error:
+            if audit is None:
+                raise
+            audit.setdefault("failed_filings", []).append(
+                {"accession": accn, "status": error.status}
+            )
+            continue
+        if audit is not None:
+            if not xml:
+                audit.setdefault("failed_filings", []).append({"accession": accn})
+            elif "StatementBusinessSegmentsAxis" in xml:
+                audit["tagged_segment_axis"] = True
+        if xml:
+            facts.extend(
+                await asyncio.to_thread(
+                    parse_segments,
+                    xml,
+                    filing,
+                    labels,
+                    presentation,
+                    include_totals=True,
+                    rejected=rejected,
+                )
+            )
+    if audit is not None:
+        fiscal_end = issuer.get("fiscal_year_end") or ""
+        consolidated = defaultdict(list)
+        for fact in facts:
+            if fact["axis"] is None:
+                consolidated[fact["metric"]].append(fact)
+        anchors = sorted(
+            {
+                (fact["start"], fact["end"])
+                for series in consolidated.values()
+                for fact in series
+                if period(fact) == "annual"
+            },
+            reverse=True,
+        )
+        audit["consolidated"] = {
+            metric: _series(series, fiscal_end, anchors) for metric, series in consolidated.items()
+        }
+    blocks = await asyncio.to_thread(
+        build_segments,
+        facts,
+        issuer.get("fiscal_year_end") or "",
+        rejected=rejected,
+    )
+    return {"version": SEGMENTS_VERSION, "blocks": blocks, "source": "SEC"}, bool(issuer["stale"])
+
+
 async def company_segments(
     company: CompanyService, ticker: str, *, audit: dict | None = None
 ) -> dict:
     match = await company.exact_match(ticker)
     cik = match["cik"]
+    key = f"segments:{cik}"
+
+    if audit is None:
+        now = company.clock()
+        cached = await asyncio.to_thread(
+            company.repo.get, "segments", cik, ttl=COMPANY_TTL, now=now
+        )
+        if cached is not None and cached.value.get("version") != SEGMENTS_VERSION:
+            cached = None
+        if cached is not None and cached.fresh:
+            return served(cached, stale=False, refreshing=False)
+        if cached is not None and cached.fetched_at > 0:
+            if company.flight.is_running(key):
+                return served(cached, stale=True, refreshing=True)
+            if now < company._error_until.get(key, 0.0):
+                return served(cached, stale=True, refreshing=False)
+
+            async def revalidate() -> None:
+                await company.flight.wait(f"company:{cik}")
+                try:
+                    result, _ = await _compute_segments(company, ticker, cik, company.clock(), None)
+                except (SecError, ParseError):
+                    company._error_until[key] = company.clock() + REVALIDATE_ERROR_TTL
+                    return
+                company._error_until.pop(key, None)
+                await asyncio.to_thread(
+                    company.repo.put, "segments", cik, result, "SEC", now=company.clock()
+                )
+
+            company.flight.start_background(key, revalidate)
+            return served(cached, stale=True, refreshing=True)
 
     async def load() -> dict:
         now = company.clock()
@@ -1404,91 +1512,21 @@ async def company_segments(
         if cached is not None and cached.value.get("version") != SEGMENTS_VERSION:
             cached = None
         if cached is not None and cached.fresh:
-            return served(cached, stale=False)
+            return served(cached, stale=False, refreshing=False)
         try:
-            issuer = await company.company(ticker)
-            today = datetime.fromtimestamp(now, UTC).date()
-            cutoff = today.replace(
-                year=today.year - 10,
-                day=min(today.day, 28) if today.month == 2 and today.day == 29 else today.day,
-            )
-            facts = []
-            rejected: list[dict] = []
-            seen = set()
-            for filing in issuer["filings"]:
-                accn = filing["accessionNumber"]
-                if (
-                    filing.get("form", "").removesuffix("/A") not in PERIODIC_FORMS
-                    or filing.get("isXBRL") != 1
-                    or (filing.get("reportDate") or filing["filingDate"]) < cutoff.isoformat()
-                    or accn in seen
-                ):
-                    continue
-                seen.add(accn)
-                try:
-                    xml, labels, presentation = await company._instance_documents(
-                        cik, filing, labels=True, presentation=True
-                    )
-                except SecError as error:
-                    if audit is None:
-                        raise
-                    audit.setdefault("failed_filings", []).append(
-                        {"accession": accn, "status": error.status}
-                    )
-                    continue
-                if audit is not None:
-                    if not xml:
-                        audit.setdefault("failed_filings", []).append({"accession": accn})
-                    elif "StatementBusinessSegmentsAxis" in xml:
-                        audit["tagged_segment_axis"] = True
-                if xml:
-                    facts.extend(
-                        await asyncio.to_thread(
-                            parse_segments,
-                            xml,
-                            filing,
-                            labels,
-                            presentation,
-                            include_totals=True,
-                            rejected=rejected,
-                        )
-                    )
-            if audit is not None:
-                fiscal_end = issuer.get("fiscal_year_end") or ""
-                consolidated = defaultdict(list)
-                for fact in facts:
-                    if fact["axis"] is None:
-                        consolidated[fact["metric"]].append(fact)
-                anchors = sorted(
-                    {
-                        (fact["start"], fact["end"])
-                        for series in consolidated.values()
-                        for fact in series
-                        if period(fact) == "annual"
-                    },
-                    reverse=True,
-                )
-                audit["consolidated"] = {
-                    metric: _series(series, fiscal_end, anchors)
-                    for metric, series in consolidated.items()
-                }
-            blocks = await asyncio.to_thread(
-                build_segments,
-                facts,
-                issuer.get("fiscal_year_end") or "",
-                rejected=rejected,
-            )
+            result, issuer_stale = await _compute_segments(company, ticker, cik, now, audit)
         except (SecError, ParseError) as error:
+            company._error_until[key] = company.clock() + REVALIDATE_ERROR_TTL
             if cached is not None:
-                return served(cached, stale=True)
+                return served(cached, stale=True, refreshing=False)
             if isinstance(error, ParseError):
                 raise SecError(text.INVALID_XBRL_FILE_FROM_THE_SEC) from error
             raise
-        result = {"version": SEGMENTS_VERSION, "blocks": blocks, "source": "SEC"}
-        now = company.clock()
+        company._error_until.pop(key, None)
+        saved_at = company.clock()
         if audit is not None:
-            return {**result, "fetched_at": now, "stale": issuer["stale"]}
-        await asyncio.to_thread(company.repo.put, "segments", cik, result, "SEC", now=now)
-        return {**result, "fetched_at": now, "stale": issuer["stale"]}
+            return {**result, "fetched_at": saved_at, "stale": issuer_stale, "refreshing": False}
+        await asyncio.to_thread(company.repo.put, "segments", cik, result, "SEC", now=saved_at)
+        return {**result, "fetched_at": saved_at, "stale": issuer_stale, "refreshing": False}
 
-    return await company.flight.run(f"segments:{cik}", load)
+    return await company.flight.run(key, load)

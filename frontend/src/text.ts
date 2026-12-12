@@ -52,6 +52,7 @@ export const copy = {
   cashAndCashEquivalents: "Cash and Cash Equivalents",
   cashFlow: "Cash Flow",
   change: "Change",
+  checkingForNewData: "Checking for new data…",
   chartBuilder: "Chart Builder",
   chartFrequency: "Chart frequency",
   chartLegend: "Chart legend",

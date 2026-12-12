@@ -1,5 +1,6 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, NavLink, useParams } from "react-router-dom";
 import {
@@ -14,6 +15,11 @@ import {
 import { api, ApiError } from "../../api/client";
 import { Badge } from "../../components/ui/badge";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import {
+  revalidateInterval,
+  RevalidationBar,
+  useCompanyRevalidating,
+} from "../../components/ui/RevalidationBar";
 import { WatchButton } from "../../components/watchlist/Watchlist";
 import { AnalystsTab } from "./AnalystsTab";
 import { FilingsTab } from "./FilingsTab";
@@ -51,7 +57,22 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
   const company = useQuery({
     queryKey: ["company", ticker],
     queryFn: ({ signal }) => api.company(ticker, signal),
+    refetchInterval: revalidateInterval,
   });
+  const isRevalidating = useCompanyRevalidating(ticker);
+  const wasCompanyRefreshing = useRef(false);
+  useEffect(() => {
+    const refreshingNow = Boolean(company.data?.refreshing);
+    if (wasCompanyRefreshing.current && !refreshingNow) {
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          Array.isArray(query.queryKey) &&
+          query.queryKey[1] === ticker &&
+          query.queryKey[0] !== "company",
+      });
+    }
+    wasCompanyRefreshing.current = refreshingNow;
+  }, [company.data?.refreshing, queryClient, ticker]);
   const refresh = useMutation({
     mutationFn: () => api.refreshCompany(ticker),
     onSuccess: async () => {
@@ -104,6 +125,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
           <WatchButton key={data.ticker} ticker={data.ticker} />
         </div>
       </div>
+      <RevalidationBar active={isRevalidating} />
       <nav className="company-tabs" aria-label={copy.companyPage}>
         {tabs.map(([key, label, Icon]) => (
           <NavLink key={key} to={`${base}/${key}`}>
@@ -141,13 +163,14 @@ function CompanyOverview({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["financials", ticker],
     queryFn: ({ signal }) => api.financials(ticker, signal),
+    refetchInterval: revalidateInterval,
   });
   if (result.isPending) return <LoadingStatus label={copy.loadingFinancialData} />;
   if (result.isError) return <p role="alert">{result.error.message}</p>;
   const { data } = result;
   return (
     <>
-      {data.stale && (
+      {data.stale && !data.refreshing && (
         <p className="notice" role="status">
           {copy.usingCachedSecData} {copy.lastUpdated} {formatDate(data.fetched_at * 1000)}
         </p>

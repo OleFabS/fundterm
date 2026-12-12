@@ -25,6 +25,7 @@ async def company_ownership(service: CompanyService, ticker: str) -> dict[str, A
 
     insiders: list[dict[str, Any]] = []
     insiders_stale = False
+    insiders_refreshing = False
     try:
         insider_data = await service.market.load(
             "insiders",
@@ -35,6 +36,7 @@ async def company_ownership(service: CompanyService, ticker: str) -> dict[str, A
         )
         insiders = list(insider_data.get("transactions") or [])
         insiders_stale = bool(insider_data.get("stale"))
+        insiders_refreshing = bool(insider_data.get("refreshing"))
     except (SecError, ProviderError) as error:
         warnings.append(f"SEC Form 4 unavailable: {error}")
 
@@ -53,6 +55,7 @@ async def company_ownership(service: CompanyService, ticker: str) -> dict[str, A
         "dividend_date": None,
     }
     market_stale = False
+    market_refreshing = False
     try:
         market_data = await service.market.load(
             "ownership_market",
@@ -67,6 +70,7 @@ async def company_ownership(service: CompanyService, ticker: str) -> dict[str, A
         if isinstance(market_data.get("events"), dict):
             events = market_data["events"]
         market_stale = bool(market_data.get("stale"))
+        market_refreshing = bool(market_data.get("refreshing"))
     except ProviderError as error:
         warnings.append(str(error))
 
@@ -77,6 +81,7 @@ async def company_ownership(service: CompanyService, ticker: str) -> dict[str, A
         "major_holders": major_holders,
         "events": events,
         "stale": insiders_stale or market_stale,
+        "refreshing": bool(issuer.get("refreshing")) or insiders_refreshing or market_refreshing,
         "warnings": warnings,
     }
 

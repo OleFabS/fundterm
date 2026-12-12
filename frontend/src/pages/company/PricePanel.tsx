@@ -2,6 +2,7 @@ import { copy } from "../../text";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { api } from "../../api/client";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { formatNumber } from "../../format";
 import { DailyRatioChart, useRatioOverview } from "./RatiosTab";
 
@@ -15,6 +16,7 @@ export function PricePanel({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["prices", ticker],
     queryFn: ({ signal }) => api.prices(ticker, signal),
+    refetchInterval: revalidateInterval,
     retry: false,
   });
   return (
@@ -57,7 +59,7 @@ export function PricePanel({ ticker }: { ticker: string }) {
               </span>
             )}
             <span className="price-readout-meta">
-              · Yahoo{result.data.stale ? ` · ${copy.cached}` : ""}
+              · Yahoo{result.data.stale && !result.data.refreshing ? ` · ${copy.cached}` : ""}
             </span>
           </p>
           <Suspense fallback={<p role="status">{copy.loadingPriceChart}</p>}>

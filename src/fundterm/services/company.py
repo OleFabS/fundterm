@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 COMPANY_TTL = 24 * 60 * 60
 FACTS_RETRY_TTL = 60
+REVALIDATE_ERROR_TTL = 60
 FINANCIALS_VERSION = 14
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
@@ -56,8 +57,13 @@ def foreign_issuer(filings: list[dict]) -> bool:
     return any(row.get("form") == "6-K" for row in filings)
 
 
-def served(cached: Cached, *, stale: bool) -> dict:
-    return {**cached.value, "fetched_at": cached.fetched_at, "stale": stale}
+def served(cached: Cached, *, stale: bool, refreshing: bool = False) -> dict:
+    return {
+        **cached.value,
+        "fetched_at": cached.fetched_at,
+        "stale": stale,
+        "refreshing": refreshing,
+    }
 
 
 class CompanyService:
@@ -74,34 +80,83 @@ class CompanyService:
     ) -> None:
         self.repo, self.sec, self.clock = repo, sec, clock
         self.flight = SingleFlight()
+        self._error_until: dict[str, float] = {}
         self.valuations: OrderedDict[tuple, tuple[float, Valuation]] = OrderedDict()
         yahoo = YahooProvider()
         self.prices = prices if prices is not None else yahoo
         self.analysts = analysts if analysts is not None else yahoo
         self.quarterly = quarterly if quarterly is not None else yahoo
         self.news = news if news is not None else news_providers(yahoo)
-        self.market = MarketCache(repo, clock)
+        self.market = MarketCache(repo, clock, on_update=self._on_market_update)
+
+    def _on_market_update(self, kind: str, key: str) -> None:
+        if kind in {"prices", "valuation_market", "analysts", "quarterly_ratios_v2"}:
+            self.evict_valuations(ticker=key)
+
+    def evict_valuations(self, *, cik: str | None = None, ticker: str | None = None) -> None:
+        for state in [
+            item
+            for item in self.valuations
+            if (ticker is not None and item[0] == ticker) or (cik is not None and item[1] == cik)
+        ]:
+            self.valuations.pop(state, None)
+
+    def clear_revalidate_errors(self, cik: str, ticker: str) -> None:
+        self._error_until.pop(f"company:{cik}", None)
+        self._error_until.pop(f"segments:{cik}", None)
+        self.market.clear_errors(ticker, cik)
+
+    async def wait_for_revalidation(self) -> None:
+        await self.flight.drain()
+        await self.market.flight.drain()
 
     def today(self) -> date:
         return datetime.fromtimestamp(self.clock(), UTC).date()
 
     async def close(self) -> None:
+        await self.flight.cancel_background()
+        await self.market.flight.cancel_background()
         await self.sec.close()
         await asyncio.to_thread(self.repo.close)
 
     async def search(self, query: str) -> list[dict]:
+        now = self.clock()
+        cached = await asyncio.to_thread(self.repo.get, "tickers", "all", ttl=TICKERS_TTL, now=now)
+        if cached is not None and cached.fresh:
+            return search(cached.value, query)
+        if cached is not None and cached.fetched_at > 0:
+            if not self.flight.is_running("tickers") and now >= self._error_until.get(
+                "tickers", 0.0
+            ):
+
+                async def revalidate_tickers() -> None:
+                    try:
+                        rows = parse_tickers(await self.sec.tickers())
+                    except SecError:
+                        self._error_until["tickers"] = self.clock() + REVALIDATE_ERROR_TTL
+                        return
+                    self._error_until.pop("tickers", None)
+                    await asyncio.to_thread(
+                        self.repo.put, "tickers", "all", rows, "SEC", now=self.clock()
+                    )
+
+                self.flight.start_background("tickers", revalidate_tickers)
+            return search(cached.value, query)
+
         async def load() -> list[dict]:
-            cached = await asyncio.to_thread(
+            current = await asyncio.to_thread(
                 self.repo.get, "tickers", "all", ttl=TICKERS_TTL, now=self.clock()
             )
-            if cached and cached.fresh:
-                return cached.value
+            if current and current.fresh:
+                return current.value
             try:
                 rows = parse_tickers(await self.sec.tickers())
             except SecError:
-                if cached is None:
+                self._error_until["tickers"] = self.clock() + REVALIDATE_ERROR_TTL
+                if current is None:
                     raise
-                return cached.value
+                return current.value
+            self._error_until.pop("tickers", None)
             await asyncio.to_thread(self.repo.put, "tickers", "all", rows, "SEC", now=self.clock())
             return rows
 
@@ -117,31 +172,66 @@ class CompanyService:
     async def company(self, ticker: str) -> dict:
         match = await self.exact_match(ticker)
         cik = match["cik"]
+        key = f"company:{cik}"
+
+        def decorate(issuer: dict) -> dict:
+            return {
+                **issuer,
+                "ticker": match["ticker"],
+                "exchange": match["exchange"],
+                "name": issuer.get("name") or match["name"],
+            }
+
+        now = self.clock()
+        cached = await asyncio.to_thread(self.repo.get, "company", cik, ttl=COMPANY_TTL, now=now)
+        usable = cached is not None and cached.value.get("financials_version") == FINANCIALS_VERSION
+        if usable and cached is not None and cached.fresh:
+            return decorate(served(cached, stale=False, refreshing=False))
+        if usable and cached is not None and cached.fetched_at > 0:
+            pending = await asyncio.to_thread(
+                self.repo.get, "facts_pending", cik, ttl=FACTS_RETRY_TTL, now=now
+            )
+            if pending is not None and pending.fresh:
+                return decorate(served(cached, stale=True, refreshing=False))
+            if self.flight.is_running(key):
+                return decorate(served(cached, stale=True, refreshing=True))
+            if now < self._error_until.get(key, 0.0):
+                return decorate(served(cached, stale=True, refreshing=False))
+
+            async def revalidate() -> None:
+                try:
+                    await self._refresh(cik, cached)
+                except SecError:
+                    self._error_until[key] = self.clock() + REVALIDATE_ERROR_TTL
+                    return
+                self._error_until.pop(key, None)
+                self.evict_valuations(cik=cik)
+
+            self.flight.start_background(key, revalidate)
+            return decorate(served(cached, stale=True, refreshing=True))
 
         async def load() -> dict:
-            cached = await asyncio.to_thread(
+            current = await asyncio.to_thread(
                 self.repo.get, "company", cik, ttl=COMPANY_TTL, now=self.clock()
             )
             if (
-                cached is not None
-                and cached.fresh
-                and cached.value.get("financials_version") == FINANCIALS_VERSION
+                current is not None
+                and current.fresh
+                and current.value.get("financials_version") == FINANCIALS_VERSION
             ):
-                return served(cached, stale=False)
+                return served(current, stale=False, refreshing=False)
             try:
-                return await self._refresh(cik, cached)
+                refreshed = await self._refresh(cik, current)
             except SecError:
-                if cached is None:
+                self._error_until[key] = self.clock() + REVALIDATE_ERROR_TTL
+                if current is None:
                     raise
-                return served(cached, stale=True)
+                return served(current, stale=True, refreshing=False)
+            self._error_until.pop(key, None)
+            self.evict_valuations(cik=cik)
+            return refreshed
 
-        issuer = await self.flight.run(f"company:{cik}", load)
-        return {
-            **issuer,
-            "ticker": match["ticker"],
-            "exchange": match["exchange"],
-            "name": issuer.get("name") or match["name"],
-        }
+        return decorate(await self.flight.run(key, load))
 
     async def _refresh(self, cik: str, cached: Cached | None) -> dict:
         if cached is not None and cached.value.get("financials_version") == FINANCIALS_VERSION:
@@ -234,7 +324,7 @@ class CompanyService:
             "financials_version": FINANCIALS_VERSION,
         }
         await asyncio.to_thread(self.repo.put, "company", cik, result, "SEC", now=now)
-        return {**result, "fetched_at": now, "stale": False}
+        return {**result, "fetched_at": now, "stale": False, "refreshing": False}
 
     async def _submissions(self, cik: str) -> dict:
         data = await self.sec.submissions(cik)

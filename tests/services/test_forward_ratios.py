@@ -71,9 +71,15 @@ def test_two_fetches_persist_with_only_the_yahoo_estimate_points(tmp_path):
         return {"forward_consensus": data, "ratings": []}
 
     try:
-        for _ in range(2):
-            asyncio.run(market.load("analysts", "EXAMPLE", "Yahoo", 60, fetch))
-            now += 86400 * 2
+
+        async def run_two() -> None:
+            nonlocal now
+            for _ in range(2):
+                await market.load("analysts", "EXAMPLE", "Yahoo", 60, fetch)
+                await market.flight.drain()
+                now += 86400 * 2
+
+        asyncio.run(run_two())
         records = repo.consensus_snapshots("EXAMPLE")
         assert [row["date"] for row in records] == ["2024-09-30", "2024-10-02"]
         days = [

@@ -11,6 +11,7 @@ import {
 import { ChartWorkspace } from "../../components/charts/ChartWorkspace";
 import { CompanyPicker } from "../../components/search/CompanyPicker";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval, RevalidationBar } from "../../components/ui/RevalidationBar";
 import { defaultDisplay, seriesColor } from "../../components/charts/seriesDisplay";
 import { SeriesPicker } from "./SeriesPicker";
 import { TemplateControls } from "./TemplateControls";
@@ -46,6 +47,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
       queryKey: ["chart-series", symbol],
       queryFn: ({ signal }: { signal: AbortSignal }) => api.chartSeries(symbol, signal),
       staleTime: 300_000,
+      refetchInterval: revalidateInterval,
     })),
   });
   const dailyRows = setup.cadence === "daily" ? catalogs.flatMap(catalog =>
@@ -179,6 +181,7 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
   }
 
   const pendingTickers = setup.tickers.filter((_, index) => queries[index].isPending);
+  const revalidatingTickers = catalogs.filter(catalog => catalog.refreshing).map(catalog => catalog.ticker);
   const failedQueries = setup.tickers
     .map((symbol, index) => ({ symbol, query: queries[index] }))
     .filter(({ query }) => query.isError);
@@ -221,6 +224,12 @@ function ChartBuilder({ initialSetup }: { initialSetup: ChartSetup }) {
     {pendingTickers.length > 0 && (
       <LoadingStatus label={`${copy.loadingSeries} (${pendingTickers.join(", ")})`} compact />
     )}
+    <RevalidationBar
+      active={revalidatingTickers.length > 0}
+      label={revalidatingTickers.length > 1
+        ? `${copy.checkingForNewData} (${revalidatingTickers.join(", ")})`
+        : copy.checkingForNewData}
+    />
     {failedQueries.map(({ symbol, query }) => (
       <p key={symbol} role="alert" className="chart-error-line">
         {symbol}: {query.error?.message}{" "}

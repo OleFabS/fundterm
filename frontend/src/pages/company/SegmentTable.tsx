@@ -1,6 +1,7 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { ChartLink } from "../charts/ChartLink";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ export function SegmentTables({ ticker, cik, renderBlocks }: {
   const [cadence, setCadence] = useState<Cadence>("annual");
   const result = useQuery({
     queryKey: ["segments", ticker], queryFn: ({ signal }) => api.segments(ticker, signal),
+    refetchInterval: revalidateInterval,
   });
 
   if (result.isPending) return <LoadingStatus label={copy.loadingSecSegments} />;
@@ -26,7 +28,7 @@ export function SegmentTables({ ticker, cik, renderBlocks }: {
   const latest = result.data.blocks.flatMap(block => block.total.values)
     .reduce((end, value) => value.end > end ? value.end : end, "");
   return <section className="financials segment-tables" aria-label={copy.secSegmentsLabel}>
-    {result.data.stale && <p className="notice" role="status">{copy.usingCachedSecSegmentData}</p>}
+    {result.data.stale && !result.data.refreshing && <p className="notice" role="status">{copy.usingCachedSecSegmentData}</p>}
     {renderBlocks ? renderBlocks(result.data.blocks) : <>
     <div className="financial-toolbar">
       <div className="segmented" role="group" aria-label={copy.segmentPeriod}>

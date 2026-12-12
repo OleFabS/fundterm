@@ -1,6 +1,7 @@
 import { formatDate, formatPeriod, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type Analysts, type RatingKey } from "../../api/client";
@@ -58,13 +59,15 @@ function ConsensusTable({ consensus }: { consensus: Analysts["consensus"] }) {
 
 export function AnalystsTab({ ticker }: { ticker: string }) {
   const result = useQuery({
-    queryKey: ["analysts", ticker], queryFn: ({ signal }) => api.analysts(ticker, signal), retry: false,
+    queryKey: ["analysts", ticker], queryFn: ({ signal }) => api.analysts(ticker, signal),
+    refetchInterval: revalidateInterval,
+    retry: false,
   });
   if (result.isPending) return <LoadingStatus label={copy.loadingAnalystData} />;
   if (result.isError) return <p role="alert">{copy.analystDataIsCurrentlyUnavailable}</p>;
-  const { targets, banks, rating_history, consensus, earnings_history, stale } = result.data;
+  const { targets, banks, rating_history, consensus, earnings_history, stale, refreshing } = result.data;
   return <div className="analyst-panels">
-    {stale && <p role="status">{copy.usingCachedAnalystDataFromYahoo}</p>}
+    {stale && !refreshing && <p role="status">{copy.usingCachedAnalystDataFromYahoo}</p>}
     <section className="chart-panel" aria-labelledby="targets-heading">
       <h2 id="targets-heading">{copy.priceTargetRange}</h2>
       <TargetRange targets={targets} />

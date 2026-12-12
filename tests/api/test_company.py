@@ -159,17 +159,29 @@ def test_financials_refresh_a_fresh_cache_with_old_fiscal_labels(fixture_client)
     assert repo.get("company", cik).value["financials_version"] == FINANCIALS_VERSION
 
 
+def _drain_revalidation(client: TestClient) -> None:
+    service = client.app.state.company_service
+    if service is not None and client.portal is not None:
+        client.portal.call(service.wait_for_revalidation)
+
+
 def test_company_refreshes_facts_only_after_new_financial_filing(fixture_client):
     client, calls, state = fixture_client
     assert client.get("/api/company/NFLX").status_code == 200
     assert count(calls, "/companyfacts/") == 1
     state["now"] += EXPIRED
     state["filings"][NFLX].append(("0000000001-25-000002", "4"))
-    assert client.get("/api/company/NFLX").status_code == 200
+    stale = client.get("/api/company/NFLX")
+    assert stale.status_code == 200
+    assert stale.json()["stale"] is True
+    assert stale.json()["refreshing"] is True
+    _drain_revalidation(client)
     assert count(calls, "/submissions/CIK0001065280.json") == 2
     assert count(calls, "/companyfacts/") == 1
     state["now"] += EXPIRED
     state["filings"][NFLX].append(("0000000001-25-000003", "10-Q"))
+    assert client.get("/api/company/NFLX/financials").json()["refreshing"] is True
+    _drain_revalidation(client)
     financials = client.get("/api/company/NFLX/financials").json()
     assert count(calls, "/companyfacts/") == 2
     assert financials["values"][0]["value"] == 100
@@ -183,6 +195,7 @@ def test_older_submission_pages_are_fetched_once(fixture_client):
     client.get("/api/company/NFLX")
     state["now"] += EXPIRED
     client.get("/api/company/NFLX")
+    _drain_revalidation(client)
     assert count(calls, "CIK0001065280-submissions-001.json") == 1
     assert count(calls, "/submissions/CIK0001065280.json") == 2
 
@@ -237,15 +250,21 @@ def test_company_refresh_retries_delayed_companyfacts(fixture_client):
     pending = client.get(url).json()
     assert pending["stale"] is True
     assert pending["fetched_at"] == original["fetched_at"]
+    _drain_revalidation(client)
     assert client.get(url + "/financials").json()["values"][0]["value"] == 100
-    assert client.get(url).json()["stale"] is True
+    after_pending = client.get(url).json()
+    assert after_pending["stale"] is True
+    assert after_pending["refreshing"] is False
     assert count(calls, "/companyfacts/") == 2
 
     facts = next(iter(state["facts"]["facts"]["us-gaap"].values()))["units"]["USD"]
     facts.append({**facts[0], "accn": accession, "filed": "2025-02-02", "val": 110})
     state["now"] += 61
+    assert client.get(url).json()["refreshing"] is True
+    _drain_revalidation(client)
     refreshed = client.get(url).json()
     assert refreshed["stale"] is False
+    assert refreshed["refreshing"] is False
     assert client.get(url + "/financials").json()["values"][0]["value"] == 110
     assert count(calls, "/companyfacts/") == 3
 

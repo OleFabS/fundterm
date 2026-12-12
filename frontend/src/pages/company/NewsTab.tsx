@@ -1,6 +1,7 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 
@@ -8,11 +9,12 @@ export function NewsTab({ ticker, preview = false }: { ticker: string; preview?:
   const result = useQuery({
     queryKey: ["news", ticker],
     queryFn: ({ signal }) => api.news(ticker, signal),
+    refetchInterval: revalidateInterval,
     retry: false,
   });
   if (result.isPending) return <LoadingStatus label={copy.loadingNews} firstLoadHint={!preview} />;
   if (result.isError) return <p role="alert">{copy.newsIsCurrentlyUnavailable}</p>;
-  const { articles, unavailable_sources, stale_sources } = result.data;
+  const { articles, unavailable_sources, stale_sources, refreshing } = result.data;
   return (
     <section aria-labelledby="news-heading">
       <h2 id="news-heading" className="section-heading">
@@ -23,7 +25,7 @@ export function NewsTab({ ticker, preview = false }: { ticker: string; preview?:
           {copy.currentlyUnavailable} {unavailable_sources.join(", ")}
         </p>
       )}
-      {stale_sources.length > 0 && (
+      {stale_sources.length > 0 && !refreshing && (
         <p role="status" className="mt-1">
           {copy.cachedSource} {stale_sources.join(", ")}
         </p>

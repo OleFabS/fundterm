@@ -89,6 +89,7 @@ async def news(
     feeds = []
     unavailable = []
     stale_sources = []
+    refreshing = False
     for provider, result in zip(providers, results, strict=True):
         if isinstance(result, ProviderError):
             unavailable.append(provider.name)
@@ -98,10 +99,13 @@ async def news(
             feeds.append((provider.name, result["articles"]))
             if result["stale"]:
                 stale_sources.append(provider.name)
+            if result.get("refreshing"):
+                refreshing = True
     if not feeds:
         raise ProviderError("No news source is currently available")
     return {
         "articles": merge_articles(feeds),
         "unavailable_sources": unavailable,
         "stale_sources": stale_sources,
+        "refreshing": refreshing,
     }

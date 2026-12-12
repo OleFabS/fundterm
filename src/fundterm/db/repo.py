@@ -55,10 +55,11 @@ class Repository:
         with self._lock:
             self._connection.execute(
                 "UPDATE records SET fetched_at = 0 "
-                "WHERE (key = ? AND kind IN ('company', 'segments', 'insiders_form4_v1')) "
-                "OR (key = ? AND (kind IN ("
+                "WHERE (key = ? AND kind IN ("
+                "'company', 'segments', 'insiders', 'insiders_form4_v1'"
+                ")) OR (key = ? AND (kind IN ("
                 "'prices', 'analysts', 'valuation_market', 'quarterly_statements_v1', "
-                "'quarterly_ratios_v2', 'ownership_yahoo_v1'"
+                "'quarterly_ratios_v2', 'ownership_market', 'ownership_yahoo_v1'"
                 ") OR kind LIKE 'news:%'))",
                 [cik, ticker],
             )

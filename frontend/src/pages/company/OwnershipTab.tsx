@@ -3,6 +3,7 @@ import { api } from "../../api/client";
 import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 
 function formatCompact(value: number | null, prefix = ""): string {
   if (value === null || Number.isNaN(value)) return "–";
@@ -18,6 +19,7 @@ export function OwnershipTab({ ticker }: { ticker: string }) {
   const result = useQuery({
     queryKey: ["ownership", ticker],
     queryFn: ({ signal }) => api.ownership(ticker, signal),
+    refetchInterval: revalidateInterval,
   });
 
   if (result.isPending) return <LoadingStatus label={copy.loadingOwnership} />;

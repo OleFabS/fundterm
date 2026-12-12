@@ -3,7 +3,7 @@ import type { ChartTemplate } from "../pages/charts/chartTemplates";
 
 export type Settings = { configured: boolean; name?: string };
 export type SearchResult = { ticker: string; name: string; cik: string; exchange: string | null };
-type Freshness = { stale: boolean; fetched_at: number };
+type Freshness = { stale: boolean; fetched_at: number; refreshing?: boolean };
 export type Company = SearchResult & Freshness & {
   sic_description?: string | null;
   fiscal_year_end?: string | null;
@@ -127,6 +127,7 @@ export type ChartCatalog = {
   name?: string | null;
   fiscal_year_end: string | null;
   series: ChartSeries[];
+  refreshing?: boolean;
   warnings?: string[];
   financial_notes?: Partial<Pick<Financials, "stale" | "fetched_at" | "quarterly_note" | "quarterly_stale" | "hint">>;
 };
@@ -154,13 +155,14 @@ export type RatioInput = {
 export type RatioPoint = { end: string; convention?: string; basis_start?: string | null; basis_end?: string | null; value: number | null; reason: string | null; derived: boolean };
 export type RatioCellData = RatioPoint & { inputs: RatioInput[] };
 export type RatioDefinition = { key: string; name: string; group: string; unit: string; formula: string };
-export type RatioOverviewData = { rows: RatioDefinition[]; current: Record<string, RatioCellData> };
+export type RatioOverviewData = { rows: RatioDefinition[]; current: Record<string, RatioCellData>; refreshing?: boolean };
 export type RatioTable = {
   columns: string[];
   rows: (RatioDefinition & { cells: RatioCellData[] })[];
   current: Record<string, RatioCellData>;
   forward: Record<string, RatioCellData[]>;
   stale: boolean;
+  refreshing?: boolean;
 };
 
 export type PricePoint = { time: string; value: number };
@@ -184,6 +186,7 @@ export type News = {
     source_urls: Record<string, string> }[];
   unavailable_sources: string[];
   stale_sources: string[];
+  refreshing?: boolean;
 };
 export type Filings = Freshness & {
   filings: { accessionNumber: string; form: string; filingDate: string; url: string | null }[];
@@ -269,6 +272,7 @@ export type OwnershipData = {
     dividend_date: string | null;
   };
   stale: boolean;
+  refreshing?: boolean;
   warnings: string[];
 };
 

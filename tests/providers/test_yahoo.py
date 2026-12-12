@@ -78,9 +78,17 @@ def test_yahoo_prices_cache_and_analysts(tmp_path, monkeypatch, market_data):
                 }
                 assert estimates["next_year"] == {"average": 6, "low": 5, "high": 7, "analysts": 16}
             now += 150 * ANALYST_TTL
+            stale_analysts = await cache.load(
+                "analysts", "NVDA", "Yahoo", ANALYST_TTL, lambda: yahoo.analysts("NVDA")
+            )
+            assert stale_analysts["stale"] is True
+            assert stale_analysts["refreshing"] is True
+            await cache.flight.drain()
             analysts = await cache.load(
                 "analysts", "NVDA", "Yahoo", ANALYST_TTL, lambda: yahoo.analysts("NVDA")
             )
+            assert analysts["stale"] is False
+            assert analysts["refreshing"] is False
             assert [point["month"] for point in analysts["rating_history"]] == [
                 "2025-01",
                 "2025-06",

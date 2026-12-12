@@ -73,8 +73,27 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
         kpi_entries=entries or [],
         estimates=snapshots[-1] if snapshots else None,
     )
+    market = getattr(provider, "market", None)
+    refreshing = (
+        bool(issuer.get("refreshing"))
+        or bool(financials.get("refreshing"))
+        or bool(segments.get("refreshing"))
+        or (
+            market is not None
+            and (
+                market.is_refreshing("valuation_market", issuer["ticker"])
+                or market.is_refreshing("analysts", issuer["ticker"])
+                or market.is_refreshing("prices", issuer["ticker"])
+                or market.is_refreshing("quarterly_ratios_v2", issuer["ticker"])
+            )
+        )
+    )
     return text.display_payload(
-        {**catalog, "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]]))}
+        {
+            **catalog,
+            "refreshing": refreshing,
+            "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]])),
+        }
     )
 
 

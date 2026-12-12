@@ -1,6 +1,7 @@
 import { formatDate } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
@@ -31,6 +32,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const catalog = useQuery({
     queryKey: ["chart-series", ticker], queryFn: ({ signal }) => api.chartSeries(ticker, signal),
     staleTime: 300_000,
+    refetchInterval: revalidateInterval,
   });
   const allRows = catalog.data?.series ?? emptyRows;
   const notes = catalog.data?.financial_notes;
@@ -145,7 +147,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
       <button type="button" className="control" onClick={() => void catalog.refetch()}>{copy.tryAgain}</button>
     </p>}
     {catalog.data?.warnings?.map(warning => <p role="status" className="notice" key={warning}>{warning}</p>)}
-    {notes?.stale && <p className="notice" role="status">{copy.usingCachedSecData}
+    {notes?.stale && !catalog.data?.refreshing && <p className="notice" role="status">{copy.usingCachedSecData}
       {notes.fetched_at && ` ${copy.lastUpdated} ${formatDate(notes.fetched_at * 1000)}`}
     </p>}
     {filters.cadence === "quarter" && notes?.quarterly_note && <p className="notice">{notes.quarterly_note}</p>}

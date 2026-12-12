@@ -22,7 +22,11 @@ router = APIRouter(prefix="/api")
 
 
 def freshness(result: dict) -> dict:
-    return {"stale": result["stale"], "fetched_at": result["fetched_at"]}
+    return {
+        "stale": result["stale"],
+        "fetched_at": result["fetched_at"],
+        "refreshing": bool(result.get("refreshing", False)),
+    }
 
 
 def service(request: Request) -> CompanyService:
@@ -82,6 +86,7 @@ async def financial_data(provider: CompanyService, result: dict) -> dict:
             sec, quarterly, result.get("fiscal_year_end") or "", sic=result.get("sic")
         ),
         **freshness(result),
+        "refreshing": bool(result.get("refreshing")) or bool(quarterly.get("refreshing")),
     }
 
 
@@ -209,8 +214,8 @@ async def refresh_company(ticker: str, request: Request) -> dict:
     match = await provider.exact_match(canonical)
     cik = match["cik"]
     await asyncio.to_thread(provider.repo.invalidate_company, cik, canonical)
-    for key in [state for state in provider.valuations if state[0] == cik]:
-        provider.valuations.pop(key, None)
+    provider.clear_revalidate_errors(cik, canonical)
+    provider.evict_valuations(cik=cik, ticker=canonical)
     return {"ok": True}
 
 

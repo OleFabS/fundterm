@@ -1,6 +1,7 @@
 import { formatDate, numberFormatter } from "../../format";
 import { copy } from "../../text";
 import { LoadingStatus } from "../../components/ui/LoadingStatus";
+import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { api, type ChartSeries, type ForwardHorizon, type RatioCadence, type RatioCellData, type RatioDefinition, type RatioPoint } from "../../api/client";
@@ -45,6 +46,7 @@ export function useRatioOverview(ticker: string) {
     queryKey: ["ratio-overview", ticker],
     queryFn: ({ signal }) => api.ratioOverview(ticker, signal),
     staleTime: 60_000,
+    refetchInterval: revalidateInterval,
     retry: false,
   });
 }
