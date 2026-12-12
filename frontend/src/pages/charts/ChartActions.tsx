@@ -2,7 +2,7 @@ import { Download, X } from "lucide-react";
 import { copy } from "../../text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartData } from "./chartData";
-import { download, exportPng, exportSvg } from "./chartExport";
+import { activeChartTheme, download, exportPng, exportSvg } from "./chartExport";
 import { defaultExportSettings, exportSettings, maxDimension, minDimension, pngSize, type ExportSettings } from "./chartExportSettings";
 
 type ChartProps = { data: ChartData; title: string; tickers: string[] };
@@ -22,11 +22,13 @@ export function ChartActions(props: ChartProps) {
 
 function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const theme = activeChartTheme();
+  const defaultLabelColor = theme === "dark" ? "#fafafa" : "#09090b";
   const [settings, setSettings] = useState(defaultExportSettings);
   const [preset, setPreset] = useState<string>(presets[0][0]);
   const [customTitle, setTitle] = useState("");
   const [customColor, setCustomColor] = useState(false);
-  const [color, setColor] = useState("#e6e8e1");
+  const [color, setColor] = useState(defaultLabelColor);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState<"png" | "svg">("png");
@@ -39,12 +41,12 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
   const preview = useMemo(() => {
     try {
       const image = exportSettings({ ...settings, labelColor: customColor ? color : "" });
-      const svg = exportSvg(data, imageTitle, tickers, image);
+      const svg = exportSvg(data, imageTitle, tickers, image, theme);
       return { image, svg, error: "" };
     } catch (error) {
       return { image: null, svg: "", error: error instanceof Error ? error.message : copy.couldNotCreatePreview };
     }
-  }, [data, imageTitle, tickers, settings, customColor, color]);
+  }, [data, imageTitle, tickers, settings, customColor, color, theme]);
 
   function update(patch: Partial<ExportSettings>) {
     setSettings(current => ({ ...current, ...patch }));
@@ -55,7 +57,7 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
     setSettings(defaultExportSettings);
     setPreset(presets[0][0]);
     setTitle("");
-    setColor("#e6e8e1");
+    setColor(defaultLabelColor);
     setCustomColor(false);
     setFormat("png");
     setMessage("");
@@ -73,11 +75,11 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
           throw new Error(copy.thisBrowserDoesNotSupportCopyingImagesToTheClipboard);
         }
         await navigator.clipboard.write([new ClipboardItem({
-          "image/png": exportPng(data, imageTitle, tickers, preview.image),
+          "image/png": exportPng(data, imageTitle, tickers, preview.image, theme),
         })]);
         setMessage(copy.imageCopied);
       } else {
-        download(await exportPng(data, imageTitle, tickers, preview.image), "png");
+        download(await exportPng(data, imageTitle, tickers, preview.image, theme), "png");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : copy.exportFailed);

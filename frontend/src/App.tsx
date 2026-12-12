@@ -24,7 +24,7 @@ export function App() {
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem("fundterm-theme");
     if (saved === "dark" || saved === "light") return saved;
-    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    return "light";
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

@@ -69,3 +69,8 @@ it("can omit the title and legend while retaining the source", () => {
   expect(svg).not.toContain("UBER · Trips");
   expect(svg).toContain("Source: SEC filings, Yahoo · fundterm");
 });
+
+it("exports using the active light or dark theme", () => {
+  expect(exportSvg(data, title, setup.tickers, square, "light")).toContain("#ffffff");
+  expect(exportSvg(data, title, setup.tickers, square, "dark")).toContain("#111114");
+});
