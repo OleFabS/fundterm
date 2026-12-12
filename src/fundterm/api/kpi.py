@@ -58,7 +58,7 @@ async def kpi_view(ticker: str, request: Request) -> dict:
     stored = await stored_kpi_values(company, cik)
     job = kpi_service(request).jobs.get(ticker)
     settings = request.app.state.config.read_llm()
-    reason = unavailable_reason(settings)
+    reason = unavailable_reason(settings, directory=request.app.state.directory)
     return {
         "ticker": issuer["ticker"],
         "cik": cik,
@@ -86,7 +86,11 @@ async def propose_list(ticker: str, request: Request) -> ProposalResult:
     Confirming the list is a separate POST; proposing alone stores nothing.
     """
     company = service(request)
-    provider = build(request.app.state.config.read_llm())
+    provider = build(
+        request.app.state.config.read_llm(),
+        directory=request.app.state.directory,
+        oauth=request.app.state.chatgpt_oauth,
+    )
     if provider is None:
         raise HTTPException(428, text.NO_LANGUAGE_MODEL_CONFIGURED)
     issuer = await company.company(ticker)
@@ -119,7 +123,11 @@ async def start_extraction(ticker: str, body: ExtractRequest, request: Request) 
     """Start extraction in the background. The only route that calls the model."""
     _check_entry_limit(body.entries)
     company = service(request)
-    provider = build(request.app.state.config.read_llm())
+    provider = build(
+        request.app.state.config.read_llm(),
+        directory=request.app.state.directory,
+        oauth=request.app.state.chatgpt_oauth,
+    )
     if provider is None:
         raise HTTPException(428, text.NO_LANGUAGE_MODEL_CONFIGURED)
     issuer = await company.company(ticker)

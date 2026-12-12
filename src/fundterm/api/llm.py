@@ -1,14 +1,19 @@
 import os
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from fundterm import text
 from fundterm.config import LlmSettings
 from fundterm.llm.base import LlmError
+from fundterm.llm.chatgpt.adapter import list_models as list_chatgpt_models
+from fundterm.llm.chatgpt.oauth import CALLBACK_PATH, OAuthError
+from fundterm.llm.chatgpt.tokens import TokenStore
 from fundterm.llm.registry import (
     DEFAULT_BASE_URL,
     available_choices,
@@ -19,10 +24,11 @@ from fundterm.llm.registry import (
 )
 
 router = APIRouter(prefix="/api/llm")
+auth_router = APIRouter()
 
 
 class LlmUpdate(BaseModel):
-    provider: Literal["openai", "claude"] | None = None
+    provider: Literal["chatgpt", "openai", "claude"] | None = None
     base_url: str | None = None
     model: str | None = None
     api_key: str | None = None
@@ -32,10 +38,11 @@ class ConnectionReply(BaseModel):
     ok: bool
 
 
-def public_settings(settings: LlmSettings) -> dict:
-    reason = unavailable_reason(settings)
+def public_settings(settings: LlmSettings, directory: Path) -> dict:
+    reason = unavailable_reason(settings, directory=directory)
     return {
         **settings.public(),
+        "chatgpt_signed_in": TokenStore(directory).read().is_signed_in(),
         "available": reason is None,
         "reason": reason,
         "choices": [{"key": c.key, "label": c.label} for c in available_choices()],
@@ -82,7 +89,7 @@ def draft_settings(update: LlmUpdate, current: LlmSettings) -> LlmSettings:
 
 @router.get("")
 async def llm_settings(request: Request) -> dict:
-    return public_settings(request.app.state.config.read_llm())
+    return public_settings(request.app.state.config.read_llm(), request.app.state.directory)
 
 
 @router.post("")
@@ -90,7 +97,47 @@ async def save_llm_settings(update: LlmUpdate, request: Request) -> dict:
     config = request.app.state.config
     settings = draft_settings(update, config.read_llm())
     config.save_llm(settings)
-    return public_settings(settings)
+    return public_settings(settings, request.app.state.directory)
+
+
+def _chatgpt_redirect_uri(request: Request) -> str:
+    configured_port = os.environ.get("FUNDTERM_CHATGPT_CALLBACK_PORT", "").strip()
+    if configured_port.isdigit():
+        return f"http://127.0.0.1:{configured_port}{CALLBACK_PATH}"
+    port = request.url.port
+    port_suffix = f":{port}" if port else ""
+    return f"http://127.0.0.1{port_suffix}{CALLBACK_PATH}"
+
+
+@router.post("/chatgpt/start")
+async def start_chatgpt_login(request: Request) -> dict:
+    auth_url, _pending = request.app.state.chatgpt_oauth.start(_chatgpt_redirect_uri(request))
+    return {"auth_url": auth_url}
+
+
+@router.post("/chatgpt/logout")
+async def logout_chatgpt(request: Request) -> dict:
+    request.app.state.chatgpt_oauth.store.clear_tokens()
+    return public_settings(request.app.state.config.read_llm(), request.app.state.directory)
+
+
+@auth_router.get(CALLBACK_PATH)
+async def chatgpt_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    client_id: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    if error or not code or not state:
+        return RedirectResponse(url="/settings?chatgpt=error", status_code=302)
+    try:
+        await request.app.state.chatgpt_oauth.complete_callback(
+            code=code, state=state, returned_client_id=client_id
+        )
+    except OAuthError:
+        return RedirectResponse(url="/settings?chatgpt=error", status_code=302)
+    return RedirectResponse(url="/settings?chatgpt=connected", status_code=302)
 
 
 async def endpoint_json(
@@ -118,8 +165,26 @@ async def endpoint_json(
 
 
 @router.get("/models")
-async def llm_models(request: Request, base_url: str | None = None) -> dict:
+async def llm_models(
+    request: Request, base_url: str | None = None, provider: str | None = None
+) -> dict:
     current = request.app.state.config.read_llm()
+    if provider == "chatgpt" or (
+        provider is None and base_url is None and current.provider == "chatgpt"
+    ):
+        try:
+            models_list = await list_chatgpt_models(request.app.state.chatgpt_oauth)
+        except OAuthError as error:
+            raise HTTPException(422, str(error)) from error
+        except httpx.HTTPStatusError as error:
+            raise HTTPException(
+                502, text.PROVIDER_HTTP_STATUS.format(error.response.status_code)
+            ) from error
+        except httpx.TimeoutException as error:
+            raise HTTPException(504, text.THE_PROVIDER_TIMED_OUT) from error
+        except (httpx.HTTPError, LlmError, ValueError) as error:
+            raise HTTPException(502, str(error)) from error
+        return {"models": models_list}
     stored_url = current.base_url or DEFAULT_BASE_URL
     url = validated_url(stored_url if base_url is None else base_url.strip() or DEFAULT_BASE_URL)
     ollama = is_ollama(url)
@@ -142,16 +207,20 @@ async def llm_models(request: Request, base_url: str | None = None) -> dict:
 @router.post("/test")
 async def test_llm_connection(update: LlmUpdate, request: Request) -> dict:
     settings = draft_settings(update, request.app.state.config.read_llm())
-    reason = unavailable_reason(settings)
+    reason = unavailable_reason(settings, directory=request.app.state.directory)
     if reason:
         raise HTTPException(422, reason)
 
-    if settings.provider == "claude":
-        provider = build(settings)
+    if settings.provider in {"claude", "chatgpt"}:
+        provider = build(
+            settings,
+            directory=request.app.state.directory,
+            oauth=request.app.state.chatgpt_oauth,
+        )
         assert provider is not None
         try:
             await provider.complete(
-                instructions='Antworte mit {"ok": true}.', text="Ping", schema=ConnectionReply
+                instructions='Respond with {"ok": true}.', text="Ping", schema=ConnectionReply
             )
         except LlmError as error:
             raise HTTPException(502, str(error)) from error

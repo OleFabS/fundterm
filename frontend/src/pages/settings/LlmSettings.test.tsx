@@ -94,7 +94,7 @@ it("replaces the model text field with the endpoint's model list", async () => {
       [...container.querySelectorAll("button")].find(button => button.textContent === "Load models")!.click();
     });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-    expect(list).toHaveBeenCalledWith(url);
+    expect(list).toHaveBeenCalledWith(url, "openai");
     const select = container.querySelector<HTMLSelectElement>("select#model")!;
     expect(Array.from(select.options, item => item.value)).toEqual(["", "first", "second"]);
     expect(select.value).toBe("second");
@@ -117,4 +117,33 @@ it("hides the dev hint when Claude Code is offered", async () => {
   await withSettings({ ...settings, choices }, async container => {
     expect(container.textContent).not.toContain("--dev");
   });
+});
+
+it("renders Continue with ChatGPT when signed out and loads ChatGPT models when signed in", async () => {
+  const choices: LlmSettingsData["choices"] = [
+    { key: "chatgpt", label: "ChatGPT Subscription" },
+    ...settings.choices,
+  ];
+  await withSettings({ ...settings, provider: "chatgpt", chatgpt_signed_in: false, choices }, async container => {
+    const button = [...container.querySelectorAll("button")].find(
+      item => item.textContent === "Continue with ChatGPT",
+    );
+    expect(button).toBeDefined();
+    expect(container.querySelector("#model")).toBeNull();
+  });
+
+  const list = vi.spyOn(api, "llmModels").mockResolvedValue({ models: ["gpt-5", "gpt-5-mini"] });
+  await withSettings(
+    { ...settings, provider: "chatgpt", model: "gpt-5-mini", chatgpt_signed_in: true, choices },
+    async container => {
+      expect(container.textContent).toContain("Signed in with ChatGPT");
+      await act(async () => {
+        [...container.querySelectorAll("button")].find(item => item.textContent === "Load models")!.click();
+      });
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+      expect(list).toHaveBeenCalledWith("", "chatgpt");
+      const select = container.querySelector<HTMLSelectElement>("select#model")!;
+      expect(Array.from(select.options, item => item.value)).toEqual(["", "gpt-5", "gpt-5-mini"]);
+    },
+  );
 });

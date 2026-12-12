@@ -58,7 +58,7 @@ def test_claude_choice_hidden_without_dev(tmp_path, monkeypatch):
     app = create_app(tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         keys = [choice["key"] for choice in client.get("/api/llm").json()["choices"]]
-    assert keys == ["openai"]
+    assert keys == ["chatgpt", "openai"]
 
 
 @pytest.mark.parametrize("url", ["file:///tmp/x", "not a url"])

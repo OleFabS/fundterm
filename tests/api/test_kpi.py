@@ -660,7 +660,7 @@ def test_large_kpi_proposal_can_be_saved_and_extracted(
     from fundterm.kpi.propose import ProposalResult
 
     stub_company(monkeypatch)
-    monkeypatch.setattr(kpi_api, "build", lambda settings: NoCalls())
+    monkeypatch.setattr(kpi_api, "build", lambda settings, **_kwargs: NoCalls())
     entries = [{"name": f"Betriebskennzahl {index}", "unit": "Anzahl"} for index in range(count)]
     started = []
 

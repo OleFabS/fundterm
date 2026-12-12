@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, type LlmSettings as LlmSettingsData, type LlmUpdate } from "../../api/client";
 import { Button } from "../../components/ui/button";
+import { ChatGptLogin } from "./ChatGptLogin";
 
 export function LlmSettings() {
   const current = useQuery({ queryKey: ["llm"], queryFn: ({ signal }) => api.llm(signal) });
@@ -25,7 +26,10 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
       setApiKey("");
     },
   });
-  const models = useMutation({ mutationFn: (url: string) => api.llmModels(url) });
+  const models = useMutation({
+    mutationFn: (request: { baseUrl: string; provider: "chatgpt" | "openai" }) =>
+      api.llmModels(request.baseUrl, request.provider),
+  });
   const connection = useMutation({ mutationFn: (body: LlmUpdate) => api.testLlm(body) });
   const busy = save.isPending || models.isPending || connection.isPending;
   const missingChoice = data.provider && !data.choices.some(choice => choice.key === data.provider);
@@ -33,10 +37,14 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
   const orphanedModel = !provider && !data.provider && data.model;
   const devMissing = !missingChoice && !data.choices.some(choice => choice.key === "claude");
   const cannotSave = busy || selectedUnavailable || Boolean(orphanedModel);
+  const chatGptSignedIn = Boolean(data.chatgpt_signed_in);
+  const chatGptStatus = typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("chatgpt")
+    : null;
   const payload: LlmUpdate = {
     provider,
-    base_url: provider ? baseUrl || null : null,
-    model: provider ? model || null : null,
+    base_url: provider === "openai" ? baseUrl || null : null,
+    model: provider && provider !== "claude" ? model || null : null,
     api_key: provider === "openai" ? apiKey || null : null,
   };
   const modelOptions = models.data?.models ?? [];
@@ -70,6 +78,32 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
  {copy.noProviderIsSavedFor}{orphanedModel}{copy.chooseAProviderAndSave}
       </p>}
       {provider === "claude" && <p>{copy.model} {data.claude_model} · {copy.effort} {data.claude_effort}</p>}
+      {provider === "chatgpt" && <>
+        {chatGptStatus === "connected" && <p role="status">{copy.chatgptConnected}</p>}
+        {chatGptStatus === "error" && <p role="alert">{copy.chatgptSignInFailed}</p>}
+        <ChatGptLogin signedIn={chatGptSignedIn} disabled={busy} />
+        {chatGptSignedIn && <>
+          <label htmlFor="model">{copy.modelName}</label>
+          {modelOptions.length > 0 ? (
+            <select id="model" name="model" value={model} disabled={busy}
+              onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }}>
+              <option value="">{copy.selectAModel}</option>
+              {model && !modelOptions.includes(model) && <option value={model}>{model}</option>}
+              {modelOptions.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          ) : (
+            <input id="model" name="model" value={model} disabled={busy} placeholder="gpt-5-mini"
+              onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }} />
+          )}
+          <Button type="button" disabled={busy} onClick={() => models.mutate({ baseUrl: "", provider: "chatgpt" })}>
+            {models.isPending ? copy.loadingModels : copy.loadModels}
+          </Button>
+          {models.isError && <p role="alert">{models.error.message} {copy.enterTheModelNameManually}</p>}
+          {models.isSuccess && !modelOptions.length && <p role="status">
+            {copy.theProviderReturnedNoModelsEnterTheModelNameManually}
+          </p>}
+        </>}
+      </>}
       {provider === "openai" && <>
         <label htmlFor="base_url">{copy.baseUrl}</label>
         <input id="base_url" name="base_url" value={baseUrl} disabled={busy}
@@ -91,7 +125,7 @@ function SettingsForm({ data }: { data: LlmSettingsData }) {
           <input id="model" name="model" value={model} disabled={busy} placeholder="gpt-4.1-mini"
             onChange={event => { setModel(event.target.value); connection.reset(); save.reset(); }} />
         )}
-        <Button type="button" disabled={busy} onClick={() => models.mutate(baseUrl)}>
+        <Button type="button" disabled={busy} onClick={() => models.mutate({ baseUrl, provider: "openai" })}>
           {models.isPending ? copy.loadingModels : copy.loadModels}
         </Button>
         {models.isError && <p role="alert">{models.error.message} {copy.enterTheModelNameManually}</p>}

@@ -1,11 +1,17 @@
 import os
 from dataclasses import dataclass
 from importlib.util import find_spec
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fundterm import text
 from fundterm.config import LlmSettings
 from fundterm.llm.base import LlmProvider
+from fundterm.llm.chatgpt.tokens import TokenStore
 from fundterm.llm.openai_compat import OpenAICompatible
+
+if TYPE_CHECKING:
+    from fundterm.llm.chatgpt.oauth import ChatGptOAuth
 
 
 @dataclass(frozen=True)
@@ -18,8 +24,9 @@ class Choice:
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 
 CHOICES = (
-    Choice("openai", "OpenAI-kompatibler Endpunkt"),
-    Choice("claude", "Claude Code (nur Entwicklung)", requires_dev=True),
+    Choice("chatgpt", "ChatGPT Subscription"),
+    Choice("openai", "OpenAI-compatible endpoint"),
+    Choice("claude", "Claude Code (dev only)", requires_dev=True),
 )
 
 
@@ -49,24 +56,48 @@ def available_choices() -> list[Choice]:
     ]
 
 
-def unavailable_reason(settings: LlmSettings) -> str | None:
+def unavailable_reason(settings: LlmSettings, *, directory: Path | None = None) -> str | None:
     if settings.provider is None:
         return text.NO_PROVIDER_CONFIGURED
     if settings.provider == "claude":
         return claude_unavailable_reason()
+    if settings.provider == "chatgpt":
+        if directory is not None and not TokenStore(directory).read().is_signed_in():
+            return text.SIGN_IN_WITH_CHATGPT_FIRST
+        if not settings.model:
+            return text.SELECT_A_MODEL_FOR_THE_PROVIDER
+        return None
     if settings.provider == "openai" and not settings.model:
         return text.SELECT_A_MODEL_FOR_THE_PROVIDER
     return None
 
 
-def build(settings: LlmSettings | None) -> LlmProvider | None:
+def build(
+    settings: LlmSettings | None,
+    *,
+    directory: Path | None = None,
+    oauth: "ChatGptOAuth | None" = None,
+) -> LlmProvider | None:
     """Create the configured provider, or None when nothing is set up yet.
 
     A request with no configured model never silently falls back to a default:
     the KPI tab explains how to set a provider up instead.
     """
-    if settings is None or unavailable_reason(settings) is not None:
+    if settings is None or unavailable_reason(settings, directory=directory) is not None:
         return None
+    if settings.provider == "chatgpt":
+        if not settings.model:
+            return None
+        from fundterm.llm.chatgpt.adapter import ChatGptAdapter
+        from fundterm.llm.chatgpt.oauth import ChatGptOAuth
+
+        if oauth is None:
+            if directory is None:
+                from platformdirs import user_data_path
+
+                directory = user_data_path("fundterm", appauthor=False)
+            oauth = ChatGptOAuth(TokenStore(directory))
+        return ChatGptAdapter(oauth, settings.model)
     if settings.provider == "openai":
         if not settings.model:
             return None

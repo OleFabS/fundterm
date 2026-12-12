@@ -32,6 +32,18 @@ def provider_from_args(args):
         if adapter.enabled() is False:
             raise SystemExit("Der Claude-Adapter braucht FUNDTERM_DEV=1.")
         return adapter.DevClaude()
+    if args.provider == "chatgpt":
+        from platformdirs import user_data_path
+
+        from fundterm.llm.chatgpt.adapter import ChatGptAdapter
+        from fundterm.llm.chatgpt.oauth import ChatGptOAuth
+        from fundterm.llm.chatgpt.tokens import TokenStore
+
+        data_dir = args.data_dir or user_data_path("fundterm", appauthor=False)
+        store = TokenStore(data_dir)
+        if not store.read().is_signed_in():
+            raise SystemExit("ChatGPT-Adapter benötigt eine Anmeldung (chatgpt_tokens.json fehlt).")
+        return ChatGptAdapter(ChatGptOAuth(store), args.model)
     from fundterm.llm.registry import is_ollama
 
     base_url = args.base_url or os.environ.get("FUNDTERM_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
@@ -56,7 +68,8 @@ def main() -> None:
         "--periods", default="", help="Kommagetrennte Quartale wie in den YAML-Dateien"
     )
     parser.add_argument("--model", default="qwen3.5:9b")
-    parser.add_argument("--provider", choices=["openai", "claude"], default="openai")
+    parser.add_argument("--provider", choices=["openai", "claude", "chatgpt"], default="openai")
+    parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--base-url", default=None)
     parser.add_argument("--document-cache", type=Path, default=None)
     parser.add_argument(

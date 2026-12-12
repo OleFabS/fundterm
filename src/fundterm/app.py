@@ -9,6 +9,8 @@ from starlette.responses import JSONResponse
 from fundterm import __version__
 from fundterm.api.settings import router as settings_router
 from fundterm.config import Config
+from fundterm.llm.chatgpt.oauth import ChatGptOAuth
+from fundterm.llm.chatgpt.tokens import TokenStore
 from fundterm.providers.sec.client import SecError
 from fundterm.security import LocalSecurity
 
@@ -28,6 +30,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     app = FastAPI(title="fundterm", version=__version__, lifespan=lifespan)
     app.state.directory = directory
     app.state.config = Config(directory)
+    app.state.chatgpt_oauth = ChatGptOAuth(TokenStore(directory))
     app.state.company_service = None
     app.state.kpi_service = None
     app.add_middleware(LocalSecurity)
@@ -46,6 +49,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     from fundterm.api.charts import router as charts_router
     from fundterm.api.company import router as company_router
     from fundterm.api.kpi import router as kpi_router
+    from fundterm.api.llm import auth_router as llm_auth_router
     from fundterm.api.llm import router as llm_router
     from fundterm.api.watchlist import router as watchlist_router
 
@@ -54,6 +58,7 @@ def create_app(directory: Path | None = None, *, frontend: Path | None = None) -
     app.include_router(chart_templates_router)
     app.include_router(kpi_router)
     app.include_router(llm_router)
+    app.include_router(llm_auth_router)
     app.include_router(watchlist_router)
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
