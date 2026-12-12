@@ -1,3 +1,4 @@
+import { Download, X } from "lucide-react";
 import { copy } from "../../text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChartData } from "./chartData";
@@ -14,7 +15,7 @@ export function ChartActions(props: ChartProps) {
   return <>
     <button className="control" type="button" onClick={() => setOpen(true)} disabled={
       !props.data.lines.some(line => !line.display?.hidden && line.points.some(point => point?.value != null))
-    }>{copy.download}</button>
+    }><Download className="h-3.5 w-3.5" aria-hidden="true" />{copy.download}</button>
     {open && <ChartExportDialog {...props} close={() => setOpen(false)} />}
   </>;
 }
@@ -89,7 +90,7 @@ function ChartExportDialog({ data, title, tickers, close }: ChartProps & { close
   return <dialog ref={dialog} onClose={close} className="chart-export-dialog" aria-labelledby="chart-export-title">
     <header>
       <h2 id="chart-export-title">{copy.exportChart}</h2>
-      <button className="control" type="button" aria-label={copy.closeExportDialog} onClick={() => dialog.current?.close()}>×</button>
+      <button className="control" type="button" aria-label={copy.closeExportDialog} onClick={() => dialog.current?.close()}><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
     </header>
     <div className="chart-export-body">
       <div className="chart-export-controls">
