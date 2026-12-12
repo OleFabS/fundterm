@@ -40,10 +40,10 @@ Requires Python 3.12+ (or [`uv`](https://docs.astral.sh/uv/)). The pre-built whe
 
 ```sh
 # Run directly with uvx (recommended):
-uvx --from https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.1/fundterm-0.1.0-py3-none-any.whl fundterm
+uvx --from https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.3/fundterm-0.1.0-py3-none-any.whl fundterm
 
 # Or install with pip:
-pip install https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.1/fundterm-0.1.0-py3-none-any.whl
+pip install https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.3/fundterm-0.1.0-py3-none-any.whl
 fundterm
 ```
 
