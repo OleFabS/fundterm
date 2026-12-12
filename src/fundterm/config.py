@@ -90,7 +90,17 @@ class Config:
         # Older versions wrote the identity at the top level; keep reading them.
         if "identity" not in data and "llm" not in data:
             return StoredConfig(identity=Identity.model_validate(data))
-        return StoredConfig.model_validate(data)
+        llm_data = data.get("llm")
+        if isinstance(llm_data, dict):
+            try:
+                llm = LlmSettings.model_validate(llm_data)
+            except ValueError:
+                llm = LlmSettings()
+        else:
+            llm = LlmSettings()
+        identity_data = data.get("identity")
+        identity = Identity.model_validate(identity_data) if identity_data is not None else None
+        return StoredConfig(identity=identity, llm=llm)
 
     def read(self) -> Identity | None:
         return self._load().identity

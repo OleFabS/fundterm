@@ -53,6 +53,21 @@ def test_unknown_provider_is_refused(tmp_path):
     assert response.status_code == 422
 
 
+def test_legacy_removed_provider_in_config_does_not_crash_startup(tmp_path):
+    (tmp_path / "config.json").write_text(
+        '{"identity": {"name": "Test User", "email": "test@example.com"}, '
+        '"llm": {"provider": "claude", "model": "haiku"}}'
+    )
+    app = create_app(tmp_path)
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        settings = client.get("/api/settings")
+        assert settings.status_code == 200
+        assert settings.json()["configured"] is True
+        llm = client.get("/api/llm")
+        assert llm.status_code == 200
+        assert llm.json()["provider"] is None
+
+
 def test_public_provider_choices(tmp_path):
     app = create_app(tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
