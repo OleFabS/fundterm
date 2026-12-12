@@ -225,7 +225,7 @@ export const copy = {
   operatingCashFlow: "Operating Cash Flow",
   operatingProfit: "Operating Profit",
   original: "Original",
-  originalDataStoredLocally: "Original data, stored locally.",
+  originalDataStoredLocally: "Original data, stored locally. Yahoo data is for personal use only; fundterm does not redistribute market data.",
   overview: "Overview",
   ownAxis: "Own axis",
   pageNotFound: "Page not found",

@@ -17,10 +17,10 @@ jobs:
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
-      - run: uv run ruff check
+      - run: uv run ruff check src tests eval
       - run: uv run ruff format --check
       - run: uv run mypy src
-      - run: uv build
+      - run: uv build --no-build-isolation
       - run: uv run pytest
       - run: |
           uv venv /tmp/fundterm-smoke

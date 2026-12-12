@@ -1,56 +1,102 @@
 # fundterm
 
-A local terminal for fundamentals of SEC-registered, US-listed companies.
-The first milestone provides SEC financials, company search, filings and a local watchlist API.
+A local, open-source terminal for fundamental analysis of SEC-registered, US-listed companies (including foreign issuers filing 20-F/6-K).
 
-Python 3.12 or newer is required. Installed wheels include the browser interface; users do not need Node.
+All core features run locally without paid data feeds or mandatory API keys. SEC filings, market prices, analyst consensus, news, XBRL segments, and extracted KPIs are stored in a local DuckDB database on your machine.
+
+## Installation
+
+Python 3.12 or newer is required. Pre-built wheels include the compiled React web interface—users do not need Node or Docker.
 
 ```sh
+uvx fundterm
+# or from a local wheel:
 uvx --from dist/fundterm-0.1.0-py3-none-any.whl fundterm
+# or with pip:
+pip install fundterm && fundterm
 ```
 
-On first start, enter your name and email for the SEC User-Agent. The application binds to
-`127.0.0.1` on an available port and opens your browser. Identity and DuckDB data remain in
-the platform's user configuration and data directories. No API key is needed.
+## First-Run Setup
 
-Development:
+1. Start `fundterm`. The server binds exclusively to `127.0.0.1` on an available local port and opens your browser.
+2. Enter your name and email address for the SEC EDGAR `User-Agent` header. Your identity and database stay in your platform's local user data directory and are never sent to any fundterm server.
+3. Optional: Open **Settings** to connect an LLM provider for company-specific KPI extraction from earnings releases (`8-K` Exhibit 99.1, `10-Q`, `10-K`, and `6-K`).
+
+## Features
+
+- **Company Overview:** Price chart, key valuation and profitability metrics, and latest merged news.
+- **Financials:** Standardized Income Statement, Balance Sheet, and Cash Flow (annual, quarterly, and LTM, 10+ years where available) with derived-value markers and formulas.
+- **Ratios & Valuation:** Trailing and forward multiples (including realized forward histories), margins, capital efficiency, financial health, per-share metrics, and growth—with transparent formula tooltips.
+- **Segments & KPIs:** Deterministic XBRL segment, product, and geographic breakdowns directly from SEC filing instances, paired with LLM-extracted operating KPIs. Every LLM-extracted number is deterministically verified against the exact source sentence; unverified values are clearly marked and never silently accepted.
+- **Interactive Chart Builder:** Check any rows across statements, ratios, segments, and KPIs to plot bars, stacked bars, or lines, compare companies, and export PNG/SVG images.
+- **Analysts, News & Filings:** Price targets, bank ratings, consensus estimates, EPS beat/miss history, deduplicated news feed, and direct links to SEC filings.
+
+## LLM Providers for KPI Extraction
+
+Configure a provider in **Settings** (each provider supports loading and choosing models):
+
+- **ChatGPT Subscription:** Official OAuth PKCE (*Continue with ChatGPT*), calling `/v1/responses` directly (`store: false`, `stream: true`).
+- **OpenRouter:** Official OAuth PKCE (*Continue with OpenRouter*) for one-click access to Gemini, Claude, GPT, and free-tier models.
+- **Google Gemini:** Pre-configured OpenAI-compatible Google AI Studio endpoint with API key.
+- **Anthropic Claude:** Official Anthropic Messages API with a standard Anthropic Console API key.
+- **OpenAI-compatible endpoint:** Works with Ollama, `llama-server`, or any custom OpenAI-compatible server.
+
+> **Note on Claude subscriptions:** Consumer Claude Pro/Max subscriptions are **not** supported. Anthropic's terms prohibit third-party apps from authenticating with consumer subscription tokens, so no Claude subscription login is included in any published package.
+
+## Data Sources & Yahoo Finance Notice
+
+- **SEC EDGAR:** Company facts, submissions, filing instances, and earnings exhibits (shared 8 req/s rate limit with automatic backoff).
+- **Yahoo Finance (`yfinance`):** Market prices, FX rates, analyst consensus, and supplementary quarterly figures. **Yahoo data is intended for personal use only. fundterm runs locally on your machine, provides no shared cache, and does not redistribute market data.**
+- **Google News RSS:** Company news headlines merged and deduplicated locally.
+
+## KPI Extraction Evaluation
+
+KPI extraction accuracy is measured with `eval/run.py` against curated reference sheets (`eval/companies/*.yaml`), using the exact production prompt (`kpi-extract-10`, batch size 8) and deterministic quote/number verification.
+
+| Company | Confirmed & Correct | False Confirmations | Notes |
+|---|---:|---:|---|
+| NFLX | 52 / 52 (100%) | 0 | Dev baseline (`haiku` low) |
+| UBER | 32 / 32 (100%) | 0 | Dev baseline (`haiku` low) |
+| NVDA | 24 / 24 (100%) | 0 | Dev baseline (`haiku` low) |
+| MELI (holdout) | 30 / 40 (75%) | 0 | Unseen holdout; 10 growth rates left unconfirmed |
+
+Run the benchmark against any configured provider:
 
 ```sh
-uv lock
+uv run python eval/run.py --provider chatgpt --model <model> --companies NFLX,UBER,NVDA
+uv run python eval/run.py --provider openrouter --model google/gemini-2.5-flash-lite --companies NFLX
+uv run python eval/run.py --provider gemini --model gemini-2.5-flash-lite --companies NFLX
+```
+
+Release requirement for every provider: **0 false confirmations** (unverified values are always flagged rather than shown as confirmed).
+
+## Development
+
+```sh
 uv sync --locked
-npm --prefix frontend install
+npm --prefix frontend ci
 npm --prefix frontend run build
 uv run fundterm
-# Or enable the development-only Claude Code provider
-uv run fundterm --dev
-uv run pytest
-uv run ruff check
+```
+
+Verification checks:
+
+```sh
+npm --prefix frontend test
+npm --prefix frontend run build
+uv run ruff check src tests eval
 uv run ruff format --check
 uv run mypy src
+uv run pytest
 FUNDTERM_BUILD_FRONTEND=1 uv build
 ```
 
-Run `npm --prefix frontend run build` after changing frontend code and before starting
-`uv run fundterm` for a visual check. The Python server serves the generated files in
-`src/fundterm/web/dist`. The build hook is opt-in. After a frontend build, Python-only
-development needs no Node. See the [U15 visual check](docs/milestone-4-verification.md#u15--sichtprüfung-des-kpi-tabs) for model setup.
-Distribution builds require the frontend assets and a lockfile; the wheel metadata pins the
-entire runtime graph. Refresh the lockfile when changing runtime dependencies.
+Live SEC/Yahoo integration tests are opt-in and excluded from CI:
 
-API documentation is at `/docs`. Company endpoints require SEC setup via
-`POST /api/settings` with `{"name":"Your Name","email":"you@example.com"}`.
-Mutating requests require JSON and a same-origin browser context. Search is available at
-`/api/search?q=NFLX`, company details at `/api/company/NFLX`, financials at
-`/api/company/NFLX/financials`, filings at `/api/company/NFLX/filings` and watchlist at
-`/api/watchlist` (GET, POST with `{"ticker":"NFLX"}`, DELETE with the same body).
-Each financial value includes currency, period, source and derivation information.
-Foreign issuers currently expose SEC annual data; quarterly supplementation follows later.
+```sh
+FUNDTERM_SEC_NAME="Your Name" FUNDTERM_SEC_EMAIL="you@example.com" uv run pytest -m live
+```
 
-Live tests are opt-in: set `FUNDTERM_SEC_NAME` and `FUNDTERM_SEC_EMAIL`, then run
-`uv run pytest -m live`. Ordinary tests use offline fixtures. The SEC client shares a rate
-limit of eight requests per second and pauses all requests for ten minutes on 403/429.
+## License
 
-SEC data are provided for personal analysis. Future Yahoo integrations are intended for
-personal use; no shared data cache or redistribution is provided. No OpenBB source has
-been copied into this implementation. The company dashboard and other data providers
-are planned for subsequent milestones.
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution details.

@@ -11,7 +11,8 @@ from urllib.request import Request, urlopen
 def main() -> None:
     python = sys.argv[1]
     with tempfile.TemporaryDirectory() as directory:
-        env = {**os.environ, "PATH": "/usr/bin:/bin", "BROWSER": "true"}
+        env = {k: v for k, v in os.environ.items() if k != "FUNDTERM_DEV"}
+        env.update({"PATH": "/usr/bin:/bin", "BROWSER": "true"})
         log = Path(directory) / "server.log"
         with log.open("w") as output:
             process = subprocess.Popen(
@@ -26,6 +27,9 @@ def main() -> None:
                     base = match.group(0)
                     with urlopen(base + "/api/health", timeout=5) as response:
                         assert response.status == 200
+                    with urlopen(base + "/api/llm", timeout=5) as response:
+                        assert response.status == 200
+                        assert b'"claude"' not in response.read()
                     # Browser-style navigation: the SPA fallback needs an HTML Accept header.
                     navigation = Request(base + "/company/NFLX", headers={"Accept": "text/html"})
                     with urlopen(navigation, timeout=5) as response:
