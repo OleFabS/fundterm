@@ -8,7 +8,6 @@ import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { CompanySearch } from "./components/search/CompanySearch";
 import { Watchlist } from "./components/watchlist/Watchlist";
 import { CompanyPage } from "./pages/company/CompanyPage";
-import { ScreenerPage } from "./pages/screener/ScreenerPage";
 import { LlmSettings } from "./pages/settings/LlmSettings";
 import { Setup } from "./pages/setup/Setup";
 
@@ -35,7 +34,6 @@ export function App() {
       <Link to="/" aria-label={copy.fundtermHome}>fundterm<span>_</span></Link>
       {settings.data?.configured && <CompanySearch />}
       <div className="theme-toggle">
-        {settings.data?.configured && <Link to="/screener" className="control">{copy.screener}</Link>}
         {settings.data?.configured && <Link to="/charts" className="control">{copy.charts}</Link>}
         {settings.data?.configured && <Link to="/settings" className="control">{copy.settings}</Link>}
         <button type="button" className="control" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
@@ -55,7 +53,6 @@ export function App() {
                 <p className="description">{copy.searchByCompanyNameOrTickerToOpenSecFinancialData}</p>
               </section>} />
               <Route path="/company/:ticker/:tab?" element={<CompanyPage />} />
-              <Route path="/screener" element={<ScreenerPage />} />
               <Route path="/charts" element={<Suspense fallback={<p role="status">{copy.loadingCharts}</p>}><ChartsPage /></Suspense>} />
               <Route path="/settings" element={<LlmSettings />} />
               <Route path="*" element={<h1>{copy.pageNotFound}</h1>} />
