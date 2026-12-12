@@ -85,6 +85,14 @@ class Repository:
                 ).fetchall()
             ]
 
+    def loaded_companies(self) -> list[dict]:
+        """Every company payload currently cached in DuckDB."""
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT payload FROM records WHERE kind = 'company'"
+            ).fetchall()
+        return [json.loads(row[0]) for row in rows]
+
     def save_consensus(
         self, ticker: str, fetched_at: float, observed_on: str, payload: dict
     ) -> None:

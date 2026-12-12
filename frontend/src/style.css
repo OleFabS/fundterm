@@ -197,6 +197,12 @@ tbody tr:last-child > * { border-bottom: 0; }
 .job-errors { color: var(--muted); font-size: 13px; }
 .source-viewer { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 12px; }
 .source-frame { width: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.screener-page { display: grid; gap: 16px; }
+.screener-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.screener-controls, .screener-filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.screener-filters { display: grid; gap: 8px; }
+.screener-column-grid { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
+.screener-column-option { display: inline-flex; gap: 6px; align-items: center; font-size: 0.9rem; }
 .source-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .source-head h2 { margin: 0; font-size: 18px; font-weight: 500; }
 .source-text { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, monospace; color: var(--muted); margin: 0; }

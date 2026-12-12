@@ -223,6 +223,24 @@ export type FilingEvidence = {
   text: string | null;
 };
 
+export type ScreenerScope = "all" | "watchlist" | "peers";
+export type ScreenerMetricDef = { key: string; name: string; group: string; unit: string };
+export type ScreenerRow = {
+  ticker: string;
+  name: string;
+  cik: string;
+  sic_description: string;
+  currency: string;
+  watched: boolean;
+  metrics: Record<string, number | null>;
+};
+export type ScreenerResponse = {
+  metrics: ScreenerMetricDef[];
+  default_columns: string[];
+  rows: ScreenerRow[];
+  total_loaded: number;
+};
+
 export type LlmProviderKey = "chatgpt" | "openrouter" | "gemini" | "anthropic" | "openai" | "claude";
 export type LlmChoice = { key: LlmProviderKey; label: string };
 export type LlmSettings = {
@@ -298,6 +316,26 @@ export const api = {
   filings: (ticker: string, signal?: AbortSignal) =>
     request<Filings>(`/company/${encodeURIComponent(ticker)}/filings`, signal),
   watchlist: (signal?: AbortSignal) => request<string[]>("/watchlist", signal),
+  screener: (
+    params: {
+      scope?: ScreenerScope;
+      tickers?: string;
+      q?: string;
+      sort?: string;
+      dir?: "asc" | "desc";
+      filters?: string[];
+    },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams();
+    if (params.scope) query.set("scope", params.scope);
+    if (params.tickers) query.set("tickers", params.tickers);
+    if (params.q) query.set("q", params.q);
+    if (params.sort) query.set("sort", params.sort);
+    if (params.dir) query.set("dir", params.dir);
+    for (const item of params.filters ?? []) query.append("filter", item);
+    return request<ScreenerResponse>(`/screener?${query}`, signal);
+  },
   setWatched: (ticker: string, watched: boolean) =>
     request<string[]>("/watchlist", undefined, watched ? "POST" : "DELETE", { ticker }),
   kpis: (ticker: string, signal?: AbortSignal) =>
