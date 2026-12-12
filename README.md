@@ -16,14 +16,23 @@ Commercial platforms like **Fiscal AI**, **Koyfin**, **TIKR**, and **Seeking Alp
 
 **fundterm** is meant as a **free, open-source alternative** that runs completely locally on your machine built on primary SEC EDGAR filings, transparent formulas, and a local DuckDB database, with no subscriptions or vendor lock-in.
 
-## Screenshots & Demo
+## Screenshots
 
-<!-- Drop your screenshots or demo video into docs/media/ and uncomment:
-![Overview and chart builder](docs/media/overview.png)
-![Segments, KPIs, and filing evidence](docs/media/segments-kpis.png)
--->
+### Financials
 
-*Screenshots and demo video coming soon.*
+![fundterm Financials workspace](docs/media/financials.jpg)
+
+### Exportable Charts (PNG / SVG)
+
+![fundterm exported quarterly revenue chart](docs/media/chart-light.jpg)
+
+### Analysts, Ownership, News & Filings
+
+| Analysts | Ownership & Upcoming Events |
+| --- | --- |
+| ![Analysts price targets and bank ratings](docs/media/analysts.jpg) | ![Ownership, 13F holders, and upcoming events](docs/media/ownership.jpg) |
+| **News** | **SEC Filings** |
+| ![Company news feed](docs/media/news.jpg) | ![SEC filings list](docs/media/filings.jpg) |
 
 ## What It Includes
 
