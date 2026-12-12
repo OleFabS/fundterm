@@ -13,8 +13,8 @@ use([BarChart, LineChart, GraphicComponent, GridComponent, MarkLineComponent, To
 export { init };
 
 const themes = {
-  dark: { background: "#19221b", text: "#e6e8e1", muted: "#a7b2a8", grid: "#354438" },
-  light: { background: "#ffffff", text: "#19241c", muted: "#46574b", grid: "#dce5d8" },
+  dark: { background: "#111114", text: "#fafafa", muted: "#a1a1aa", grid: "#27272a" },
+  light: { background: "#ffffff", text: "#09090b", muted: "#64748b", grid: "#e2e8f0" },
 };
 export type ChartTheme = keyof typeof themes;
 export const provenanceLegend = copy.provenanceLegend;
