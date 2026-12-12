@@ -8,6 +8,7 @@ import { STATUS_LABEL } from "../../pages/company/kpiData";
 import { currencyOf, financialDecimals, financialUnit, isTotal, periodPoints, type Filters, type TablePeriod } from "./workspaceData";
 
 export type TableRow = { series: ChartSeries; parent?: string };
+export type ExpansionState = { all: boolean; exceptions: Set<string> };
 type Cell = ReturnType<typeof periodPoints>[number];
 type Source = (name: string, period: string, document?: string) => void;
 export type TableProps = {
@@ -74,10 +75,41 @@ function CellValue({ cell, name, decimals, formula, cik, openSource, openEvidenc
   </details>;
 }
 
-export function FinancialTable({ title, rows, columns, filters, selected, colors, toggle, cik, openSource, openEvidence, reorder, statement = false }: TableProps & {
-  title: string; rows: TableRow[]; statement?: boolean; reorder?: (from: string, to: string) => void;
+export function FinancialTable({
+  title,
+  rows,
+  columns,
+  filters,
+  selected,
+  colors,
+  toggle,
+  cik,
+  openSource,
+  openEvidence,
+  reorder,
+  statement = false,
+  expansion: controlledExpansion,
+  onExpansionChange,
+  hideActions = false,
+}: TableProps & {
+  title: string;
+  rows: TableRow[];
+  statement?: boolean;
+  reorder?: (from: string, to: string) => void;
+  expansion?: ExpansionState;
+  onExpansionChange?: (next: ExpansionState) => void;
+  hideActions?: boolean;
 }) {
-  const [expansion, setExpansion] = useState({ all: statement, exceptions: new Set<string>() });
+  const [internalExpansion, setInternalExpansion] = useState<ExpansionState>({
+    all: statement,
+    exceptions: new Set<string>(),
+  });
+  const expansion = controlledExpansion ?? internalExpansion;
+  const setExpansion = (updater: ExpansionState | ((current: ExpansionState) => ExpansionState)) => {
+    const next = typeof updater === "function" ? updater(expansion) : updater;
+    if (onExpansionChange) onExpansionChange(next);
+    else setInternalExpansion(next);
+  };
   const parents = new Map(rows.map(row => [row.series.id, row.parent]));
   const expandable = new Set(rows.flatMap(row => row.parent && parents.has(row.parent) ? [row.parent] : []));
   const isExpanded = (id: string) => expansion.all !== expansion.exceptions.has(id);
@@ -105,7 +137,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
     return seen.size;
   }
   return <>
-    {statement && expandable.size > 0 && <div className="financial-table-actions">
+    {statement && !hideActions && expandable.size > 0 && <div className="financial-table-actions">
       <button type="button" className="control"
         onClick={() => setExpansion({ all: !allExpanded, exceptions: new Set() })}>
         {allExpanded ? copy.collapseAll : copy.expandAll}

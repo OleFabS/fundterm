@@ -192,7 +192,7 @@ it("opens statement rows expanded and supports all-row and per-row toggles", asy
   await withFinancials(async container => {
     const labels = () => [...container.querySelectorAll('[role="tabpanel"] tbody input')]
       .map(input => input.getAttribute("aria-label"));
-    const collapseAll = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')]
+    const collapseAll = () => [...container.querySelectorAll<HTMLButtonElement>(".financial-tabs-row button")]
       .find(button => /^(?:Collapse|Expand) all$/.test(button.textContent ?? ""))!;
     const expected = ["Total Revenues", costs.name, rd.name, history.name];
     expect(labels()).toEqual(expected);

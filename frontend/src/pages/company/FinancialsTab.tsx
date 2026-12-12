@@ -5,7 +5,7 @@ import { revalidateInterval } from "../../components/ui/RevalidationBar";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useState } from "react";
 import { api, type ChartSeries, type SegmentBlock } from "../../api/client";
-import { FinancialTable, downloadTable, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
+import { FinancialTable, downloadTable, type ExpansionState, type TableProps, type TableRow } from "../../components/financials/FinancialTable";
 import { FilingEvidencePanel, type EvidenceTarget } from "../../components/kpi/SourceViewer";
 import { FinancialToolbar } from "../../components/financials/FinancialToolbar";
 import {
@@ -29,6 +29,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const tabId = useId();
   const [filters, setFilters] = useState(defaultFilters);
   const [selection, setSelection] = useState<FinancialSelection[]>([]);
+  const [expansionBySection, setExpansionBySection] = useState<Partial<Record<FinancialSection, ExpansionState>>>({});
   const catalog = useQuery({
     queryKey: ["chart-series", ticker], queryFn: ({ signal }) => api.chartSeries(ticker, signal),
     staleTime: 300_000,
@@ -109,6 +110,17 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   );
   const selectedColumns = selectedRows.every(row => row.series.observation)
     ? selectedConsensus : [...selectedVisibleColumns, ...selectedConsensus];
+  const statementRows: TableRow[] = statement
+    ? rows.map(series => ({ series, parent: statementParent(series) }))
+    : [];
+  const statementParents = new Map(statementRows.map(row => [row.series.id, row.parent]));
+  const statementExpandable = new Set(
+    statementRows.flatMap(row => row.parent && statementParents.has(row.parent) ? [row.parent] : []),
+  );
+  const sectionExpansion: ExpansionState = expansionBySection[section] ?? { all: true, exceptions: new Set<string>() };
+  const allStatementExpanded = [...statementExpandable].every(
+    id => sectionExpansion.all !== sectionExpansion.exceptions.has(id),
+  );
   const dailyError = dailyResults.find(result => result.isError)?.error;
   return <section className="financial-workspace" aria-label={copy.financials}>
     {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
@@ -124,22 +136,36 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     <FinancialToolbar filters={filters} update={update} periods={periods} rows={allRows} selected={selected}
       toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
       download={() => downloadTable(ticker, rows, [...sectionColumns, ...forwardColumns], filters)} />
-    <div className="financial-tabs segmented" role="tablist" aria-label={copy.financialsSections}>
-      {tabs.map((item, index) =>
-        <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
-          id={`${tabId}-${item}`} aria-controls={`${tabId}-panel`} tabIndex={section === item ? 0 : -1}
-          onClick={() => setSection(item)}
-          onKeyDown={event => {
-            const targets: Record<string, number> = {
-              ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
-              Home: 0, End: tabs.length - 1,
-            };
-            const next = tabs[targets[event.key]];
-            if (!next) return;
-            event.preventDefault();
-            setSection(next);
-            document.getElementById(`${tabId}-${next}`)?.focus();
-          }}>{sections[item]}</button>,
+    <div className="financial-tabs-row">
+      <div className="financial-tabs segmented" role="tablist" aria-label={copy.financialsSections}>
+        {tabs.map((item, index) =>
+          <button type="button" className="control" role="tab" aria-selected={section === item} key={item}
+            id={`${tabId}-${item}`} aria-controls={`${tabId}-panel`} tabIndex={section === item ? 0 : -1}
+            onClick={() => setSection(item)}
+            onKeyDown={event => {
+              const targets: Record<string, number> = {
+                ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+                Home: 0, End: tabs.length - 1,
+              };
+              const next = tabs[targets[event.key]];
+              if (!next) return;
+              event.preventDefault();
+              setSection(next);
+              document.getElementById(`${tabId}-${next}`)?.focus();
+            }}>{sections[item]}</button>,
+        )}
+      </div>
+      {statement && statementExpandable.size > 0 && (
+        <button
+          type="button"
+          className="control"
+          onClick={() => setExpansionBySection(current => ({
+            ...current,
+            [section]: { all: !allStatementExpanded, exceptions: new Set<string>() },
+          }))}
+        >
+          {allStatementExpanded ? copy.collapseAll : copy.expandAll}
+        </button>
       )}
     </div>
     {catalog.isPending && <LoadingStatus label={copy.loadingSeries} />}
@@ -165,8 +191,16 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
           return kpis.length ? <FinancialTable {...tableProps} openSource={openSource} title={copy.kpis}
             rows={kpis.map(series => ({ series }))} /> : null;
         }} />
-      </> : rows.length ? <FinancialTable key={section} {...tableProps} statement title={sections[section]}
-        rows={rows.map(series => ({ series, parent: statementParent(series) }))} /> : catalog.isSuccess && <p className="notice">
+      </> : rows.length ? <FinancialTable
+        key={section}
+        {...tableProps}
+        statement
+        hideActions
+        expansion={sectionExpansion}
+        onExpansionChange={next => setExpansionBySection(current => ({ ...current, [section]: next }))}
+        title={sections[section]}
+        rows={statementRows}
+      /> : catalog.isSuccess && <p className="notice">
         {notes?.hint ?? copy.noValuesAvailableForThisPeriod}
       </p>}
       {evidence && <FilingEvidencePanel ticker={ticker} target={evidence} onClose={() => setEvidence(null)} />}
