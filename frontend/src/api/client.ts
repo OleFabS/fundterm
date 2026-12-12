@@ -223,6 +223,50 @@ export type FilingEvidence = {
   text: string | null;
 };
 
+export type InsiderTransaction = {
+  date: string;
+  filing_date: string;
+  insider: string;
+  role: string;
+  code: string;
+  action: string;
+  acquired_disposed: string;
+  shares: number | null;
+  price: number | null;
+  value: number | null;
+  shares_after: number | null;
+  accession: string;
+  url: string;
+};
+export type InstitutionalHolder = {
+  holder: string;
+  shares: number | null;
+  date_reported: string | null;
+  pct_held: number | null;
+  value: number | null;
+  pct_change: number | null;
+};
+export type OwnershipData = {
+  ticker: string;
+  insiders: InsiderTransaction[];
+  institutions: InstitutionalHolder[];
+  major_holders: {
+    insiders_pct: number | null;
+    institutions_pct: number | null;
+    institutions_float_pct: number | null;
+    institutions_count: number | null;
+  };
+  events: {
+    earnings_dates: string[];
+    eps_estimate: number | null;
+    revenue_estimate: number | null;
+    ex_dividend_date: string | null;
+    dividend_date: string | null;
+  };
+  stale: boolean;
+  warnings: string[];
+};
+
 export type ScreenerScope = "all" | "watchlist" | "peers";
 export type ScreenerMetricDef = { key: string; name: string; group: string; unit: string };
 export type ScreenerRow = {
@@ -311,6 +355,8 @@ export const api = {
     request<Prices>(`/company/${encodeURIComponent(ticker)}/prices`, signal),
   analysts: (ticker: string, signal?: AbortSignal) =>
     request<Analysts>(`/company/${encodeURIComponent(ticker)}/analysts`, signal),
+  ownership: (ticker: string, signal?: AbortSignal) =>
+    request<OwnershipData>(`/company/${encodeURIComponent(ticker)}/ownership`, signal),
   news: (ticker: string, signal?: AbortSignal) =>
     request<News>(`/company/${encodeURIComponent(ticker)}/news`, signal),
   filings: (ticker: string, signal?: AbortSignal) =>

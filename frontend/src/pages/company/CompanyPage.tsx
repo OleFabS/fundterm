@@ -7,6 +7,7 @@ import { WatchButton } from "../../components/watchlist/Watchlist";
 import { AnalystsTab } from "./AnalystsTab";
 import { FilingsTab } from "./FilingsTab";
 import { NewsTab } from "./NewsTab";
+import { OwnershipTab } from "./OwnershipTab";
 import { PricePanel } from "./PricePanel";
 import { FinancialsTab } from "./FinancialsTab";
 import { OverviewTab } from "./OverviewTab";
@@ -14,7 +15,7 @@ import { RatioOverview } from "./RatiosTab";
 
 const tabs = [
   ["overview", copy.overview], ["financials", copy.financials],
-  ["analysts", copy.analysts], ["news", copy.news], ["filings", copy.filings],
+  ["analysts", copy.analysts], ["ownership", copy.ownership], ["news", copy.news], ["filings", copy.filings],
 ] as const;
 
 export function CompanyPage() {
@@ -56,6 +57,7 @@ function CompanyView({ ticker, tab, base }: { ticker: string; tab: string; base:
     {["financials", "ratios", "kpis"].includes(tab) && <FinancialsTab key={tab} ticker={ticker} cik={data.cik} companyName={data.name}
       initial={tab === "ratios" || tab === "kpis" ? tab : "income"} />}
     {tab === "analysts" && <AnalystsTab ticker={ticker} />}
+    {tab === "ownership" && <OwnershipTab ticker={ticker} />}
     {tab === "news" && <NewsTab ticker={ticker} />}
     {tab === "filings" && <FilingsTab ticker={ticker} />}
   </>;

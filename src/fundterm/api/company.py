@@ -14,6 +14,7 @@ from fundterm.services.evidence import locate_evidence
 from fundterm.services.financials import with_quarterly
 from fundterm.services.market import ANALYST_TTL, PRICE_TTL
 from fundterm.services.news import news
+from fundterm.services.ownership import company_ownership
 from fundterm.services.segments import company_segments
 from fundterm.services.valuation import VALUATIONS
 
@@ -194,6 +195,11 @@ async def company_analysts(ticker: str, request: Request) -> dict:
         )
     except ProviderError as error:
         raise HTTPException(503, str(error)) from error
+
+
+@router.get("/company/{ticker}/ownership")
+async def ownership(ticker: str, request: Request) -> dict:
+    return await company_ownership(service(request), ticker)
 
 
 @router.get("/company/{ticker}/news")
