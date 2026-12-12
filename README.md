@@ -1,6 +1,7 @@
 # fundterm
 
 [![CI](https://github.com/OleFabS/fundterm/actions/workflows/ci.yml/badge.svg)](https://github.com/OleFabS/fundterm/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/OleFabS/fundterm?include_prereleases)](https://github.com/OleFabS/fundterm/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Status: Alpha](https://img.shields.io/badge/status-alpha%20%2F%20WIP-orange.svg)](https://github.com/OleFabS/fundterm/issues)
@@ -35,12 +36,15 @@ Commercial platforms like **Fiscal AI**, **Koyfin**, **TIKR**, and **Seeking Alp
 
 ## Quick Start
 
-Requires Python 3.12+. Pre-built wheels include the compiled React UI (no Node.js or Docker needed).
+Requires Python 3.12+ (or [`uv`](https://docs.astral.sh/uv/)). The pre-built wheel in [GitHub Releases](https://github.com/OleFabS/fundterm/releases) already bundles the compiled React UI and installs all Python dependencies automatically—no Git, Node.js, or Docker needed.
 
 ```sh
-uvx fundterm
-# or from a local wheel:
-uvx --from dist/fundterm-0.1.0-py3-none-any.whl fundterm
+# Run directly with uvx (recommended):
+uvx --from https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.1/fundterm-0.1.0-py3-none-any.whl fundterm
+
+# Or install with pip:
+pip install https://github.com/OleFabS/fundterm/releases/download/v0.1.0-alpha.1/fundterm-0.1.0-py3-none-any.whl
+fundterm
 ```
 
 On first launch, `fundterm` opens locally on `127.0.0.1` and asks for your name and email for the SEC EDGAR `User-Agent` header. Everything stays on your machine.
