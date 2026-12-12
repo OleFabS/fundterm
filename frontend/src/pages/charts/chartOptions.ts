@@ -28,16 +28,17 @@ const maxBarWidth = 42;
 function item(point: PlottedPoint | undefined, color: string, background: string, bar: boolean, latest: boolean) {
   if (point?.value == null) return { value: null };
   const unconfirmed = point.confirmed === false;
-  const outlined = unconfirmed || (!bar && point.derived);
+  const estimate = Boolean(point.estimate);
+  const outlined = unconfirmed || (!bar && (point.derived || estimate));
   return {
     value: point.value,
     symbolSize: outlined || point.derived ? 10 : 6,
     itemStyle: {
       color: outlined ? background : color,
-      opacity: bar && point.derived && !unconfirmed ? .82 : latest && bar ? .92 : 1,
+      opacity: estimate && bar ? .45 : bar && point.derived && !unconfirmed ? .82 : latest && bar ? .92 : 1,
       borderColor: color,
-      borderWidth: outlined ? 2 : 0,
-      borderType: unconfirmed ? "dashed" : "solid",
+      borderWidth: outlined || (estimate && bar) ? 2 : 0,
+      borderType: unconfirmed || estimate ? "dashed" : "solid",
     },
   };
 }
@@ -234,9 +235,14 @@ export function chartOptions(data: ChartData, title: string, {
         showMaxLabel: !daily && data.latestPeriodIndex === data.categories.length - 1 ? true : undefined,
         formatter: (label: string, index: number) => {
           if (daily && /^\d{4}-\d{2}-\d{2}$/.test(label)) return formatMonthYear(label);
-          return index === data.latestPeriodIndex ? "{latest|LTM}" : formatPeriod(label);
+          if (index === data.latestPeriodIndex) return "{latest|LTM}";
+          const formatted = formatPeriod(label);
+          return formatted.endsWith("(E)") ? `{estimate|${formatted}}` : formatted;
         },
-        rich: { latest: { color: theme.text, fontWeight: "bold" } },
+        rich: {
+          latest: { color: theme.text, fontWeight: "bold" },
+          estimate: { color: theme.muted, fontStyle: "italic" },
+        },
       },
     },
     yAxis: axes.map((axis, index) => ({
@@ -257,6 +263,8 @@ export function chartOptions(data: ChartData, title: string, {
           ...active.map(line => {
             const point = line.points[index];
             const status = [
+              point?.estimate && copy.analystEstimate,
+              point?.estimate && point.analysts != null && copy.analystsCount(point.analysts),
               point?.derived && copy.derived,
               point?.confirmed === false && copy.unconfirmed,
               point?.confirmed === true && copy.confirmed,

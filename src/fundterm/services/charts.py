@@ -74,6 +74,65 @@ def _kpi_end(
     return date(int(year), month, monthrange(int(year), month)[1]).isoformat(), True
 
 
+def _add_estimate_points(catalog: dict[str, dict], estimates: dict) -> None:
+    source = estimates.get("source") or "Yahoo · earningsTrend"
+    observed = estimates.get("date")
+    mappings = (
+        ("annual", "revenue", "revenue", False),
+        ("annual", "eps", "eps_diluted", True),
+        ("quarter", "quarterly_revenue", "revenue", False),
+        ("quarter", "quarterly_eps", "eps_diluted", True),
+    )
+    for cadence, field, metric, per_share in mappings:
+        entries = sorted(
+            (entry for entry in (estimates.get(field) or []) if entry.get("end")),
+            key=lambda entry: entry["end"],
+        )
+        for entry in entries:
+            raw_end = entry.get("end")
+            raw_unit = entry.get("unit")
+            value = entry.get("value")
+            if not raw_end or not raw_unit or value is None:
+                continue
+            unit = f"{raw_unit}/shares" if per_share else raw_unit
+            row = catalog.get(f"financial:{metric}:{unit}")
+            if row is None:
+                continue
+            try:
+                end_date = date.fromisoformat(raw_end)
+            except ValueError:
+                continue
+            reported_dates = [
+                date.fromisoformat(day)
+                for day, (_, item) in row["points"][cadence].items()
+                if not item.get("estimate")
+            ]
+            if reported_dates and (
+                end_date <= max(reported_dates)
+                or any(abs((end_date - existing).days) <= 14 for existing in reported_dates)
+            ):
+                continue
+            details: dict[str, object] = {"estimate": True}
+            if entry.get("analysts") is not None:
+                details["analysts"] = entry["analysts"]
+            if entry.get("low") is not None:
+                details["estimate_low"] = entry["low"]
+            if entry.get("high") is not None:
+                details["estimate_high"] = entry["high"]
+            if observed:
+                details["observed"] = observed
+            _add(
+                row,
+                cadence,
+                {"end": end_date.isoformat()},
+                point(
+                    {"end": end_date.isoformat(), "value": value, "source": source},
+                    source=source,
+                    **details,
+                ),
+            )
+
+
 def build_catalog(
     issuer: dict,
     financials: dict,
@@ -83,6 +142,7 @@ def build_catalog(
     *,
     basis: dict | None = None,
     kpi_entries: list[dict] | None = None,
+    estimates: dict | None = None,
 ) -> dict:
     catalog: dict[str, dict] = {}
     warnings: list[str] = []
@@ -191,6 +251,10 @@ def build_catalog(
                     **({"inputs": value["inputs"]} if value.get("inputs") else {}),
                 ),
             )
+
+    if estimates:
+        with _optional_values(warnings, text.RATIOS):
+            _add_estimate_points(catalog, estimates)
 
     for row in catalog.values():
         parent = row["parent"]
@@ -340,6 +404,10 @@ def build_catalog(
                                 "conversions": {},
                                 "fiscal_end": value["fiscal_end"],
                             }
+
+    if estimates:
+        with _optional_values(warnings, text.RATIOS):
+            _add_estimate_points(catalog, estimates)
 
     for row in catalog.values():
         row["points"] = {

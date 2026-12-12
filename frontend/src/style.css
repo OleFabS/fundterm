@@ -1518,6 +1518,21 @@ summary sup {
   text-underline-offset: 0.2em;
 }
 
+.financial-grid thead th.financial-estimate-col {
+  color: var(--accent);
+  font-style: italic;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-subtle));
+}
+
+.financial-grid td.financial-estimate-cell {
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+
+.financial-estimate-value {
+  font-style: italic;
+  color: var(--muted);
+}
+
 /* Chart Workspace & Legend */
 .chart-workspace {
   min-width: 0;

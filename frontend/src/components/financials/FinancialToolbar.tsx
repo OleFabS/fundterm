@@ -58,6 +58,8 @@ export function FinancialToolbar({ filters, update, periods, rows, selected, tog
       </select></label>
       <label><input type="checkbox" aria-label={copy.commonSize} checked={filters.common}
         onChange={event => update({ common: event.target.checked })} /> {copy.commonSize}</label>
+      <label><input type="checkbox" aria-label={copy.estimates} checked={filters.estimates}
+        onChange={event => update({ estimates: event.target.checked })} /> {copy.estimates}</label>
       <div className="financial-control-group" role="group" aria-label={copy.decimalPlaces}>
         <button type="button" className="control" aria-label={copy.fewerDecimalPlaces} disabled={filters.decimals === -1}
           onClick={() => update({ decimals: filters.decimals - 1 })}>−</button>

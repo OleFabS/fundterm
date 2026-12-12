@@ -20,6 +20,7 @@ beforeEach(async () => {
 });
 
 type Option = {
+  xAxis: { data: string[] };
   series: {
     name: string; type: string; itemStyle: { color: string }; label: { show: boolean };
     data: { value: number }[]; yAxisIndex: number; markLine?: { data: { yAxis: number }[] };
@@ -299,4 +300,42 @@ it("shows only loading while daily values are pending and shows empty after a su
       expect(container.textContent).toContain("No visible values in the selected date range.");
     });
   }, { ...catalog, series: [...catalog.series.slice(0, 3), ratio] });
+});
+
+it("renders analyst estimate columns with (E) suffix, styles estimate bars, and toggles visibility", async () => {
+  const revenue = catalog.series[0];
+  const withEstimates: ChartCatalog = {
+    ...catalog,
+    series: [
+      {
+        ...revenue,
+        points: {
+          ...revenue.points,
+          annual: [
+            ...revenue.points.annual,
+            {
+              end: "2025-12-31", calendar_quarter: "2025-Q4", value: 180e6, source: "Yahoo · earningsTrend",
+              derived: false, confirmed: null, reason: null, accessions: [], conversions: {},
+              estimate: true, analysts: 24, estimate_low: 170e6, estimate_high: 190e6, observed: "2025-05-01",
+            },
+          ],
+        },
+      },
+      ...catalog.series.slice(1),
+    ],
+  };
+  await withFinancials(async container => {
+    const headers = () => [...container.querySelectorAll("thead th")].map(th => th.textContent);
+    expect(headers()).toContain("Dec '25 (E)");
+    expect(container.querySelector("thead th.financial-estimate-col")?.textContent).toBe("Dec '25 (E)");
+
+    await click(container, `input[aria-label="${revenue.name}"]`);
+    const option = chartOption();
+    expect(option.xAxis.data.at(-1)).toBe("Dec '25 (E)");
+    expect(option.series[0].data.at(-1)?.value).toBe(180);
+
+    await click(container, 'input[aria-label="Estimates"]');
+    expect(headers()).not.toContain("Dec '25 (E)");
+    expect(chartOption().xAxis.data).not.toContain("Dec '25 (E)");
+  }, withEstimates);
 });

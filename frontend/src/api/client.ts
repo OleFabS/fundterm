@@ -81,6 +81,11 @@ export type ChartPoint = ChartValue & {
   document_url?: string | null;
   quote?: string;
   estimated_end?: boolean;
+  estimate?: boolean;
+  analysts?: number | null;
+  estimate_low?: number | null;
+  estimate_high?: number | null;
+  observed?: string | null;
   stack_component?: boolean;
   conversions: Partial<Record<Exclude<ChartTransform, "value"> | "asset_share" | "quarter_growth", ChartValue & { unit: string }>>;
   reported_period?: string;

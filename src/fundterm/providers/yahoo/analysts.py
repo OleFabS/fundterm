@@ -94,33 +94,51 @@ def forward_consensus(stock: Any) -> dict:
         "source": "Yahoo · earningsTrend",
         "eps": [],
         "revenue": [],
+        "quarterly_eps": [],
+        "quarterly_revenue": [],
         "eps_trend": {str(days): [] for days in (7, 30, 60, 90)},
     }
     for row in trend.get("trend", []):
-        if row.get("period") not in {"0y", "+1y"} or not row.get("endDate"):
+        period = row.get("period")
+        if period not in {"0y", "+1y", "0q", "+1q"} or not row.get("endDate"):
             continue
-        for key, field, currency_key in (
-            ("eps", "earningsEstimate", "earningsCurrency"),
-            ("revenue", "revenueEstimate", "revenueCurrency"),
-        ):
+        is_quarter = period in {"0q", "+1q"}
+        targets = (
+            (
+                ("quarterly_eps", "earningsEstimate", "earningsCurrency"),
+                ("quarterly_revenue", "revenueEstimate", "revenueCurrency"),
+            )
+            if is_quarter
+            else (
+                ("eps", "earningsEstimate", "earningsCurrency"),
+                ("revenue", "revenueEstimate", "revenueCurrency"),
+            )
+        )
+        for key, field, currency_key in targets:
             estimate = row.get(field) or {}
             value = yahoo_number(estimate, "avg")
             unit = estimate.get(currency_key)
             if value is not None and unit:
-                snapshot[key].append(
-                    {
-                        "value": value,
-                        "unit": unit,
-                        "end": row["endDate"],
-                        "analysts": yahoo_number(estimate, "numberOfAnalysts"),
-                    }
-                )
-        eps = row.get("epsTrend") or {}
-        unit = eps.get("epsTrendCurrency")
-        for days, entries in snapshot["eps_trend"].items():
-            value = yahoo_number(eps, f"{days}daysAgo")
-            if value is not None and unit:
-                entries.append({"value": value, "unit": unit, "end": row["endDate"]})
+                entry: dict[str, Any] = {
+                    "value": value,
+                    "unit": unit,
+                    "end": row["endDate"],
+                    "analysts": yahoo_number(estimate, "numberOfAnalysts"),
+                }
+                low = yahoo_number(estimate, "low")
+                high = yahoo_number(estimate, "high")
+                if low is not None:
+                    entry["low"] = low
+                if high is not None:
+                    entry["high"] = high
+                snapshot[key].append(entry)
+        if not is_quarter:
+            eps = row.get("epsTrend") or {}
+            unit = eps.get("epsTrendCurrency")
+            for days, entries in snapshot["eps_trend"].items():
+                value = yahoo_number(eps, f"{days}daysAgo")
+                if value is not None and unit:
+                    entries.append({"value": value, "unit": unit, "end": row["endDate"]})
     return snapshot
 
 

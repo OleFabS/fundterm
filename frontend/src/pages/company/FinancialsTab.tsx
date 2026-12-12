@@ -34,7 +34,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   const allRows = catalog.data?.series ?? emptyRows;
   const notes = catalog.data?.financial_notes;
   const currencyRows = allRows.filter(row => !filters.currency || !currencyOf(row.unit) || currencyOf(row.unit) === filters.currency);
-  const periods = periodColumns(allRows, filters.cadence);
+  const periods = periodColumns(allRows, filters.cadence, filters.estimates);
   const { from, to } = periodRange(periods, filters);
   const visible = periods.filter(period => period.end >= from && period.end <= to);
   const selected = selection.map(item => item.id);
@@ -57,13 +57,19 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   ));
   const chart = financialChart(selection, currencyRows, visible, filters, dailyPoints, from);
   const ltm = visible.filter(period => period.id === "LTM");
-  const regular = visible.filter(period => period.id !== "LTM");
-  const columns = filters.reverse ? [...regular, ...ltm] : [...ltm, ...regular.reverse()];
+  const historical = visible.filter(period => period.id !== "LTM" && !period.estimate);
+  const estimates = visible.filter(period => period.estimate);
+  const columns = filters.reverse
+    ? [...historical, ...ltm, ...estimates]
+    : [...[...estimates].reverse(), ...ltm, ...[...historical].reverse()];
   const sectionRows = tableRows(currencyRows, section);
   const statement = section !== "ratios" && section !== "kpis";
   const rows = statement ? sectionRows.filter(row =>
     periodPoints(row, columns, filters).some(cell => cell.point?.value != null || cell.point?.reason),
   ) : sectionRows;
+  const sectionColumns = columns.filter(column =>
+    !column.estimate || rows.some(row => periodPoints(row, [column], filters)[0]?.point?.value != null),
+  );
   const byId = new Map(sectionRows.map(row => [row.id, row]));
   const visibleIds = new Set(rows.map(row => row.id));
 
@@ -92,11 +98,14 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
   }
 
   const [evidence, setEvidence] = useState<EvidenceTarget | null>(null);
-  const tableProps: TableProps = { columns, filters, selected, colors, toggle, cik, openEvidence: setEvidence };
+  const tableProps: TableProps = { columns: sectionColumns, filters, selected, colors, toggle, cik, openEvidence: setEvidence };
   const forwardColumns = consensusPeriods(rows, filters.cadence);
   const selectedConsensus = consensusPeriods(selectedRows.map(row => row.series), filters.cadence);
+  const selectedVisibleColumns = columns.filter(column =>
+    !column.estimate || selectedRows.some(row => periodPoints(row.series, [column], filters)[0]?.point?.value != null),
+  );
   const selectedColumns = selectedRows.every(row => row.series.observation)
-    ? selectedConsensus : [...columns, ...selectedConsensus];
+    ? selectedConsensus : [...selectedVisibleColumns, ...selectedConsensus];
   const dailyError = dailyResults.find(result => result.isError)?.error;
   return <section className="financial-workspace" aria-label={copy.financials}>
     {selection.length > 0 && <Suspense fallback={<p role="status">{copy.loadingChart}</p>}>
@@ -111,7 +120,7 @@ export function FinancialsTab({ ticker, companyName, cik = "", initial = "income
     </div>}
     <FinancialToolbar filters={filters} update={update} periods={periods} rows={allRows} selected={selected}
       toggle={toggle} reset={() => { setSelection([]); setFilters(defaultFilters); }}
-      download={() => downloadTable(ticker, rows, [...columns, ...forwardColumns], filters)} />
+      download={() => downloadTable(ticker, rows, [...sectionColumns, ...forwardColumns], filters)} />
     <div className="financial-tabs segmented" role="tablist" aria-label={copy.financialsSections}>
       {tabs.map((item, index) =>
         <button type="button" className="control" role="tab" aria-selected={section === item} key={item}

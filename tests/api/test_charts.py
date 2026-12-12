@@ -258,3 +258,94 @@ def test_invalid_optional_points_do_not_hide_healthy_rows():
     assert good["points"]["quarter"][0]["value"] == 3
     assert good["unit"] == ""
     assert len(catalog["warnings"]) == 1
+
+
+def test_build_catalog_appends_future_analyst_estimates_without_overwriting_reported():
+    from fundterm.services.charts import build_catalog
+
+    reported = [
+        {
+            "metric": "revenue",
+            "statement": "income",
+            "period": "annual",
+            "fiscal_year": 2025,
+            "fiscal_quarter": None,
+            "fiscal_year_end": "2025-12-31",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "filed": "2026-02-01",
+            "unit": "USD",
+            "value": 100.0,
+            "source": "SEC",
+            "accessions": ["0001"],
+            "derived": False,
+        },
+        {
+            "metric": "eps_diluted",
+            "statement": "income",
+            "period": "annual",
+            "fiscal_year": 2025,
+            "fiscal_quarter": None,
+            "fiscal_year_end": "2025-12-31",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "filed": "2026-02-01",
+            "unit": "USD/shares",
+            "value": 2.0,
+            "source": "SEC",
+            "accessions": ["0001"],
+            "derived": False,
+        },
+    ]
+    estimates = {
+        "date": "2026-04-01",
+        "source": "Yahoo · earningsTrend",
+        "revenue": [
+            {"end": "2025-12-31", "value": 99.0, "unit": "USD", "analysts": 10},
+            {
+                "end": "2027-12-31",
+                "value": 150.0,
+                "unit": "USD",
+                "analysts": 18,
+                "low": 140.0,
+                "high": 160.0,
+            },
+            {
+                "end": "2026-12-31",
+                "value": 125.0,
+                "unit": "USD",
+                "analysts": 22,
+                "low": 120.0,
+                "high": 130.0,
+            },
+        ],
+        "eps": [
+            {"end": "2026-12-31", "value": 2.5, "unit": "USD", "analysts": 20},
+        ],
+    }
+    catalog = build_catalog(
+        {"ticker": "ACME", "name": "Acme", "filings": []},
+        {"values": reported},
+        {"blocks": []},
+        [],
+        {},
+        estimates=estimates,
+    )
+    revenue = next(row for row in catalog["series"] if row["id"] == "financial:revenue:USD")
+    eps = next(row for row in catalog["series"] if row["id"] == "financial:eps_diluted:USD/shares")
+    assert [point["end"] for point in revenue["points"]["annual"]] == [
+        "2025-12-31",
+        "2026-12-31",
+        "2027-12-31",
+    ]
+    assert revenue["points"]["annual"][0]["value"] == 100.0
+    assert not revenue["points"]["annual"][0].get("estimate")
+    est_2026 = revenue["points"]["annual"][1]
+    assert est_2026["estimate"] is True
+    assert est_2026["analysts"] == 22
+    assert est_2026["estimate_low"] == 120.0
+    assert est_2026["estimate_high"] == 130.0
+    assert est_2026["conversions"]["growth"]["value"] == 25.0
+    assert eps["points"]["annual"][1]["end"] == "2026-12-31"
+    assert eps["points"]["annual"][1]["estimate"] is True
+    assert eps["points"]["annual"][1]["value"] == 2.5

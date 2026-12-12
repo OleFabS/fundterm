@@ -7,12 +7,14 @@ export const sections: Record<FinancialSection, string> = {
   income: copy.incomeStatement, balance: copy.balanceSheet, cashflow: copy.cashFlow, ratios: copy.ratios, kpis: copy.segmentsKpis,
 };
 
-export type TablePeriod = { id: string; end: string; label: string; cadence: RatioCadence; horizon?: ForwardHorizon };
+export type TablePeriod = {
+  id: string; end: string; label: string; cadence: RatioCadence; horizon?: ForwardHorizon; estimate?: boolean;
+};
 export type Scale = "1" | "1000" | "1000000" | "1000000000";
 export const scales: Record<Scale, string> = scaleLabels;
 export const defaultFilters = {
   cadence: "annual" as RatioCadence, start: "", end: "", currency: "", scale: "1000000" as Scale,
-  decimals: 0, reverse: false, common: false, growth: "" as "" | "growth" | "quarter_growth",
+  decimals: 0, reverse: false, common: false, estimates: true, growth: "" as "" | "growth" | "quarter_growth",
 };
 export type Filters = typeof defaultFilters;
 
@@ -61,22 +63,36 @@ export function tableRows(rows: ChartSeries[], section: FinancialSection) {
   return tree;
 }
 
-export function periodLabel(end: string, cadence: RatioCadence) {
+export function periodLabel(end: string, cadence: RatioCadence, estimate = false) {
   const monthYear = formatMonthYear(end);
+  if (estimate) return `${monthYear} (E)`;
   return cadence === "ltm" ? `LTM · ${monthYear}` : monthYear;
 }
 
-export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): TablePeriod[] {
+export function periodColumns(rows: ChartSeries[], cadence: RatioCadence, includeEstimates = true): TablePeriod[] {
   const statements = rows.filter(row => row.kind === "financial");
-  const dates = (period: RatioCadence) => [...new Set(statements.flatMap(row =>
-    row.points[period].filter(point => point.value != null || (period === "ltm" && point.reason))
-      .map(point => point.end),
-  ))].sort();
-  const periods = dates(cadence).map(end => ({
-    id: end, end, cadence, label: periodLabel(end, cadence),
-  }));
+  const reported = new Set<string>();
+  const estimated = new Set<string>();
+  const collect = (period: RatioCadence) => {
+    for (const row of statements) {
+      for (const point of row.points[period]) {
+        if (point.value == null && !(period === "ltm" && point.reason)) continue;
+        if (point.estimate) estimated.add(point.end);
+        else reported.add(point.end);
+      }
+    }
+  };
+  collect(cadence);
+  const allDates = [...new Set([...reported, ...(includeEstimates ? estimated : [])])].sort();
+  const periods: TablePeriod[] = allDates.map(end => {
+    const estimate = !reported.has(end) && estimated.has(end);
+    return { id: end, end, cadence, estimate: estimate || undefined, label: periodLabel(end, cadence, estimate) };
+  });
   if (cadence === "annual") {
-    const latest = dates("ltm").at(-1);
+    const ltmDates = [...new Set(statements.flatMap(row =>
+      row.points.ltm.filter(point => point.value != null || point.reason).map(point => point.end),
+    ))].sort();
+    const latest = ltmDates.at(-1);
     if (latest) periods.push({ id: "LTM", end: latest, cadence: "ltm", label: "LTM" });
   }
   return periods;
@@ -84,7 +100,13 @@ export function periodColumns(rows: ChartSeries[], cadence: RatioCadence): Table
 
 export function periodRange(periods: TablePeriod[], filters: Filters) {
   const ordinary = periods.filter(period => period.id !== "LTM");
-  const limit = filters.cadence === "annual" ? 10 : filters.cadence === "quarter" ? 12 : ordinary.length;
+  const historical = ordinary.filter(period => !period.estimate);
+  const estimateCount = ordinary.length - historical.length;
+  const limit = filters.cadence === "annual"
+    ? 10 + estimateCount
+    : filters.cadence === "quarter"
+      ? 12 + estimateCount
+      : ordinary.length;
   return {
     from: filters.start || ordinary.slice(-limit)[0]?.end || periods[0]?.end || "",
     to: filters.end || periods.at(-1)?.end || "",

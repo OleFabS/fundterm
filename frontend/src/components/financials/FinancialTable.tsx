@@ -19,9 +19,9 @@ export function financialNumber(value: number, decimals: number, unit: string) {
   return `${numberFormatter({ minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)}${unit === "%" ? "%" : ""}`;
 }
 
-function CellValue({ cell, name, decimals, formula, cik, openSource, openEvidence }: {
+function CellValue({ cell, name, decimals, formula, cik, openSource, openEvidence, scaleDivisor = 1 }: {
   cell: Cell; name: string; decimals: number; formula?: string; cik: string; openSource?: Source;
-  openEvidence?: (target: EvidenceTarget) => void;
+  openEvidence?: (target: EvidenceTarget) => void; scaleDivisor?: number;
 }) {
   const info = cell.provenance;
   const point = cell.point;
@@ -35,16 +35,23 @@ function CellValue({ cell, name, decimals, formula, cik, openSource, openEvidenc
     return <span className="missing" aria-label={reason} title={detail}>{display}</span>;
   }
   if (!info) return <span>{display}</span>;
+  const rangeDetail = point?.estimate && point.estimate_low != null && point.estimate_high != null
+    ? `${copy.estimateRange} ${financialNumber(point.estimate_low / scaleDivisor, decimals, cell.unit)} – ${financialNumber(point.estimate_high / scaleDivisor, decimals, cell.unit)}`
+    : undefined;
   const facts = [
+    point?.estimate && copy.analystEstimate,
+    point?.estimate && point.analysts != null && copy.analystsCount(point.analysts),
+    rangeDetail,
     info.source, [point?.namespace, point?.tag].filter(Boolean).join(":"), point?.axis, point?.member,
     [point?.fixed_axis, point?.fixed_member].filter(Boolean).join(": "),
     info.derived && copy.derived, point?.status ? STATUS_LABEL[point.status] ?? point.status : info.confirmed === false && copy.unconfirmed,
     info.reason, basis && `${copy.periodBasis} ${basis}`,
+    point?.observed && formatDate(point.observed),
     point?.estimated_end && copy.periodEndEstimated, point?.derivation?.formula, point?.convention, formula,
     ...(point?.inputs ?? []).flatMap(ratioProvenance),
   ].filter(Boolean).join("\n");
   return <details className="provenance">
-    <summary className={info.confirmed === false ? "unconfirmed-financial" : undefined} title={facts}>{display}{marker}</summary>
+    <summary className={info.confirmed === false ? "unconfirmed-financial" : point?.estimate ? "financial-estimate-value" : undefined} title={facts}>{display}{marker}</summary>
     <div className="source-detail">
       {facts}
       {info.accessions.filter(Boolean).map(accession => <div key={accession}>
@@ -107,7 +114,7 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
     <div className="table-scroll financial-grid" tabIndex={0} aria-label={title}>
       <table>
         <thead><tr><th scope="col">{title}{headerUnit && <small className="financial-header-unit"> · {headerUnit}</small>}</th>{columns.map(column =>
-          <th key={column.id} scope="col" title={formatDate(column.end)}>{column.label}</th>,
+          <th key={column.id} scope="col" className={column.estimate ? "financial-estimate-col" : undefined} title={formatDate(column.end)}>{column.label}</th>,
         )}</tr></thead>
         <tbody>{rows.map(({ series }) => {
           const depth = rowDepth(series.id);
@@ -152,13 +159,13 @@ export function FinancialTable({ title, rows, columns, filters, selected, colors
                   </label>
                 </div>
               </th>
-              {cells.map((cell, index) => <td key={columns[index].id}>
-                <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} openEvidence={openEvidence} formula={series.formula} />
+              {cells.map((cell, index) => <td key={columns[index].id} className={columns[index].estimate ? "financial-estimate-cell" : undefined}>
+                <CellValue cell={cell} name={series.name} decimals={cell.decimals} cik={cik} openSource={openSource} openEvidence={openEvidence} formula={series.formula} scaleDivisor={cell.scale ? Number(filters.scale) : 1} />
               </td>)}
             </tr>
             {filters.growth && <tr className="financial-growth">
               <th scope="row" style={{ "--row-depth": depth } as CSSProperties}>{series.name} · {copy.percentChange}</th>
-              {cells.map((cell, index) => <td key={columns[index].id}>
+              {cells.map((cell, index) => <td key={columns[index].id} className={columns[index].estimate ? "financial-estimate-cell" : undefined}>
                 <CellValue cell={{ ...cell, unit: "%", value: cell.growth?.value ?? null, provenance: cell.growth }}
                   name={series.name} decimals={financialDecimals("%", filters.decimals)} cik={cik} />
               </td>)}

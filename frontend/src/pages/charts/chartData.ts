@@ -80,7 +80,9 @@ export function matchingSeries(catalog: ChartCatalog, id: string): ChartSeries |
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-export type PlottedPoint = ChartValue & Pick<ChartPoint, "end" | "document" | "status" | "estimated_end" | "convention">;
+export type PlottedPoint = ChartValue & Pick<
+  ChartPoint, "end" | "document" | "status" | "estimated_end" | "convention" | "estimate" | "analysts"
+>;
 export const guideNames = { mean: copy.mean, median: copy.median, low: copy.minimum, high: copy.maximum } as const;
 export type ChartGuide = keyof typeof guideNames;
 export type SeriesDisplay = {

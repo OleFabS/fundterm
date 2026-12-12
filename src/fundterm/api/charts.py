@@ -11,6 +11,7 @@ from fundterm.services.chart_conversions import add_conversions
 from fundterm.services.charts import build_catalog, point
 from fundterm.services.company import CompanyService
 from fundterm.services.company_ratios import chart_ratio_rows, daily_ratios
+from fundterm.services.forward_ratios import company_consensus
 from fundterm.services.segments import company_segments
 from fundterm.services.valuation import VALUATIONS
 
@@ -26,14 +27,15 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
     issuer = await provider.company(ticker)
     warnings = []
 
-    async def optional[T](operation: Awaitable[T], fallback: T, warning: str) -> T:
+    async def optional[T](operation: Awaitable[T], fallback: T, warning: str | None) -> T:
         try:
             return await operation
         except Exception:
-            warnings.append(warning)
+            if warning:
+                warnings.append(warning)
             return fallback
 
-    financials, segments, kpis, entries, (ratios, basis) = await asyncio.gather(
+    financials, segments, kpis, entries, (ratios, basis), snapshots = await asyncio.gather(
         financial_data(provider, issuer),
         optional(
             company_segments(provider, issuer["ticker"]),
@@ -55,9 +57,21 @@ async def load_catalog(provider: CompanyService, ticker: str) -> dict:
             ({}, {}),
             text.RATIOS_TEMPORARILY_UNAVAILABLE,
         ),
+        optional(
+            company_consensus(provider, issuer["ticker"]),
+            [],
+            None,
+        ),
     )
     catalog = build_catalog(
-        issuer, financials, segments, kpis, ratios, basis=basis, kpi_entries=entries or []
+        issuer,
+        financials,
+        segments,
+        kpis,
+        ratios,
+        basis=basis,
+        kpi_entries=entries or [],
+        estimates=snapshots[-1] if snapshots else None,
     )
     return text.display_payload(
         {**catalog, "warnings": list(dict.fromkeys([*warnings, *catalog["warnings"]]))}

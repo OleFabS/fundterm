@@ -174,3 +174,75 @@ def test_yahoo_quarterly_gaap_earnings_preserve_currency_and_quoted_share_basis(
     assert [(row["end"], row["value"], row["unit"], row["share_basis"]) for row in result] == [
         ("2026-09-30", 4.60, "USD/shares", "listed"),
     ]
+
+
+def test_forward_consensus_captures_quarterly_estimates_and_range():
+    from types import SimpleNamespace
+
+    from fundterm.providers.yahoo.analysts import forward_consensus
+
+    rows = [
+        {
+            "period": "0y",
+            "endDate": "2026-12-31",
+            "earningsEstimate": {
+                "avg": {"raw": 5.2},
+                "low": {"raw": 4.9},
+                "high": {"raw": 5.6},
+                "earningsCurrency": "USD",
+                "numberOfAnalysts": {"raw": 24},
+            },
+            "revenueEstimate": {
+                "avg": {"raw": 120e9},
+                "low": {"raw": 115e9},
+                "high": {"raw": 125e9},
+                "revenueCurrency": "USD",
+                "numberOfAnalysts": {"raw": 22},
+            },
+        },
+        {
+            "period": "0q",
+            "endDate": "2026-06-30",
+            "earningsEstimate": {
+                "avg": {"raw": 1.3},
+                "low": {"raw": 1.2},
+                "high": {"raw": 1.4},
+                "earningsCurrency": "USD",
+                "numberOfAnalysts": {"raw": 18},
+            },
+            "revenueEstimate": {
+                "avg": {"raw": 30e9},
+                "revenueCurrency": "USD",
+                "numberOfAnalysts": {"raw": 17},
+            },
+        },
+    ]
+    stock = SimpleNamespace(
+        _analysis=SimpleNamespace(_fetch_earnings_trend=lambda _: {"trend": rows}),
+    )
+    result = forward_consensus(stock)
+    assert result["eps"] == [
+        {
+            "value": 5.2,
+            "unit": "USD",
+            "end": "2026-12-31",
+            "analysts": 24,
+            "low": 4.9,
+            "high": 5.6,
+        }
+    ]
+    assert result["revenue"][0]["low"] == 115e9
+    assert result["revenue"][0]["high"] == 125e9
+    assert result["quarterly_eps"] == [
+        {
+            "value": 1.3,
+            "unit": "USD",
+            "end": "2026-06-30",
+            "analysts": 18,
+            "low": 1.2,
+            "high": 1.4,
+        }
+    ]
+    assert result["quarterly_revenue"] == [
+        {"value": 30e9, "unit": "USD", "end": "2026-06-30", "analysts": 17}
+    ]
