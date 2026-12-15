@@ -5,12 +5,11 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
-
 jobs:
-  release:
+  build-and-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,10 +19,25 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v5
       - run: uv python install 3.12
+      - name: Verify tag matches pyproject.toml version
+        run: |
+          uv run --python 3.12 --no-project python -c '
+          import os, tomllib
+          raw_tag = os.environ["GITHUB_REF_NAME"]
+          tag = raw_tag.removeprefix("v")
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          if tag != version:
+              raise SystemExit(f"Tag {raw_tag} does not match pyproject.toml version {version}")
+          '
       - run: uv sync --locked
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
       - run: uv build --wheel --no-build-isolation -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*.whl
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,7 +45,7 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/*.whl --clobber
           else
-            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            if [[ "${GITHUB_REF_NAME}" == *-* || "${GITHUB_REF_NAME}" =~ [0-9](a|b|rc)[0-9] ]]; then
               PRERELEASE="--prerelease"
             else
               PRERELEASE=""
@@ -41,3 +55,20 @@ jobs:
               --generate-notes \
               ${PRERELEASE}
           fi
+
+  publish-pypi:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/fundterm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

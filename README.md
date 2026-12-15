@@ -20,19 +20,19 @@ Commercial platforms like **Fiscal AI**, **Koyfin**, **TIKR**, and **Seeking Alp
 
 ### Financials
 
-![fundterm Financials workspace](docs/media/financials.jpg)
+![fundterm Financials workspace](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/financials.jpg)
 
 ### Exportable Charts (PNG / SVG)
 
-![fundterm exported quarterly revenue chart](docs/media/chart-light.jpg)
+![fundterm exported quarterly revenue chart](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/chart-light.jpg)
 
 ### Analysts, Ownership, News & Filings
 
 | Analysts | Ownership & Upcoming Events |
 | --- | --- |
-| ![Analysts price targets and bank ratings](docs/media/analysts.jpg) | ![Ownership, 13F holders, and upcoming events](docs/media/ownership.jpg) |
+| ![Analysts price targets and bank ratings](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/analysts.jpg) | ![Ownership, 13F holders, and upcoming events](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/ownership.jpg) |
 | **News** | **SEC Filings** |
-| ![Company news feed](docs/media/news.jpg) | ![SEC filings list](docs/media/filings.jpg) |
+| ![Company news feed](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/news.jpg) | ![SEC filings list](https://raw.githubusercontent.com/OleFabS/fundterm/main/docs/media/filings.jpg) |
 
 ## What It Includes
 

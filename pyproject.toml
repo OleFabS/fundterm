@@ -5,10 +5,36 @@ build-backend = "hatchling.build"
 [project]
 name = "fundterm"
 version = "0.1.0"
-description = "A local terminal for company fundamentals"
+description = "A free, local, open-source terminal for fundamental analysis of SEC-registered US companies"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
+authors = [{ name = "OleFabS" }]
+keywords = [
+    "finance",
+    "fundamental-analysis",
+    "sec-edgar",
+    "xbrl",
+    "stocks",
+    "equity-research",
+    "investing",
+    "duckdb",
+    "financial-statements",
+    "terminal",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
 dynamic = ["dependencies"]
 
 [project.scripts]
@@ -18,6 +44,7 @@ fundterm = "fundterm.__main__:main"
 Homepage = "https://github.com/OleFabS/fundterm"
 Repository = "https://github.com/OleFabS/fundterm"
 Issues = "https://github.com/OleFabS/fundterm/issues"
+Releases = "https://github.com/OleFabS/fundterm/releases"
 
 [tool.fundterm]
 runtime = ["fastapi==0.138.0", "uvicorn==0.49.0", "duckdb==1.5.6", "httpx==0.28.1", "platformdirs==4.9.4", "pydantic==2.13.4", "yfinance==1.8.0", "openai==3.57.0", "rapidfuzz==3.14.6", "pyyaml==6.0.4"]
