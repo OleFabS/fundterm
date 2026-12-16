@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import date, timedelta
 from functools import lru_cache
+from math import isclose
 from typing import Any
 
 from fundterm.providers.sec.concepts import CONCEPTS, Concept
@@ -99,6 +100,99 @@ def fiscal_period(
     return None, None, None
 
 
+def _normalize_filing_signs(
+    facts: list[dict], unique: dict[tuple[str | None, str], dict]
+) -> dict[tuple[str | None, str], Any]:
+    """Align older filings whose sign convention was inverted in later comparative filings."""
+    adjusted = {key: fact["val"] for key, fact in unique.items()}
+    by_accn: dict[str, dict[tuple[str | None, str], dict]] = {}
+    for fact in facts:
+        accn = fact.get("accn")
+        key = (fact.get("start"), fact["end"])
+        if not accn or key not in unique:
+            continue
+        accn_facts = by_accn.setdefault(accn, {})
+        old = accn_facts.get(key)
+        if old is None or filing_rank(fact) > filing_rank(old):
+            accn_facts[key] = fact
+    if len(by_accn) < 2:
+        return adjusted
+    ordered = sorted(
+        by_accn.items(),
+        key=lambda item: max(filing_rank(fact) for fact in item[1].values()),
+        reverse=True,
+    )
+    for accn, accn_facts in ordered:
+        overlaps = []
+        for key, fact in accn_facts.items():
+            winner = unique[key]
+            if filing_rank(winner) <= filing_rank(fact):
+                continue
+            v_old = fact.get("val")
+            v_ref = adjusted[key]
+            if v_old and v_ref:
+                overlaps.append((v_old, v_ref))
+        if (
+            overlaps
+            and all(v_old * v_ref < 0 for v_old, v_ref in overlaps)
+            and any(isclose(v_old, -v_ref, rel_tol=1e-6) for v_old, v_ref in overlaps)
+        ):
+            for key in accn_facts:
+                if unique[key].get("accn") == accn and adjusted[key]:
+                    adjusted[key] = -adjusted[key]
+    return adjusted
+
+
+def _drop_implausible_eps(output: dict[tuple, dict]) -> None:
+    """Drop EPS facts that are orders-of-magnitude outliers against the paired basic/diluted EPS."""
+    pairs: dict[tuple, dict[str, tuple]] = {}
+    for key in list(output):
+        metric, unit, start, end, period_kind = key
+        if metric in {"eps_basic", "eps_diluted"}:
+            pairs.setdefault((unit, start, end, period_kind), {})[metric] = key
+    for pair in pairs.values():
+        basic_key = pair.get("eps_basic")
+        diluted_key = pair.get("eps_diluted")
+        if basic_key is None or diluted_key is None:
+            continue
+        vb = output[basic_key]["value"]
+        vd = output[diluted_key]["value"]
+        if vb is None or vd is None:
+            continue
+        if abs(vd) > max(10 * abs(vb), 10.0) or (vb < -0.01 and vd > 1.0):
+            output.pop(diluted_key, None)
+        elif abs(vb) > max(10 * abs(vd), 10.0):
+            output.pop(basic_key, None)
+
+
+def _is_midyear_10q_ttm(fact: dict, kind: str, fiscal_year_end: str) -> bool:
+    """Reject 12-month trailing disclosures inside a 10-Q that do not end at fiscal year end."""
+    if kind != "annual" or not fiscal_year_end:
+        return False
+    if fact.get("form", "").removesuffix("/A") != "10-Q":
+        return False
+    if (
+        len(fiscal_year_end) != 4
+        or not fiscal_year_end.isascii()
+        or not fiscal_year_end.isdecimal()
+    ):
+        return False
+    month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    try:
+        date(2000, month, day)
+        end = date.fromisoformat(fact["end"])
+    except ValueError:
+        return False
+    for year in (end.year - 1, end.year, end.year + 1):
+        try:
+            close = date(year, month, day)
+        except ValueError:
+            continue
+        if abs((end - close).days) <= 14:
+            return False
+    return True
+
+
 def normalize(
     payload: dict,
     fiscal_year_end: str = "",
@@ -117,7 +211,10 @@ def normalize(
                 for unit, facts in units.items():
                     unique: dict[tuple[str | None, str], dict] = {}
                     for fact in facts:
-                        if period(fact) is None:
+                        fact_period = period(fact)
+                        if fact_period is None:
+                            continue
+                        if _is_midyear_10q_ttm(fact, fact_period, fiscal_year_end):
                             continue
                         if concept.kind == "instant" and fact.get("start"):
                             continue
@@ -127,7 +224,10 @@ def normalize(
                         old = unique.get(key)
                         if old is None or filing_rank(fact) > filing_rank(old):
                             unique[key] = fact
-                    for fact in unique.values():
+                    adjusted = (
+                        _normalize_filing_signs(facts, unique) if concept.kind == "flow" else None
+                    )
+                    for key, fact in unique.items():
                         period_key = (unit, fact.get("start"), fact["end"])
                         rank = (priority, 0 if namespace == "us-gaap" else 1)
                         if period_key in by_period and by_period[period_key]["rank"] <= rank:
@@ -141,7 +241,7 @@ def normalize(
                             "unit": unit,
                             "start": fact.get("start"),
                             "end": fact["end"],
-                            "value": fact["val"],
+                            "value": adjusted[key] if adjusted is not None else fact["val"],
                             "filed": fact.get("filed"),
                             "accessions": [fact.get("accn", "")],
                             "source": "SEC",
@@ -223,6 +323,7 @@ def normalize(
             "accessions": list(dict.fromkeys(row["accessions"] + prefix["accessions"])),
         }
         add(quarter)
+    _drop_implausible_eps(output)
     return sorted(
         output.values(), key=lambda row: (row["end"], row["metric"], row["period"], row["unit"])
     )

@@ -312,7 +312,7 @@ def test_segment_route_refreshes_version_ten_for_newco(fixture_client):
 
     response = client.get("/api/company/NEWC/segments")
     assert response.status_code == 200
-    assert response.json()["version"] == 11
+    assert response.json()["version"] == 12
     assert response.json()["blocks"] == []
 
 

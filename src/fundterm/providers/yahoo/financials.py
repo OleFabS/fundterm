@@ -77,6 +77,7 @@ STATEMENT_LABELS = {
 
 
 RATIO_LABELS = {
+    "revenue": "Operating Revenue",
     "cost_of_revenue": "Cost Revenue",
     "depreciation": "Depreciation And Amortization",
     "interest_expense": "Interest Expense",

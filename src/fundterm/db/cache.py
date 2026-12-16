@@ -6,6 +6,7 @@ from typing import Any
 class SingleFlight:
     def __init__(self) -> None:
         self._tasks: dict[str, asyncio.Task[Any]] = {}
+        self._waiters: dict[str, int] = {}
         self._background: dict[str, asyncio.Task[Any]] = {}
 
     async def run(self, key: str, load: Callable[[], Coroutine[Any, Any, Any]]) -> Any:
@@ -17,11 +18,23 @@ class SingleFlight:
             def finished(done: asyncio.Task[Any]) -> None:
                 if self._tasks.get(key) is done:
                     del self._tasks[key]
+                    self._waiters.pop(key, None)
                 if not done.cancelled():
                     done.exception()
 
             task.add_done_callback(finished)
-        return await asyncio.shield(task)
+        self._waiters[key] = self._waiters.get(key, 0) + 1
+        try:
+            return await asyncio.shield(task)
+        finally:
+            remaining = self._waiters.get(key, 0) - 1
+            if remaining > 0:
+                self._waiters[key] = remaining
+            else:
+                self._waiters.pop(key, None)
+                if self._tasks.get(key) is task and not task.done():
+                    del self._tasks[key]
+                    task.cancel()
 
     def start_background(self, key: str, load: Callable[[], Coroutine[Any, Any, Any]]) -> bool:
         if key in self._tasks or key in self._background:

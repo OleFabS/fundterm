@@ -1,7 +1,8 @@
 """Ask for KPI values and evidence, then merge answers across document sections."""
 
-from collections.abc import Callable
-from typing import Annotated
+import asyncio
+from collections.abc import Callable, Coroutine
+from typing import Annotated, Any
 
 from pydantic import BaseModel, WithJsonSchema
 
@@ -181,14 +182,53 @@ async def extract(
     on_call: Callable[[], None] | None = None,
     batch_size: int = 1,
     scan_all: bool = False,
+    concurrency: int = 1,
 ) -> list[KpiValue]:
-    """Merge each batch across its sections. The eval keeps single-KPI requests."""
+    """Merge each batch across its sections. The eval keeps single-KPI requests.
+
+    With `scan_all`, every section is read anyway, so up to `concurrency`
+    requests run at once; answers still merge in document order, so the result
+    matches a sequential run.
+    """
     spans = chunk(document) if spans is None else spans
+    limit = asyncio.Semaphore(max(1, concurrency))
     answers: list[KpiValue] = []
     for start in range(0, len(kpis), batch_size):
         names = kpis[start : start + batch_size]
-        answers.extend(await _batch(provider, document, names, period, spans, on_call, scan_all))
+        answers.extend(
+            await _batch(provider, document, names, period, spans, on_call, scan_all, limit)
+        )
     return answers
+
+
+type CallResult = list[tuple[str, Extraction]] | Exception
+
+
+async def _call(
+    provider: LlmProvider,
+    instructions: str,
+    text: str,
+    names: list[str],
+    on_call: Callable[[], None] | None,
+    limit: asyncio.Semaphore,
+) -> CallResult:
+    """One section request; a failure is returned, not raised, so siblings finish."""
+    async with limit:
+        try:
+            if len(names) == 1:
+                result = await provider.complete(
+                    instructions=instructions, text=text, schema=Extraction
+                )
+                return [(names[0], result)]
+            batch = await provider.complete(
+                instructions=instructions, text=text, schema=BatchExtraction
+            )
+            return [(result.name, result) for result in batch.values]
+        except Exception as error:
+            return error
+        finally:
+            if on_call is not None:
+                on_call()
 
 
 async def _batch(
@@ -199,30 +239,24 @@ async def _batch(
     spans: list[tuple[int, int]],
     on_call: Callable[[], None] | None,
     scan_all: bool,
+    limit: asyncio.Semaphore,
 ) -> list[KpiValue]:
     instructions = instructions_for(names, period)
     merged: dict[str, KpiValue] = {}
     errors: list[str] = []
-    for start, end in spans:
-        try:
-            text = document.text[start:end]
-            if len(names) == 1:
-                result = await provider.complete(
-                    instructions=instructions, text=text, schema=Extraction
-                )
-                results: list[tuple[str, Extraction]] = [(names[0], result)]
-            else:
-                batch = await provider.complete(
-                    instructions=instructions, text=text, schema=BatchExtraction
-                )
-                results = [(result.name, result) for result in batch.values]
-        except Exception as error:
-            errors.append(str(error))
+
+    def call(start: int, end: int) -> Coroutine[Any, Any, CallResult]:
+        return _call(provider, instructions, document.text[start:end], names, on_call, limit)
+
+    # Every section is read regardless under `scan_all`, so the requests can
+    # overlap. Otherwise they stay sequential to stop at the first full answer.
+    outcomes = await asyncio.gather(*(call(*span) for span in spans)) if scan_all else None
+    for index, span in enumerate(spans):
+        outcome = outcomes[index] if outcomes is not None else await call(*span)
+        if isinstance(outcome, Exception):
+            errors.append(str(outcome))
             continue
-        finally:
-            if on_call is not None:
-                on_call()
-        for name, result in results:
+        for name, result in outcome:
             if name not in names or not result.found:
                 continue
             previous = merged.get(name)

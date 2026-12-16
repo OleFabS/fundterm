@@ -113,3 +113,35 @@ def test_uber_company_specific_segment_metric_uses_standard_label() -> None:
         and r["val"] == 7_899_000_000
         for r in rows
     )
+
+
+def test_parse_segments_strips_whitespace_around_context_dates() -> None:
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+                xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+                xmlns:us-gaap="http://fasb.org/us-gaap/2023"
+                xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+                xmlns:test="http://example.com/test">
+      <xbrli:context id="c1">
+        <xbrli:entity>
+          <xbrli:identifier scheme="http://www.sec.gov/CIK">0001513761</xbrli:identifier>
+          <xbrli:segment>
+            <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">
+              test:CruiseMember
+            </xbrldi:explicitMember>
+          </xbrli:segment>
+        </xbrli:entity>
+        <xbrli:period>
+          <xbrli:startDate>\n2018-01-01\n</xbrli:startDate>
+          <xbrli:endDate>\n2018-03-31\n</xbrli:endDate>
+        </xbrli:period>
+      </xbrli:context>
+      <xbrli:unit id="u1"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>
+      <us-gaap:Revenues contextRef="c1" unitRef="u1" decimals="-6">1200000000</us-gaap:Revenues>
+    </xbrli:xbrl>
+    """
+    filing = {"accessionNumber": "0001513761-18-000001", "form": "10-Q", "filingDate": "2018-05-01"}
+    rows = parse_segments(xml, filing)
+    assert len(rows) == 1
+    assert rows[0]["start"] == "2018-01-01"
+    assert rows[0]["end"] == "2018-03-31"

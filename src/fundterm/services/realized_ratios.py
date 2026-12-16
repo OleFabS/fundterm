@@ -99,51 +99,58 @@ async def annual_release_eps(
         and filing["reportDate"] not in ends
     }
 
+    semaphore = asyncio.Semaphore(4)
+
     async def read(end: str, filed: str) -> Fact | None:
-        key = f"{cik}:{end}"
-        cached = await asyncio.to_thread(
-            service.repo.get, "realized_quarter_eps_v2", key, ttl=86400
-        )
-        if cached is not None and (cached.value is not None or cached.fresh):
-            return cached.value
-        annual_date = date.fromisoformat(filed)
-        options = [
-            item
-            for item in releases
-            if end < item.filed <= filed
-            and (annual_date - date.fromisoformat(item.filed)).days <= 35
-        ]
-        unavailable = False
-        for item in options:
-            try:
-                source = choose_document(
-                    item, await service.sec.filing_documents(cik, item.accession)
-                )
-                if not isinstance(source, Source):
+        async with semaphore:
+            key = f"{cik}:{end}"
+            cached = await asyncio.to_thread(
+                service.repo.get, "realized_quarter_eps_v2", key, ttl=86400
+            )
+            if cached is not None and (cached.value is not None or cached.fresh):
+                return cached.value
+            annual_date = date.fromisoformat(filed)
+            options = [
+                item
+                for item in releases
+                if end < item.filed <= filed
+                and (annual_date - date.fromisoformat(item.filed)).days <= 35
+            ]
+            unavailable = False
+            for item in options:
+                try:
+                    source = choose_document(
+                        item, await service.sec.filing_documents(cik, item.accession)
+                    )
+                    if not isinstance(source, Source):
+                        continue
+                    html = await service._filing_document("valuation_earnings_release", source.url)
+                except SecError:
+                    unavailable = True
                     continue
-                html = await service._filing_document("valuation_earnings_release", source.url)
-            except SecError:
-                unavailable = True
-                continue
-            value = await asyncio.to_thread(reported_quarter_eps, html, end)
-            if value is None:
-                continue
-            fact = {
-                "end": end,
-                "filed": source.filed,
-                "value": value,
-                "metric": "eps_diluted",
-                "period": "quarter",
-                "unit": f"{currency}/shares",
-                "source": "SEC · Earnings Release",
-                "accessions": [source.accession],
-                "availability": "Reported diluted earnings per share for the fiscal quarter",
-            }
-            await asyncio.to_thread(service.repo.put, "realized_quarter_eps_v2", key, fact, "SEC")
-            return fact
-        if not unavailable:
-            await asyncio.to_thread(service.repo.put, "realized_quarter_eps_v2", key, None, "SEC")
-        return None
+                value = await asyncio.to_thread(reported_quarter_eps, html, end)
+                if value is None:
+                    continue
+                fact = {
+                    "end": end,
+                    "filed": source.filed,
+                    "value": value,
+                    "metric": "eps_diluted",
+                    "period": "quarter",
+                    "unit": f"{currency}/shares",
+                    "source": "SEC · Earnings Release",
+                    "accessions": [source.accession],
+                    "availability": "Reported diluted earnings per share for the fiscal quarter",
+                }
+                await asyncio.to_thread(
+                    service.repo.put, "realized_quarter_eps_v2", key, fact, "SEC"
+                )
+                return fact
+            if not unavailable:
+                await asyncio.to_thread(
+                    service.repo.put, "realized_quarter_eps_v2", key, None, "SEC"
+                )
+            return None
 
     return [
         fact

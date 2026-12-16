@@ -204,19 +204,47 @@ def derive_statement_values(values: Inputs) -> Inputs:
         lambda current, noncurrent: current + noncurrent,
         "Current plus noncurrent operating lease liabilities",
     )
+    if "liabilities" not in values and "liabilities_and_equity" in values and "equity" in values:
+        nci = values.get("noncontrolling_interest")
+        equity_tag = values["equity"].get("tag") or ""
+        equity_with_nci = (
+            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+        )
+        if nci is not None and equity_tag not in {equity_with_nci, "Equity"}:
+            combine(
+                values,
+                "liabilities",
+                ("liabilities_and_equity", "equity", "noncontrolling_interest"),
+                lambda total, eq, minor: total - eq - minor,
+                "Total liabilities and equity minus shareholders' equity "
+                "and noncontrolling interests",
+            )
+        else:
+            combine(
+                values,
+                "liabilities",
+                ("liabilities_and_equity", "equity"),
+                lambda total, eq: total - eq,
+                "Total liabilities and equity minus shareholders' equity",
+            )
     if "debt" not in values and "total_current_debt" not in values:
         long_term = values.get("noncurrent_debt")
         current = values.get("current_liabilities")
         parts = [
             values[key]
-            for key in ("payables", "accrued_current_liabilities", "current_operating_lease")
+            for key in (
+                "payables",
+                "accrued_current_liabilities",
+                "current_operating_lease",
+                "deferred_revenue",
+                "other_current_liabilities",
+            )
             if key in values
         ]
         if (
             long_term
             and current
-            and len(parts) == 3
-            and parts[0].get("tag") == "AccountsPayableTradeCurrent"
+            and parts
             and current.get("end")
             and current.get("unit")
             and all(
@@ -235,8 +263,8 @@ def derive_statement_values(values: Inputs) -> Inputs:
             values["debt"] = derived(
                 long_term["value"],
                 [long_term, current, *parts],
-                "Long-term debt only; reported current liabilities reconcile trade payables, "
-                "accrued liabilities and operating leases",
+                "Long-term debt only; reported current liabilities reconcile "
+                "without short-term debt",
             )
     if (
         "debt" not in values

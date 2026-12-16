@@ -79,7 +79,7 @@ CONCEPTS = (
         "cash",
         "balance",
         "instant",
-        ("CashAndCashEquivalentsAtCarryingValue",),
+        ("CashAndCashEquivalentsAtCarryingValue", "CashAndDueFromBanks"),
         ("CashAndCashEquivalents",),
     ),
     Concept(
@@ -444,7 +444,11 @@ CONCEPTS = (
         "noncurrent_debt",
         "balance",
         "instant",
-        ("LongTermDebtNoncurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent"),
+        (
+            "LongTermDebtNoncurrent",
+            "LongTermDebtAndFinanceLeaseObligationsNoncurrent",
+            "LongTermDebtAndCapitalLeaseObligations",
+        ),
         ("NoncurrentBorrowings", "LongtermBorrowings"),
     ),
     Concept(
@@ -514,8 +518,20 @@ SUPPORT_CONCEPTS = (
         ("OperatingLeaseLiabilityNoncurrent",),
         (),
     ),
-    Concept("debt", "balance", "instant", ("DebtCurrentAndNoncurrent",), ("Borrowings",)),
-    Concept("term_debt", "balance", "instant", ("LongTermDebt",), ()),
+    Concept(
+        "debt",
+        "balance",
+        "instant",
+        ("DebtCurrentAndNoncurrent", "DebtLongtermAndShorttermCombinedAmount"),
+        ("Borrowings",),
+    ),
+    Concept(
+        "term_debt",
+        "balance",
+        "instant",
+        ("LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"),
+        (),
+    ),
     Concept(
         "short_borrowings",
         "balance",

@@ -22,7 +22,7 @@ from fundterm.providers.sec.segments import AXES, RECONCILIATION_MEMBERS, parse_
 from fundterm.services.company import COMPANY_TTL, REVALIDATE_ERROR_TTL, CompanyService, served
 from fundterm.services.financials import trailing_twelve_months
 
-SEGMENTS_VERSION = 11
+SEGMENTS_VERSION = 12
 # These titles and generated row labels also form persisted chart selection IDs.
 TITLES = {
     ("revenue", "business"): "Umsatz nach Segment",
@@ -186,20 +186,33 @@ def _without_unproven_quarters(
 ) -> None:
     sums: dict[tuple, float] = defaultdict(float)
     derived_cells = set()
-    for row in rows.values():
+    # Rows that count toward the total, by (unit, end) of their annual value
+    # and of their derived quarter, for metrics without a consolidated sum.
+    annual_rows: dict[tuple, set[str]] = defaultdict(set)
+    quarter_rows: dict[tuple, set[str]] = defaultdict(set)
+    for name, row in rows.items():
         for value in row["values"]:
+            if value["period"] == "annual" and counts_toward_total(row, value):
+                annual_rows[value["unit"], value["end"]].add(name)
             if value["period"] == "quarter" and value["derived"]:
                 key = _cell(value)
                 derived_cells.add(key)
                 if counts_toward_total(row, value):
                     sums[key] += value["value"]
-    rejected = {
-        key
-        for key in derived_cells
-        if key not in sums
-        or key not in derived_totals
-        or not _close(sums[key], derived_totals[key])
-    }
+                    quarter_rows[key].add(name)
+
+    def proven(key: tuple) -> bool:
+        if key not in sums:
+            return False
+        if derived_totals:
+            return key in derived_totals and _close(sums[key], derived_totals[key])
+        # Non-GAAP segment results such as Adjusted EBITDA have no consolidated
+        # fact. A derived quarter then counts only when exactly the rows of the
+        # annual layout derived it, so a layout change cannot mix filings.
+        unit, _, _, end = key
+        return quarter_rows[key] == annual_rows[unit, end]
+
+    rejected = {key for key in derived_cells if not proven(key)}
     for values in [corporate, *(row["values"] for row in rows.values())]:
         values[:] = [
             value for value in values if not (value["derived"] and _cell(value) in rejected)

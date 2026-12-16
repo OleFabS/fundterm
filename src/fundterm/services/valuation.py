@@ -803,6 +803,9 @@ async def load_market(service: "CompanyService", symbol: str, kind: str) -> dict
         return {}
 
 
+MAX_FILING_CONCURRENCY = 4
+
+
 async def security_history(service: "CompanyService", company: dict) -> list[SecurityRatio]:
     if not company["foreign_issuer"]:
         return []
@@ -813,21 +816,24 @@ async def security_history(service: "CompanyService", company: dict) -> list[Sec
         if filing["form"] in {"20-F", "40-F", "20-F/A", "40-F/A"}
         and int(filing["filingDate"][:4]) >= cutoff
     ]
+    semaphore = asyncio.Semaphore(MAX_FILING_CONCURRENCY)
 
     async def read(filing: dict) -> SecurityRatio | None:
-        url = (
-            f"{archive_dir(company['cik'], filing['accessionNumber'])}/{filing['primaryDocument']}"
-        )
-        try:
-            document = await service._filing_document("adr_cover", url)
-        except SecError:
-            return None
-        shares = await asyncio.to_thread(security_ratio, document or "", company["ticker"])
-        return (
-            SecurityRatio(filing["filingDate"], shares, f"SEC · {filing['form']} · {url}")
-            if shares
-            else None
-        )
+        async with semaphore:
+            url = (
+                f"{archive_dir(company['cik'], filing['accessionNumber'])}"
+                f"/{filing['primaryDocument']}"
+            )
+            try:
+                document = await service._filing_document("adr_cover", url)
+            except SecError:
+                return None
+            shares = await asyncio.to_thread(security_ratio, document or "", company["ticker"])
+            return (
+                SecurityRatio(filing["filingDate"], shares, f"SEC · {filing['form']} · {url}")
+                if shares
+                else None
+            )
 
     return [
         result
@@ -840,27 +846,31 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
     cached = await asyncio.to_thread(service.repo.get, "companyfacts", company["cik"])
     ticker = company["ticker"]
     raw = cached.value if cached else {}
-    annuals = {
-        row["end"]
-        for row in normalize(raw)
-        if row["metric"] == "revenue" and row["period"] == "annual"
-    }
+
+    missing: list[dict] = []
+    if company["foreign_issuer"]:
+        annuals = {
+            row["end"]
+            for row in await asyncio.to_thread(normalize, raw)
+            if row["metric"] == "revenue" and row["period"] == "annual"
+        }
+        missing = [
+            filing
+            for filing in company["filings"]
+            if filing["form"] in {"20-F", "40-F"}
+            and filing.get("isXBRL")
+            and filing.get("reportDate") not in annuals
+            and filing.get("reportDate", "") >= str(service.today().year - 12)
+        ]
+
+    semaphore = asyncio.Semaphore(MAX_FILING_CONCURRENCY)
 
     async def recover(filing: dict) -> dict:
-        try:
-            return await service._instance(company["cik"], filing)
-        except SecError:
-            return {}
-
-    missing = [
-        filing
-        for filing in company["filings"]
-        if company["foreign_issuer"]
-        and filing["form"] in {"20-F", "40-F"}
-        and filing.get("isXBRL")
-        and filing.get("reportDate") not in annuals
-        and filing.get("reportDate", "") >= str(service.today().year - 12)
-    ]
+        async with semaphore:
+            try:
+                return await service._instance(company["cik"], filing)
+            except SecError:
+                return {}
 
     cover_accessions = {
         row.get("accn")
@@ -895,15 +905,16 @@ async def company_valuation(service: "CompanyService", company: dict) -> Valuati
         asyncio.gather(*(cover(filing) for filing in covers)),
         quarters(),
     )
-    if any(recovered) or any(recovered_covers):
-        raw = deepcopy(raw)
-        for instance in (*recovered, *recovered_covers):
-            merge_instance(raw, instance)
-    fundamentals = await asyncio.to_thread(
-        FiledFundamentals,
-        raw,
-        company.get("fiscal_year_end") or "",
-    )
+
+    def build_fundamentals() -> FiledFundamentals:
+        merged = raw
+        if any(recovered) or any(recovered_covers):
+            merged = deepcopy(raw)
+            for instance in (*recovered, *recovered_covers):
+                merge_instance(merged, instance)
+        return FiledFundamentals(merged, company.get("fiscal_year_end") or "")
+
+    fundamentals = await asyncio.to_thread(build_fundamentals)
     reporting = fundamentals.currency
     dated_quarters = await date_quarter_rows(service, company, yahoo, fundamentals.rows, reporting)
     currency = quotes.get("currency")

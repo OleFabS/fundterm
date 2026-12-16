@@ -35,6 +35,23 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_QUARTERS = 8
 
+# Parallel model requests per KPI batch. Hosted models answer several at once;
+# free OpenRouter models are rate-limited and a local server queues requests,
+# where overlap only risks timeouts.
+REMOTE_CONCURRENCY = 6
+FREE_CONCURRENCY = 2
+LOCAL_CONCURRENCY = 1
+
+
+def call_concurrency(provider: LlmProvider) -> int:
+    base_url = getattr(provider, "base_url", "") or ""
+    host = base_url.split("//", 1)[-1].split("/", 1)[0].split(":")[0]
+    if host in {"127.0.0.1", "localhost"}:
+        return LOCAL_CONCURRENCY
+    if str(getattr(provider, "model", "")).endswith(":free"):
+        return FREE_CONCURRENCY
+    return REMOTE_CONCURRENCY
+
 
 @dataclass
 class Job:
@@ -288,6 +305,7 @@ class KpiService:
             on_call=job.call_finished,
             batch_size=JOB_BATCH_SIZE,
             scan_all=not fallback,
+            concurrency=call_concurrency(provider),
         )
         now = time.time()
         absent = []

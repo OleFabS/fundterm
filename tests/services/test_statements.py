@@ -10,6 +10,8 @@ def statements(tags, namespace="us-gaap", currency="USD", sic=None):
             "Assets",
             "AssetsCurrent",
             "CashAndCashEquivalentsAtCarryingValue",
+            "CashAndDueFromBanks",
+            "LongTermDebtAndCapitalLeaseObligations",
             "AccountsReceivableNetCurrent",
             "InventoryNet",
             "PrepaidExpenseAndOtherAssetsCurrent",
@@ -250,3 +252,45 @@ def test_prepaid_aggregate_replaces_its_other_current_assets_detail():
     assert rows["other_current_assets"]["value"] == 45
     assert rows["other_current_assets"]["tag"] == "PrepaidExpenseAndOtherAssetsCurrent"
     assert not rows["other_current_assets"]["derived"]
+
+
+def test_liabilities_derived_from_accounting_identity():
+    values = derive_statement_values(
+        {
+            "liabilities_and_equity": fact(500),
+            "equity": {**fact(200), "tag": "StockholdersEquity"},
+        }
+    )
+    assert values["liabilities"]["value"] == 300
+    assert values["liabilities"]["derived"]
+
+    with_nci = derive_statement_values(
+        {
+            "liabilities_and_equity": fact(500),
+            "equity": {**fact(200), "tag": "StockholdersEquity"},
+            "noncontrolling_interest": fact(20),
+        }
+    )
+    assert with_nci["liabilities"]["value"] == 280
+
+    with_combined_equity = derive_statement_values(
+        {
+            "liabilities_and_equity": fact(500),
+            "equity": {
+                **fact(220),
+                "tag": "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+            },
+            "noncontrolling_interest": fact(20),
+        }
+    )
+    assert with_combined_equity["liabilities"]["value"] == 280
+
+
+def test_bank_cash_due_from_banks_and_capital_lease_debt_tags():
+    bank = statements({"CashAndDueFromBanks": 21_259}, sic="6021")
+    bank_rows = {row["metric"]: row for row in bank["values"]}
+    assert bank_rows["cash"]["value"] == 21_259
+
+    corp = statements({"LongTermDebtAndCapitalLeaseObligations": 450})
+    corp_rows = {row["metric"]: row for row in corp["values"]}
+    assert corp_rows["noncurrent_debt"]["value"] == 450

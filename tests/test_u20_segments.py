@@ -670,3 +670,60 @@ def test_newco_adds_only_a_supplement_reported_in_the_same_revenue_table():
         rows = {row["label"]: row["values"][0]["value"] for row in block["rows"]}
         assert ("Security" in rows) is expected
         assert bool(block["warning"]) is not expected
+
+
+def adjusted_ebitda_facts(beta_annual=390):
+    facts = []
+    for label, annual, nine_months in (("Alpha", 610, 450), ("Beta", beta_annual, 310)):
+        for amount, start, end, form in (
+            (annual, "2025-01-01", "2025-12-31", "10-K"),
+            (nine_months, "2025-01-01", "2025-09-30", "10-Q"),
+        ):
+            facts.append(
+                example_fact(
+                    label,
+                    amount,
+                    BUSINESS,
+                    start=start,
+                    end=end,
+                    form=form,
+                    metric="adjusted ebitda",
+                    metric_label="Adjusted EBITDA",
+                    tag="example:SegmentAdjustedEBITDA",
+                    operating_segments=True,
+                )
+            )
+    return facts
+
+
+def quarters(block):
+    return {
+        row["label"]: [value["value"] for value in row["values"] if value["period"] == "quarter"]
+        for row in block["rows"]
+    }
+
+
+def test_result_without_consolidated_total_keeps_derived_q4():
+    block = build_segments(adjusted_ebitda_facts(), "1231")[0]
+    assert block["title"] == "Adjusted EBITDA nach Segment"
+    assert quarters(block) == {"Alpha": [160], "Beta": [80]}
+
+
+def test_result_without_consolidated_total_rejects_q4_from_another_layout():
+    facts = adjusted_ebitda_facts()
+    facts.append(
+        example_fact(
+            "Gamma",
+            50,
+            BUSINESS,
+            start="2025-01-01",
+            end="2025-12-31",
+            form="10-K",
+            metric="adjusted ebitda",
+            metric_label="Adjusted EBITDA",
+            tag="example:SegmentAdjustedEBITDA",
+            operating_segments=True,
+        )
+    )
+    block = build_segments(facts, "1231")[0]
+    assert all(values == [] for values in quarters(block).values())

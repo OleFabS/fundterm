@@ -1,11 +1,29 @@
 import json
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from fundterm.db.schema import migrate
+
+# Record kinds that invalidate_company marks stale, keyed by CIK or by ticker.
+CIK_KINDS = ("company", "segments", "insiders", "insiders_form4_v1")
+TICKER_KINDS = (
+    "prices",
+    "prices_max",
+    "analysts",
+    "valuation_market",
+    "quarterly_statements_v1",
+    "quarterly_ratios_v2",
+    "ownership_market",
+    "ownership_yahoo_v1",
+)
+TICKER_KIND_PREFIX = "news:"
+
+# Upper bound for the serialized payload text kept in memory (characters).
+RECORD_CACHE_BUDGET = 256 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -24,55 +42,92 @@ class Repository:
         self._lock = threading.RLock()
         self._connection = duckdb.connect(str(path))
         self.version = migrate(self._connection)
+        # DuckDB point reads of `records.payload` slow down from ~1 ms to ~80 ms per query
+        # once any payload has been written in the process, and stay slow until restart.
+        # Keep serialized rows in memory so repeated reads skip DuckDB. Values are stored as
+        # JSON text and decoded on every get, so callers can never mutate a shared object.
+        self._records: OrderedDict[tuple[str, str], tuple[str, str, float] | None] = OrderedDict()
+        self._records_size = 0
 
     def close(self) -> None:
         with self._lock:
+            self._records.clear()
+            self._records_size = 0
             self._connection.close()
 
-    def get(
-        self, kind: str, key: str, *, ttl: float = float("inf"), now: float | None = None
-    ) -> Cached | None:
+    def _remember(self, kind: str, key: str, row: tuple[str, str, float] | None) -> None:
+        """Store a row (or a known miss) in the record cache. Caller holds the lock."""
+        previous = self._records.pop((kind, key), None)
+        if previous is not None:
+            self._records_size -= len(previous[0])
+        if row is not None and len(row[0]) > RECORD_CACHE_BUDGET // 4:
+            return
+        self._records[(kind, key)] = row
+        if row is not None:
+            self._records_size += len(row[0])
+        while self._records_size > RECORD_CACHE_BUDGET and self._records:
+            _, evicted = self._records.popitem(last=False)
+            if evicted is not None:
+                self._records_size -= len(evicted[0])
+
+    def _row(self, kind: str, key: str) -> tuple[str, str, float] | None:
         with self._lock:
+            if (kind, key) in self._records:
+                self._records.move_to_end((kind, key))
+                return self._records[(kind, key)]
             row = self._connection.execute(
                 "SELECT payload, source, fetched_at FROM records WHERE kind = ? AND key = ?",
                 [kind, key],
             ).fetchone()
-        if not row:
+            cached = (row[0], row[1], row[2]) if row else None
+            self._remember(kind, key, cached)
+            return cached
+
+    def get(
+        self, kind: str, key: str, *, ttl: float = float("inf"), now: float | None = None
+    ) -> Cached | None:
+        row = self._row(kind, key)
+        if row is None:
             return None
         return Cached(
             json.loads(row[0]), row[1], row[2], (time.time() if now is None else now) - row[2] < ttl
         )
 
     def exists(self, kind: str, key: str) -> bool:
-        with self._lock:
-            row = self._connection.execute(
-                "SELECT 1 FROM records WHERE kind = ? AND key = ?", [kind, key]
-            ).fetchone()
-        return row is not None
+        return self._row(kind, key) is not None
 
     def invalidate_company(self, cik: str, ticker: str) -> None:
         """Mark cached records for a company stale so the next read refreshes them."""
+        kinds = ", ".join(f"'{kind}'" for kind in CIK_KINDS)
+        ticker_kinds = ", ".join(f"'{kind}'" for kind in TICKER_KINDS)
         with self._lock:
             self._connection.execute(
                 "UPDATE records SET fetched_at = 0 "
-                "WHERE (key = ? AND kind IN ("
-                "'company', 'segments', 'insiders', 'insiders_form4_v1'"
-                ")) OR (key = ? AND (kind IN ("
-                "'prices', 'prices_max', 'analysts', 'valuation_market', "
-                "'quarterly_statements_v1', 'quarterly_ratios_v2', "
-                "'ownership_market', 'ownership_yahoo_v1'"
-                ") OR kind LIKE 'news:%'))",
+                f"WHERE (key = ? AND kind IN ({kinds})) "
+                f"OR (key = ? AND (kind IN ({ticker_kinds}) OR kind LIKE '{TICKER_KIND_PREFIX}%'))",
                 [cik, ticker],
             )
+            for (kind, key), row in list(self._records.items()):
+                if row is not None and (
+                    (key == cik and kind in CIK_KINDS)
+                    or (
+                        key == ticker
+                        and (kind in TICKER_KINDS or kind.startswith(TICKER_KIND_PREFIX))
+                    )
+                ):
+                    self._records[(kind, key)] = (row[0], row[1], 0.0)
 
     def put(
         self, kind: str, key: str, value: Any, source: str, *, now: float | None = None
     ) -> None:
+        serialized = json.dumps(value)
+        fetched_at = time.time() if now is None else now
         with self._lock:
             self._connection.execute(
                 "INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, ?)",
-                [kind, key, json.dumps(value), source, time.time() if now is None else now],
+                [kind, key, serialized, source, fetched_at],
             )
+            self._remember(kind, key, (serialized, source, fetched_at))
 
     def chart_templates(self) -> list[dict]:
         with self._lock:
@@ -103,10 +158,11 @@ class Repository:
     def save_consensus(
         self, ticker: str, fetched_at: float, observed_on: str, payload: dict
     ) -> None:
+        serialized = json.dumps(payload)
         with self._lock:
             self._connection.execute(
                 "INSERT INTO consensus_snapshots VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                [ticker, fetched_at, observed_on, json.dumps(payload)],
+                [ticker, fetched_at, observed_on, serialized],
             )
 
     def consensus_snapshots(self, ticker: str) -> list[dict]:

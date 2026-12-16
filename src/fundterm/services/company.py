@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 COMPANY_TTL = 24 * 60 * 60
 FACTS_RETRY_TTL = 60
 REVALIDATE_ERROR_TTL = 60
-FINANCIALS_VERSION = 14
+FINANCIALS_VERSION = 16
 TICKERS_TTL = 86400
 FINANCIAL_FORMS = {"10-K", "10-Q", "8-K", "20-F", "40-F", "6-K"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
@@ -264,12 +264,21 @@ class CompanyService:
             facts = raw_facts
             recovered = set()
             if missing:
-                facts = deepcopy(facts)
+                instances = []
                 for filing in missing:
                     instance = await self._instance(cik, filing)
                     if instance:
                         recovered.add(filing["accessionNumber"])
-                        merge_instance(facts, instance)
+                        instances.append(instance)
+                if instances:
+
+                    def merge_all() -> dict:
+                        merged = deepcopy(raw_facts)
+                        for item in instances:
+                            merge_instance(merged, item)
+                        return merged
+
+                    facts = await asyncio.to_thread(merge_all)
             if not stored:
                 known = set(cached.value.get("filing_accessions", [])) if cached else set()
                 expected = next(

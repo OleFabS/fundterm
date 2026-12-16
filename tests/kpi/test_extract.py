@@ -221,3 +221,28 @@ def test_batched_response_matches_names_and_still_reads_every_section():
         ("Absent", None, False),
     ]
     assert len(calls) == len(chunk(document))
+
+
+def test_parallel_scan_overlaps_calls_and_keeps_document_order():
+    document = parse("".join(f"<p>{'x' * CHUNK_CHARACTERS}</p>" for _ in range(4)))
+    spans = chunk(document)
+    active = peak = 0
+
+    class Model:
+        async def complete(self, *, instructions, text, schema):
+            nonlocal active, peak
+            index = next(
+                i for i, (start, end) in enumerate(spans) if document.text[start:end] == text
+            )
+            active += 1
+            peak = max(peak, active)
+            # Later sections answer first, so a merge by arrival would pick them.
+            await asyncio.sleep(0.01 * (len(spans) - index))
+            active -= 1
+            return Extraction(found=True, value=str(index))
+
+    values = asyncio.run(
+        extract(Model(), document, ["Trips"], "2026-Q3", scan_all=True, concurrency=3)
+    )
+    assert values[0].value == 0
+    assert peak == 3

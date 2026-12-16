@@ -194,3 +194,13 @@ def test_missing_cost_input_has_english_label():
     assert calculate(next(r for r in CATALOG if r.key == "gross_margin"), {})["reason"] == (
         "Missing input: Gross Profit"
     )
+
+
+def test_total_intangibles_uses_single_reported_component():
+    rows = facts(
+        "2025-12-31", "instant", dict(assets=200, equity=100, goodwill=25, shares_outstanding=10)
+    )
+    periods = RatioPeriods(rows)
+    inputs = periods.inputs("annual", "2025-12-31")
+    tbv = calculate(next(r for r in CATALOG if r.key == "tangible_book_value_per_share"), inputs)
+    assert tbv["value"] == pytest.approx(7.5)

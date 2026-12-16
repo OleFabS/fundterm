@@ -234,3 +234,95 @@ def test_statement_weighted_shares_do_not_derive_q4():
         ("acquisitions", 5)
     ]
     assert any(row["metric"] == "basic_shares" and row["period"] == "annual" for row in rows)
+
+
+def test_drops_implausible_eps_outliers():
+    data = payload(
+        {
+            "BasicEarningsLossPerShare": [
+                fact("2019-01-01", "2019-12-31", -0.0813, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", -0.1304, "2022-04-21", "f1"),
+                fact("2021-01-01", "2021-12-31", -0.103, "2024-04-19", "f3"),
+                fact("2022-01-01", "2022-12-31", 50000.0, "2024-04-19", "f3"),
+                fact("2023-01-01", "2023-12-31", 1200000.0, "2024-04-19", "f3"),
+            ],
+            "DilutedEarningsLossPerShare": [
+                fact("2019-01-01", "2019-12-31", 1137931, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 1315578, "2022-04-21", "f1"),
+                fact("2021-01-01", "2021-12-31", -0.103, "2024-04-19", "f3"),
+                fact("2022-01-01", "2022-12-31", 49500.0, "2024-04-19", "f3"),
+                fact("2023-01-01", "2023-12-31", 0.42, "2024-04-19", "f3"),
+            ],
+        },
+        namespace="ifrs-full",
+        unit="USD/shares",
+    )
+    rows = normalize(data)
+    diluted = {row["end"]: row["value"] for row in rows if row["metric"] == "eps_diluted"}
+    basic = {row["end"]: row["value"] for row in rows if row["metric"] == "eps_basic"}
+    assert diluted == {"2021-12-31": -0.103, "2022-12-31": 49500.0, "2023-12-31": 0.42}
+    assert basic == {
+        "2019-12-31": -0.0813,
+        "2020-12-31": -0.1304,
+        "2021-12-31": -0.103,
+        "2022-12-31": 50000.0,
+    }
+
+
+def test_normalizes_inverted_filing_signs_across_comparative_filings():
+    data = payload(
+        {
+            "OperatingExpense": [
+                fact("2019-01-01", "2019-12-31", -377, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", -419, "2022-04-21", "f1"),
+                fact("2021-01-01", "2021-12-31", -903, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 419, "2023-04-20", "f2"),
+                fact("2021-01-01", "2021-12-31", 903, "2023-04-20", "f2"),
+            ],
+            "IncomeTaxExpenseContinuingOperations": [
+                fact("2019-01-01", "2019-12-31", 37, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 22, "2022-04-21", "f1"),
+                fact("2021-01-01", "2021-12-31", 5, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 22, "2023-04-20", "f2"),
+                fact("2021-01-01", "2021-12-31", 5, "2023-04-20", "f2"),
+                fact("2022-01-01", "2022-12-31", -56, "2023-04-20", "f2"),
+                fact("2021-01-01", "2021-12-31", -5, "2024-04-19", "f3"),
+                fact("2022-01-01", "2022-12-31", 56, "2024-04-19", "f3"),
+                fact("2023-01-01", "2023-12-31", 509, "2024-04-19", "f3"),
+            ],
+            "Revenue": [
+                fact("2019-01-01", "2019-12-31", 612, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 737, "2022-04-21", "f1"),
+                fact("2020-01-01", "2020-12-31", 740, "2023-04-20", "f2"),
+            ],
+        },
+        namespace="ifrs-full",
+        unit="USD",
+    )
+    rows = normalize(data)
+    opex = {row["end"]: row["value"] for row in rows if row["metric"] == "operating_expenses"}
+    tax = {row["end"]: row["value"] for row in rows if row["metric"] == "income_tax"}
+    rev = {row["end"]: row["value"] for row in rows if row["metric"] == "revenue"}
+    assert opex == {"2019-12-31": 377, "2020-12-31": 419, "2021-12-31": 903}
+    assert tax == {
+        "2019-12-31": -37,
+        "2020-12-31": -22,
+        "2021-12-31": -5,
+        "2022-12-31": 56,
+        "2023-12-31": 509,
+    }
+    assert rev == {"2019-12-31": 612, "2020-12-31": 740}
+
+
+def test_midyear_10q_ttm_is_not_classified_as_annual():
+    data = payload(
+        {
+            "NetCashProvidedByUsedInOperatingActivities": [
+                {**fact("2025-01-01", "2025-12-31", 100, "2026-02-01", "k1"), "form": "10-K"},
+                {**fact("2025-10-01", "2026-09-30", 120, "2026-10-30", "q3"), "form": "10-Q"},
+            ]
+        }
+    )
+    rows = normalize(data, fiscal_year_end="1231")
+    annual_ends = [r["end"] for r in rows if r["period"] == "annual"]
+    assert annual_ends == ["2025-12-31"]

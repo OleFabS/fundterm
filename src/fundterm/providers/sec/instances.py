@@ -109,12 +109,15 @@ def parse_instance(xml: str, filing: dict) -> dict:
             stock_class = members[0].text
             if not stock_class:
                 continue
-        end = context.findtext(f"{XBRL}period/{XBRL}endDate") or context.findtext(
-            f"{XBRL}period/{XBRL}instant"
-        )
+        end = (
+            context.findtext(f"{XBRL}period/{XBRL}endDate")
+            or context.findtext(f"{XBRL}period/{XBRL}instant")
+            or ""
+        ).strip() or None
         if end:
+            start = (context.findtext(f"{XBRL}period/{XBRL}startDate") or "").strip() or None
             contexts[context.get("id")] = {
-                "start": context.findtext(f"{XBRL}period/{XBRL}startDate"),
+                "start": start,
                 "end": end,
                 **({"stock_class": stock_class} if stock_class else {}),
             }

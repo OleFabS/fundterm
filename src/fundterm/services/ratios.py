@@ -579,6 +579,10 @@ def enrich(values: Inputs) -> Inputs:
         lambda a, b: a + b,
         "Goodwill plus other intangible assets",
     )
+    if "total_intangibles" not in values:
+        single_intangible = values.get("goodwill") or values.get("intangible_assets")
+        if single_intangible is not None:
+            values["total_intangibles"] = single_intangible
     combine(
         values,
         "tangible_assets",

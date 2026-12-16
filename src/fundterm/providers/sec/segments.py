@@ -533,8 +533,8 @@ def parse_segments(
     contexts: dict[str | None, tuple[str, str, dict[str, str], bool, bool]] = {}
     for context in root.findall(XBRL + "context"):
         dimensions = _dimensions(context, aliases)
-        start = context.findtext(f"{XBRL}period/{XBRL}startDate")
-        end = context.findtext(f"{XBRL}period/{XBRL}endDate")
+        start = (context.findtext(f"{XBRL}period/{XBRL}startDate") or "").strip() or None
+        end = (context.findtext(f"{XBRL}period/{XBRL}endDate") or "").strip() or None
         if not end:
             continue
         if dimensions is not None and start:
