@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fundterm"
-version = "0.1.0"
+version = "0.1.1"
 description = "A free, local, open-source terminal for fundamental analysis of SEC-registered US companies"
 readme = "README.md"
 requires-python = ">=3.12"

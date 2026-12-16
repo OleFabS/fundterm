@@ -207,9 +207,7 @@ def derive_statement_values(values: Inputs) -> Inputs:
     if "liabilities" not in values and "liabilities_and_equity" in values and "equity" in values:
         nci = values.get("noncontrolling_interest")
         equity_tag = values["equity"].get("tag") or ""
-        equity_with_nci = (
-            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
-        )
+        equity_with_nci = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
         if nci is not None and equity_tag not in {equity_with_nci, "Equity"}:
             combine(
                 values,
